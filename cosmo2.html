@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Cosmo Fifty Ice</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0d1c;font-family:"Segoe UI",Arial,sans-serif;color:#f1e9ff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{display:block}
+#hud{position:fixed;left:10px;top:8px;background:rgba(20,12,40,.55);border:1px solid rgba(190,120,255,.5);padding:6px 11px;border-radius:8px;font-size:15px;line-height:1.45;pointer-events:none}
+#hud small{opacity:.8;font-size:11px}.combo{color:#ffd24a;font-weight:700}
+#fps{position:fixed;right:10px;bottom:6px;font:11px monospace;color:#bfe;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;pointer-events:none}
+#btnRestart{position:fixed;right:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,140,210,.8);background:rgba(120,30,100,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0}
+#hint{position:fixed;left:10px;bottom:6px;font-size:11px;opacity:.6;pointer-events:none}
+#floats{position:fixed;inset:0;pointer-events:none;z-index:3}
+.float{position:absolute;display:none;transform:translate(-50%,-50%);font-weight:800;font-size:22px;text-shadow:0 2px 0 #000,0 0 10px #c34bff;white-space:nowrap}
+#dizzy{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;z-index:2;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(120,40,160,.55) 100%);animation:dz 1.2s linear infinite}
+@keyframes dz{0%{filter:hue-rotate(0)}100%{filter:hue-rotate(360deg)}}
+#overlay{display:none;position:fixed;inset:0;background:rgba(10,6,24,.72);align-items:center;justify-content:center;z-index:8}
+.card{background:#1f1536;border:2px solid #c34bff;border-radius:12px;padding:20px 24px;max-width:min(92vw,520px);max-height:92vh;overflow:auto;text-align:center;box-shadow:0 10px 40px #000}
+.card h1{margin:0 0 8px;font-size:28px;color:#ff9be0;letter-spacing:1.5px}.card p{font-size:14px;line-height:1.45;margin:8px 0}
+.tag{font-size:22px!important;font-weight:800;color:#ffd24a;margin:14px 0!important}.keys{font-size:12px!important;opacity:.75}.stats{margin:8px 0;font-size:16px}.rec{color:#9bff9b}
+button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:11px 28px;font-weight:800;font-size:18px;cursor:pointer;margin-top:8px}
+#touchui{position:fixed;inset:0;pointer-events:none;z-index:4}
+#joyZone{position:absolute;left:0;top:0;width:58%;height:100%;pointer-events:auto}
+#joyBase{position:absolute;left:28px;bottom:36px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid rgba(255,190,255,.4);opacity:.5}
+#joyKnob{position:absolute;left:50px;top:50px;width:50px;height:50px;border-radius:50%;background:rgba(255,160,230,.75)}
+.tb{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(190,90,255,.4);border:2px solid rgba(255,190,255,.75);font-size:32px}
+#btnJump{right:26px;bottom:46px;width:100px;height:100px;font-size:42px}
+#btnBoost{right:140px;bottom:36px;width:66px;height:66px;font-size:28px}
+.tb.on{background:rgba(255,160,230,.85)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="hud"></div><div id="fps"></div><div id="floats"></div><div id="dizzy"></div>
+<button id="btnRestart" title="Почати знову">⟳</button>
+<div id="hint">WASD — рух · Пробіл — стрибок · Shift — прискорення · R — заново · ПКМ камера · колесо зум · СКМ скинути · M звук</div>
+<div id="touchui"><div id="joyZone"></div><div id="joyBase"><div id="joyKnob"></div></div>
+<div id="btnBoost" class="tb">⚡</div><div id="btnJump" class="tb">⤴</div></div>
+<div id="overlay"></div>
+<script type="module">
+import * as THREE from 'three';
+
+// ================= Розміри (1 одиниця = 1 метр) =================
+const RINK_W = 75, RINK_H = 40, HW = RINK_W / 2, HH = RINK_H / 2;   // 3000 м²
+const PILLAR = 2, PIL_OFF = 7;
+const PCX = HW - PIL_OFF - PILLAR / 2, PCZ = HH - PIL_OFF - PILLAR / 2;   // центри колон: (±29.5, ±12)
+const PILLARS = [[PCX, PCZ], [-PCX, PCZ], [PCX, -PCZ], [-PCX, -PCZ]];
+const TWO_PI = Math.PI * 2;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const rndi = (a, b) => Math.floor(rnd(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ================= Сцена =================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d1c);
+scene.fog = new THREE.Fog(0x0b0d1c, 60, 170);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio || 1, 1);
+const MAX_RATIO = pixelRatio;
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xaeb4ff, 0x2a2a44, 0.75));
+const sun = new THREE.DirectionalLight(0xdde0ff, 0.4);
+sun.position.set(20, 60, 30); scene.add(sun);
+
+// ================= Лід =================
+function makeIceTexture() {
+  const W = 2048, H = Math.round(W * RINK_H / RINK_W);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, W, H);
+  grd.addColorStop(0, '#f6faff'); grd.addColorStop(0.5, '#ffffff'); grd.addColorStop(1, '#f1f7ff');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  const ppm = W / RINK_W;
+  g.lineCap = 'round';
+  for (let i = 0; i < 260; i++) {        // подряпини від ковзанів
+    g.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.55)' : 'rgba(150,185,215,0.25)';
+    g.lineWidth = 1 + Math.random() * 1.5;
+    g.beginPath();
+    const x = Math.random() * W, y = Math.random() * H, a = Math.random() * 6.28, l = 40 + Math.random() * 260;
+    g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.5, y + Math.sin(a + 0.5) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  g.lineWidth = ppm * 0.3;
+  g.strokeStyle = 'rgba(210,40,50,0.75)';
+  g.beginPath(); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke();              // центральна лінія
+  g.strokeStyle = 'rgba(40,90,210,0.7)';
+  for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(W / 2 + sx * 7.5 * ppm, 0); g.lineTo(W / 2 + sx * 7.5 * ppm, H); g.stroke(); }
+  g.lineWidth = ppm * 0.2;
+  g.beginPath(); g.arc(W / 2, H / 2, 4.5 * ppm, 0, TWO_PI); g.stroke();             // центр
+  g.strokeStyle = 'rgba(210,40,50,0.6)';
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    g.beginPath(); g.arc(W / 2 + sx * 18 * ppm, H / 2 + sz * 8 * ppm, 3.2 * ppm, 0, TWO_PI); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+const ice = new THREE.Mesh(new THREE.PlaneGeometry(RINK_W, RINK_H), new THREE.MeshLambertMaterial({ map: makeIceTexture(), emissive: 0x4a4a5c, emissiveIntensity: 0.7 }));
+ice.rotation.x = -Math.PI / 2; scene.add(ice);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(260, 200), new THREE.MeshLambertMaterial({ color: 0x171b2a }));
+floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05; scene.add(floor);
+
+// ================= Борти, трибуни, колони =================
+const boardMat = new THREE.MeshLambertMaterial({ color: 0xf2f4f8 }), stripMat = new THREE.MeshLambertMaterial({ color: 0xc62828 });
+const GATES = [
+  { side: 'z+', c: -18 }, { side: 'z+', c: 18 }, { side: 'z-', c: -18 }, { side: 'z-', c: 18 }, { side: 'x+', c: 0 }, { side: 'x-', c: 0 }
+];
+const GATE_HALF = 2.6;
+const gateMat = new THREE.MeshBasicMaterial({ color: 0x4dffb0 });
+function wall(w, d, x, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, d), boardMat); m.position.set(x, 0.6, z); scene.add(m);
+  const s = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.25, d + 0.02), stripMat); s.position.set(x, 0.15, z); scene.add(s);
+}
+function boardSide(side) {                 // борт однієї сторони з проломами під ворота
+  const alongX = side[0] === 'z', len = alongX ? RINK_W + 1 : RINK_H;
+  const sgn = side[1] === '+' ? 1 : -1, off = (alongX ? HH : HW) + 0.25;
+  const cs = GATES.filter(g => g.side === side).map(g => g.c).sort((a, b) => a - b);
+  let a = -len / 2;
+  const seg = (u0, u1) => { if (u1 - u0 < 0.05) return; const w = u1 - u0, mid = (u0 + u1) / 2; if (alongX) wall(w, 0.5, mid, sgn * off); else wall(0.5, w, sgn * off, mid); };
+  for (const c of cs) { seg(a, c - GATE_HALF); a = c + GATE_HALF; }
+  seg(a, len / 2);
+  for (const c of cs) {                    // арка воріт: два неонові стовпи й перекладина
+    for (const e of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.35 : 0.9, 2.6, alongX ? 0.9 : 0.35), gateMat);
+      p.position.set(alongX ? c + e * GATE_HALF : sgn * off, 1.3, alongX ? sgn * off : c + e * GATE_HALF); scene.add(p);
+    }
+    const t = new THREE.Mesh(new THREE.BoxGeometry(alongX ? GATE_HALF * 2 + 0.35 : 0.9, 0.3, alongX ? 0.9 : GATE_HALF * 2 + 0.35), gateMat);
+    t.position.set(alongX ? c : sgn * off, 2.7, alongX ? sgn * off : c); scene.add(t);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(alongX ? GATE_HALF * 2 : 3, alongX ? 3 : GATE_HALF * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x4dffb0, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+    f.position.set(alongX ? c : sgn * off, 0.06, alongX ? sgn * off : c); scene.add(f);
+  }
+}
+for (const s of ['z+', 'z-', 'x+', 'x-']) boardSide(s);
+// трибуни з глядачами
+const standMat = new THREE.MeshLambertMaterial({ color: 0x3a4658 });
+const crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.9, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff }), 1500);
+let ci = 0; const cc = new THREE.Color(), cm = new THREE.Matrix4();
+function stand(len, along, side) {   // along: 'x' або 'z'; side ±1
+  for (let t = 0; t < 4; t++) {
+    const off = 12.2 + t * 1.6, h = 0.8 + t * 1.1;
+    const w = along === 'x' ? len : 1.6, d = along === 'x' ? 1.6 : len;
+    const x = along === 'x' ? 0 : side * (HW + off), z = along === 'x' ? side * (HH + off) : 0;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), standMat); b.position.set(x, h / 2, z); scene.add(b);
+    const n = Math.floor(len / 1.1);
+    for (let i = 0; i < n && ci < 1500; i++) {
+      if (Math.random() < 0.18) continue;
+      const u = -len / 2 + (i + 0.5) * (len / n);
+      const px = along === 'x' ? u : x, pz = along === 'x' ? z : u;
+      cm.makeTranslation(px, h + 0.45, pz); crowd.setMatrixAt(ci, cm);
+      cc.setHSL(Math.random(), 0.55, 0.5); crowd.setColorAt(ci, cc); ci++;
+    }
+  }
+}
+stand(RINK_W + 30, 'x', 1); stand(RINK_W + 30, 'x', -1); stand(RINK_H + 30, 'z', 1); stand(RINK_H + 30, 'z', -1);
+crowd.count = ci; crowd.instanceMatrix.needsUpdate = true; if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
+scene.add(crowd);
+
+const padMat = new THREE.MeshLambertMaterial({ color: 0xff8fb8, emissive: 0x552233, emissiveIntensity: 0.35 });
+const padLight = new THREE.MeshLambertMaterial({ color: 0xffc2d8, emissive: 0x664455, emissiveIntensity: 0.35 });
+for (const [px, pz] of PILLARS) {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.BoxGeometry(PILLAR, 3.4, PILLAR), padMat); core.position.y = 1.7; g.add(core);
+  for (const y of [0.45, 1.25, 2.05, 2.85]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(PILLAR + 0.16, 0.3, PILLAR + 0.16), padLight); r.position.y = y; g.add(r);
+  }
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(PILLAR + 0.1, 0.25, PILLAR + 0.1), new THREE.MeshLambertMaterial({ color: 0x4a4f5a })); cap.position.y = 3.5; g.add(cap);
+  g.position.set(px, 0, pz); scene.add(g);
+}
+
+// ================= Моделі: склеєна геометрія з кольорами вершин =================
+const VMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+const B = (w, h, d, x, y, z, color, rx = 0, rz = 0) => ({ g: new THREE.BoxGeometry(w, h, d), x, y, z, color, rx, rz });
+const Cy = (rt, rb, h, seg, x, y, z, color) => ({ g: new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, color, rx: 0, rz: 0 });
+function bake(parts) {
+  const pos = [], nor = [], col = [], c = new THREE.Color();
+  for (const p of parts) {
+    const g = p.g.toNonIndexed();
+    const pa = g.attributes.position.array, na = g.attributes.normal.array;
+    c.setHex(p.color);
+    const cx = Math.cos(p.rx), sx = Math.sin(p.rx), cz = Math.cos(p.rz), sz = Math.sin(p.rz);
+    for (let i = 0; i < pa.length; i += 3) {
+      let x = pa[i], y = pa[i + 1], z = pa[i + 2], nx = na[i], ny = na[i + 1], nz = na[i + 2], t;
+      if (p.rx) { t = y * cx - z * sx; z = y * sx + z * cx; y = t; t = ny * cx - nz * sx; nz = ny * sx + nz * cx; ny = t; }
+      if (p.rz) { t = x * cz - y * sz; y = x * sz + y * cz; x = t; t = nx * cz - ny * sz; ny = nx * sz + ny * cz; nx = t; }
+      pos.push(x + p.x, y + p.y, z + p.z); nor.push(nx, ny, nz); col.push(c.r, c.g, c.b);
+    }
+    g.dispose(); p.g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+// o: kind('girl'|'boy'|'hockey'|'player'), skin, shirt, pants, hair, skirt, helmet, scale
+function mkSkater(o) {
+  const hk = o.kind === 'hockey', girl = o.kind === 'girl' || o.kind === 'player';
+  const bw = hk ? 1.35 : 1;
+  const body = [
+    B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
+    B(0.32, 0.34, 0.32, 0, 1.62, 0, o.skin),
+    B(0.36, 0.13, 0.36, 0, 1.8, 0, o.hair), B(0.36, 0.32, 0.1, 0, 1.64, -0.19, o.hair)
+  ];
+  if (girl) {
+    body.push(Cy(0.18, o.kind === 'player' ? 0.7 : 0.5, 0.3, 14, 0, 0.82, 0, o.skirt));
+    body.push(B(0.52, 0.1, 0.32, 0, 1.4, 0, o.skirt));
+  } else body.push(B(0.46 * bw, 0.2, 0.3, 0, 0.85, 0, o.pants));
+  if (o.kind === 'player') { body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair)); body.push(B(0.38, 0.05, 0.38, 0, 1.38, 0, 0xffffff)); }
+  if (hk) {
+    body.push(B(0.42, 0.22, 0.42, 0, 1.8, 0, o.helmet), B(0.9, 0.18, 0.46, 0, 1.4, 0, o.shirt), B(0.4, 0.1, 0.44, 0, 1.15, 0, 0xf0f0f0));
+  }
+  const leg = [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
+  const arm = (sleeve) => [B(0.13, 0.6, 0.14, 0, -0.3, 0, hk ? sleeve : o.skin), B(0.13, 0.14, 0.14, 0, -0.62, 0, o.skin)];
+  const armR = arm(o.shirt), armL = arm(o.shirt);
+  if (hk) armR.push(B(0.05, 1.35, 0.06, 0.05, -0.75, 0.35, 0x8a6a3a, -0.95), B(0.05, 0.08, 0.32, 0.05, -1.3, 0.98, 0x222222));
+  const group = new THREE.Group(), inner = new THREE.Group();
+  group.add(inner);
+  const mk = (parts, x, y) => { const m = new THREE.Mesh(bake(parts), VMAT); m.position.set(x, y, 0); m.frustumCulled = false; inner.add(m); return m; };
+  const bodyM = mk(body, 0, 0);
+  const legL = mk(leg, -0.13, 0.8), legR = mk(leg, 0.13, 0.8);
+  const sx = 0.25 * bw + 0.1;
+  const armLM = mk(armL, -sx, 1.4), armRM = mk(armR, sx, 1.4);
+  const sc = o.scale || 1; group.scale.setScalar(sc);
+  return { group, inner, body: bodyM, legL, legR, armL: armLM, armR: armRM, sc };
+}
+const SKIN = [0xf1c7a0, 0xe0a97c, 0xc68642, 0x8d5524, 0xffdcb8];
+const HAIR = [0x2a1a10, 0x6b4423, 0xe6c068, 0xb5462a, 0x111111, 0xd8d8d8];
+const COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0x8e24aa, 0xfb8c00, 0x00acc1, 0xd81b60, 0x6d4c41, 0xffffff];
+function randomSkater(hockey) {
+  const kind = hockey ? 'hockey' : pick(['girl', 'boy', 'girl']);
+  return mkSkater({
+    kind, skin: pick(SKIN), hair: pick(HAIR), shirt: hockey ? pick([0x1a1a1a, 0x0d47a1, 0xb71c1c, 0x1b5e20]) : pick(COLORS),
+    pants: pick([0x263238, 0x37474f, 0x1a237e, 0x4e342e]), skirt: pick(COLORS), helmet: pick([0x111111, 0xffffff, 0xffc107]),
+    scale: hockey ? 1.42 : rnd(0.9, 1.05)
+  });
+}
+// блоб-тіні (дешево, без карт тіней)
+const BLOB_MAX = 48;
+const blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.6, 12).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x223344, transparent: true, opacity: 0.28, depthWrite: false }), BLOB_MAX);
+blobs.frustumCulled = false; blobs.count = 0; scene.add(blobs);
+const _bm = new THREE.Matrix4();
+function updateBlobs(list) {
+  let n = 0;
+  for (const it of list) { if (n >= BLOB_MAX) break; _bm.makeScale(it.r, 1, it.r); _bm.setPosition(it.x, 0.03, it.z); blobs.setMatrixAt(n++, _bm); }
+  blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
+}
+// сніжні бризки
+const MAXP = 160;
+const pPos = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
+for (let i = 0; i < MAXP; i++) pPos[i * 3 + 1] = -50;
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.85, depthWrite: false }));
+pts.frustumCulled = false; scene.add(pts);
+let pCur = 0;
+function spray(x, z, vx, vz, n = 1, up = 2) {
+  for (let k = 0; k < n; k++) {
+    const i = pCur; pCur = (pCur + 1) % MAXP;
+    pPos[i * 3] = x; pPos[i * 3 + 1] = 0.15; pPos[i * 3 + 2] = z;
+    pVel[i * 3] = vx + rnd(-1.5, 1.5); pVel[i * 3 + 1] = rnd(0.5, up); pVel[i * 3 + 2] = vz + rnd(-1.5, 1.5);
+    pLife[i] = rnd(0.35, 0.7);
+  }
+}
+function updateSpray(dt) {
+  for (let i = 0; i < MAXP; i++) {
+    if (pLife[i] <= 0) continue;
+    pLife[i] -= dt;
+    if (pLife[i] <= 0) { pPos[i * 3 + 1] = -50; continue; }
+    pVel[i * 3 + 1] -= 9 * dt;
+    pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] = Math.max(0.05, pPos[i * 3 + 1] + pVel[i * 3 + 1] * dt); pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+}
+
+// неонова смуга над бортами
+const neonStripMat = new THREE.MeshBasicMaterial({ color: 0xff4fc3 });
+for (const side of ['z+', 'z-', 'x+', 'x-']) {
+  const alongX = side[0] === 'z', len = alongX ? RINK_W + 1 : RINK_H, sgn = side[1] === '+' ? 1 : -1, off = (alongX ? HH : HW) + 0.05;
+  const cs = GATES.filter(g => g.side === side).map(g => g.c).sort((a, b) => a - b);
+  let a = -len / 2;
+  const seg = (u0, u1) => { if (u1 - u0 < 0.05) return; const L = u1 - u0, mid = (u0 + u1) / 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(alongX ? L : 0.12, 0.09, alongX ? 0.12 : L), neonStripMat);
+    m.position.set(alongX ? mid : sgn * off, 1.24, alongX ? sgn * off : mid); scene.add(m); };
+  for (const c of cs) { seg(a, c - GATE_HALF); a = c + GATE_HALF; }
+  seg(a, len / 2);
+}
+// м'яке світіння під фігуристкою, щоб її було видно серед натовпу
+const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.05, 32).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xff7ad9, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
+ringMesh.position.y = 0.07; ringMesh.renderOrder = 2; ringMesh.frustumCulled = false; scene.add(ringMesh);
+
+
+// ================= Неонове світло: м'які фіолетові й малинові промені =================
+const beams = [], spots = [], neonLights = [];
+const NEON = [0xb15cff, 0xff3fa8, 0x5a8bff, 0xd84bff, 0xff5fb8];
+for (let i = 0; i < 7; i++) {
+  const col = NEON[i % NEON.length];
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 4.2, 15, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.frustumCulled = false; scene.add(beam);
+  beams.push({ m: beam, ph: Math.random() * 6.28, bx: -32 + i * 10.7, bz: rnd(-12, 12), sp: rnd(0.25, 0.5) });
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(4.4, 28).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false }));
+  spot.position.y = 0.05; spot.renderOrder = 1; spot.frustumCulled = false; scene.add(spot);
+  spots.push(spot);
+}
+for (const c of [0xb15cff, 0xff3fa8, 0x4f7bff]) {
+  const l = new THREE.PointLight(c, 0.9, 55, 1.6); l.position.set(0, 9, 0); scene.add(l); neonLights.push(l);
+}
+function updateLights(t) {
+  beams.forEach((b, i) => {
+    const x = b.bx + Math.sin(t * b.sp + b.ph) * 9, z = b.bz + Math.cos(t * b.sp * 0.8 + b.ph) * 7;
+    b.m.position.set(x, 7.5, z);
+    b.m.rotation.z = Math.sin(t * 0.5 + b.ph) * 0.12; b.m.rotation.x = Math.cos(t * 0.4 + b.ph) * 0.12;
+    spots[i].position.x = x + Math.sin(t * 0.5 + b.ph) * 1.6; spots[i].position.z = z + Math.cos(t * 0.4 + b.ph) * 1.6;
+  });
+  neonLights.forEach((l, i) => { l.position.x = Math.sin(t * 0.3 + i * 2.1) * 26; l.position.z = Math.cos(t * 0.26 + i * 2.1) * 13; });
+}
+
+
+// ================= Звук (синтез) =================
+let audioCtx = null, muted = false;
+function ac() { if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; }
+function tone(f, d, type = 'sine', v = 0.06, slide = 0, delay = 0) {
+  if (muted) return; const a = ac(); if (!a) return;
+  const t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t0 + d);
+  g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + d);
+}
+const SFX = {
+  bump: () => { tone(110, 0.25, 'triangle', 0.14, -60); },
+  fall: () => { tone(300, 0.5, 'triangle', 0.09, -200); },
+  kick: () => { tone(500, 0.12, 'square', 0.04, -250); tone(880, 0.1, 'sine', 0.06, 0, 0.06); tone(1320, 0.14, 'sine', 0.05, 0, 0.12); },
+  jump: () => { tone(400, 0.2, 'sine', 0.06, 500); },
+  land: () => { tone(700, 0.1, 'sine', 0.05); tone(1050, 0.16, 'sine', 0.05, 0, 0.08); },
+  end: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.06, 0, i * 0.13)); }
+};
+function sfx(n) { try { SFX[n] && SFX[n](); } catch (e) { } }
+
+// ================= Фігуристка (гравець) =================
+const player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: 0xd86bd0, skirt: 0xffb3e6, pants: 0xffffff, scale: 1.15 });
+scene.add(player.group);
+const stars = [];
+const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat); s.visible = false; player.group.add(s); stars.push(s); }
+const P = { x: 0, z: 0, vx: 0, vz: 0, hd: 0, state: 'ok', t: 0, inv: 0, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, jumpDur: 0.85, jumpRot: 1, jumpName: '', cd: 0, walk: 0, idleT: 0, spin: 0, y: 0, pose: 0 };
+
+// ================= Фігуристи по колу =================
+const C = 22;
+function trackAt(s, R, o) {
+  const L = 4 * C + 2 * Math.PI * R;
+  s = ((s % L) + L) % L;
+  const a = 2 * C, b = a + Math.PI * R, c = b + 2 * C;
+  if (s < a) { o.x = -C + s; o.z = R; o.tx = 1; o.tz = 0; }
+  else if (s < b) { const f = (s - a) / R; o.x = C + R * Math.sin(f); o.z = R * Math.cos(f); o.tx = Math.cos(f); o.tz = -Math.sin(f); }
+  else if (s < c) { o.x = C - (s - b); o.z = -R; o.tx = -1; o.tz = 0; }
+  else { const f = (s - c) / R; o.x = -C - R * Math.sin(f); o.z = -R * Math.cos(f); o.tx = -Math.cos(f); o.tz = Math.sin(f); }
+  return L;
+}
+const skaters = [], _tp0 = {};
+(function spawnSkaters() {
+  const lanes = 8, perLane = [4, 4, 4, 4, 4, 4, 3, 3];
+  const hockeyIdx = new Set();
+  while (hockeyIdx.size < 4) hockeyIdx.add(rndi(0, 29));
+  let n = 0;
+  for (let l = 0; l < lanes; l++) {
+    const R = 4 + l * 1.07, baseV = rnd(3.6, 5.4);
+    const L = 4 * C + 2 * Math.PI * R, off = rnd(0, L);
+    for (let k = 0; k < perLane[l]; k++) {
+      const hockey = hockeyIdx.has(n++);
+      const m = randomSkater(hockey); scene.add(m.group);
+      const sObj = { m, R, s: off + k * (L / perLane[l]), v: baseV + (hockey ? 2.6 : 0), baseV: baseV + (hockey ? 2.6 : 0), hockey, state: 'ok', t: 0, x: 0, z: 0, tx: 1, tz: 0, ph: rnd(0, 6.28), slide: 0, pose: 0 };
+      if (hockey) { sObj.free = true; trackAt(sObj.s, R, _tp0); sObj.x = _tp0.x; sObj.z = _tp0.z; sObj.hd = Math.atan2(_tp0.tx, _tp0.tz); sObj.tgt = { x: sObj.x, z: sObj.z }; sObj.rt = 0; sObj.burst = 0; }
+      skaters.push(sObj);
+    }
+  }
+})();
+const _tp = {};
+const blobList = [{ x: 0, z: 0, r: 1 }]; for (let i = 0; i < skaters.length; i++) blobList.push({ x: 0, z: 0, r: 1 });
+
+// ================= Керування та камера =================
+const keys = {};
+let touchMx = 0, touchMz = 0, touchBoost = false, camShake = 0;
+const cam = { yaw: 0, pitch: 1.12, dist: 24, tx: 0, tz: 0, reset: false };
+const CAM_DEF = { pitch: 1.12, dist: 24 };
+let dragging = false, lastX = 0, lastY = 0;
+const canvasEl = renderer.domElement;
+addEventListener('keydown', ev => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.code)) ev.preventDefault();
+  if (ev.repeat) return;
+  keys[ev.code] = true;
+  if (game.zone !== 'arena' && game.mode === 'play') { ringKey(ev.code); if (ev.code === 'KeyR') startRound(); return; }
+  if (ev.code === 'Space') { if (game.mode === 'menu') startRound(); else doJump(); }
+  if (ev.code === 'KeyR') startRound();
+  if (ev.code === 'KeyM') muted = !muted;
+});
+addEventListener('keyup', ev => { keys[ev.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+canvasEl.addEventListener('contextmenu', ev => ev.preventDefault());
+canvasEl.addEventListener('mousedown', ev => {
+  ac();
+  if (ev.button === 2) { dragging = true; lastX = ev.clientX; lastY = ev.clientY; cam.reset = false; }
+  else if (ev.button === 1) { ev.preventDefault(); cam.yaw -= Math.round(cam.yaw / TWO_PI) * TWO_PI; cam.reset = true; }
+});
+addEventListener('mouseup', ev => { if (ev.button === 2) dragging = false; });
+addEventListener('mousemove', ev => {
+  if (!dragging) return;
+  cam.yaw -= (ev.clientX - lastX) * 0.006; cam.pitch = clamp(cam.pitch + (ev.clientY - lastY) * 0.005, 0.5, 1.45);
+  lastX = ev.clientX; lastY = ev.clientY;
+});
+canvasEl.addEventListener('wheel', ev => { ev.preventDefault(); cam.dist = clamp(cam.dist + Math.sign(ev.deltaY) * 2.5, 10, 55); cam.reset = false; }, { passive: false });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// ================= Інтерфейс =================
+const $ = id => document.getElementById(id);
+const hudEl = $('hud'), overlayEl = $('overlay'), dizzyEl = $('dizzy'), floatsEl = $('floats'), hintEl = $('hint');
+const game = { mode: 'menu', time: 120, score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0, best: 0 };
+try { game.best = +localStorage.getItem('skater_best_v1') || 0; } catch (e) { }
+function saveBest() { try { localStorage.setItem('skater_best_v1', String(game.best)); } catch (e) { } }
+const floatPool = [];
+function floatText(text, x, z, color = '#fff') {
+  let el = floatPool.find(f => f.t <= 0);
+  if (!el) { if (floatPool.length >= 10) return; const d = document.createElement('div'); d.className = 'float'; floatsEl.appendChild(d); el = { d, t: 0 }; floatPool.push(el); }
+  el.d.textContent = text; el.d.style.color = color; el.t = 1.3; el.x = x; el.z = z; el.d.style.display = 'block';
+}
+const _pv = new THREE.Vector3();
+function updateFloats(dt) {
+  for (const f of floatPool) {
+    if (f.t <= 0) continue;
+    f.t -= dt;
+    if (f.t <= 0) { f.d.style.display = 'none'; continue; }
+    _pv.set(f.x, 2.4 + (1.3 - f.t) * 1.2, f.z).project(camera);
+    f.d.style.left = ((_pv.x * 0.5 + 0.5) * innerWidth) + 'px'; f.d.style.top = ((-_pv.y * 0.5 + 0.5) * innerHeight) + 'px';
+    f.d.style.opacity = Math.min(1, f.t * 2);
+  }
+}
+let hudT = 0;
+function updateHud(dt, force) {
+  hudT -= dt; if (hudT > 0 && !force) return; hudT = 0.12;
+  const sp = Math.hypot(P.vx, P.vz);
+  hudEl.innerHTML = `<b>⭐ ${Math.floor(game.score)}</b>${game.combo > 1 ? ` <span class="combo">×${game.combo}</span>` : ''}<br>⏱ ${Math.max(0, Math.ceil(game.time))} с · 🏆 ${game.best}${game.zone !== 'arena' ? ' · 🏃' : ''}<br><small>⛸ ${Math.round(sp * 3.6)} км/год · збито ${game.kicks} · падінь ${game.falls}</small>`;
+}
+function showMenu() {
+  game.mode = 'menu';
+  overlayEl.style.display = 'flex';
+  overlayEl.innerHTML = `<div class="card"><h1>COSMO FIFTY ICE</h1>
+    <p class="tag">Розберіться з хокеїстами!</p>
+    <p class="keys">Арена: джойстик ліворуч — рух, ⤴ — стрибок, ⚡ — прискорення. Крутись на місці по колу — вийде scratch spin.<br><b>Стрибни через бортик</b> або в зелені ворота — і потрапиш у <b>забіг</b> навколо арени: свайпи ⬅ ➡ — доріжка, ⬆ — стрибок, ⬇ — слайд-кантилівер. Темп вищий, очок менше, зіткнення з хокеїстом знімає очки й 5 с часу, калюжа — ковзання. Назад: свайп ⬅ з крайньої лівої доріжки — стрибок через бортик чи в ворота.<br>Комп'ютер: WASD/стрілки · Пробіл</p>
+    <div class="stats">Найкращий рахунок: <b>${game.best}</b></div>
+    <button class="big" id="startBtn">Почати (2 хв)</button></div>`;
+  $('startBtn').addEventListener('click', () => { ac(); startRound(); });
+}
+function showEnd() {
+  game.mode = 'end';
+  game.score = Math.floor(game.score); const rec = game.score > game.best; if (rec) { game.best = game.score; saveBest(); }
+  overlayEl.style.display = 'flex';
+  overlayEl.innerHTML = `<div class="card"><h1>Час вийшов!</h1>
+    <div class="stats">Рахунок: <b>${game.score}</b>${rec ? ' <span class="rec">· новий рекорд!</span>' : ''}</div>
+    <div class="stats">Збито фігуристів: <b>${game.kicks}</b> · Стрибків: <b>${game.jumps}</b> · Забігів: <b>${game.rings}</b> · Падінь: <b>${game.falls}</b></div>
+    <div class="stats">Найкращий: <b>${game.best}</b></div>
+    <button class="big" id="againBtn">Ще раз</button></div>`;
+  $('againBtn').addEventListener('click', () => { ac(); startRound(); });
+  sfx('end');
+}
+function setDizzy(on) { dizzyEl.style.opacity = on ? 1 : 0; }
+
+// ================= Правила раунду =================
+const JUMPS = [['Тулуп', 1, 25], ['Сальхов', 1, 25], ['Рітбергер', 2, 50], ['Флип', 2, 50], ['Лутц', 2, 55], ['Аксель', 2, 70]];
+function startRound() {
+  overlayEl.style.display = 'none';
+  Object.assign(game, { mode: 'play', time: 120, score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0 });
+  Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0 });
+  for (const s of skaters) { s.state = 'ok'; s.v = s.baseV; s.t = 0; s.pose = 0; }
+  setDizzy(false); resetRing(); updateHud(0, true);
+  if (hintEl) hintEl.style.opacity = 0.7;
+}
+function addScore(base, x, z, label) {
+  game.combo = game.comboT > 0 ? Math.min(5, game.combo + 1) : 1;
+  game.comboT = 3.2;
+  const pts = base * game.combo; game.score += pts;
+  floatText((label ? label + ' ' : '') + '+' + pts + (game.combo > 1 ? ' ×' + game.combo : ''), x, z, game.combo > 2 ? '#ffd24a' : '#fff');
+}
+function doJump() {
+  if (game.zone !== 'arena') { ringJump(); return; }
+  if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0) return;
+  const j = pick(JUMPS);
+  P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = 0.7 + 0.12 * j[1]; sfx('jump');
+}
+function fallPlayer(speed) {
+  P.state = 'fall'; P.t = 0; P.jumpT = -1; P.y = 0; game.falls++; game.combo = 0; game.comboT = 0;
+  addShake(0.5); sfx('fall'); setDizzy(true);
+  spray(P.x, P.z, P.vx * 0.2, P.vz * 0.2, 14, 3);
+  floatText('Ой!', P.x, P.z, '#ff8ad0');
+}
+function startScratch() {
+  P.scratchT = 1.3; P.hdAcc = 0; addScore(35, P.x, P.z, 'scratch spin!');
+  sfx('land'); spray(P.x, P.z, 0, 0, 14, 3.5); addShake(0.1);
+}
+function addShake(a) { camShake = Math.min(1, camShake + a); }
+
+// ================= Фізика гравця =================
+function updatePlayer(dt) {
+  // вхід: клавіатура (цифровий) + джойстик (аналоговий)
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  let kmag = Math.hypot(ix, iz); if (kmag > 1) { ix /= kmag; iz /= kmag; kmag = 1; }
+  let mx = -sy * iz + cy * ix, mz = -cy * iz - sy * ix;
+  let mag = kmag;
+  const tmag = Math.hypot(touchMx, touchMz);
+  if (tmag > mag) { mag = Math.min(1, tmag); mx = -sy * touchMz + cy * touchMx; mz = -cy * touchMz - sy * touchMx; }
+  const ml = Math.hypot(mx, mz); if (ml > 0.001) { mx /= ml; mz /= ml; } else mag = 0;
+  const boost = !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
+  if (game.mode !== 'play') mag = 0;
+  let speed = Math.hypot(P.vx, P.vz);
+
+  if (P.state === 'ok') {
+    P.inv = Math.max(0, P.inv - dt); P.cd = Math.max(0, P.cd - dt);
+    if (mag > 0.06) {
+      const maxV = boost ? 17 : 12.5, vt = maxV * mag;
+      const want = Math.atan2(mx, mz);
+      const d = wrapA(want - P.hd);
+      const hdPrev = P.hd;
+      P.hd += d * Math.min(1, dt * (speed < 4 ? 12 : 6.5));
+      if (speed < 4 && mag > 0.3 && P.jumpT < 0 && P.scratchT <= 0 && game.mode === 'play') {
+        const dh = wrapA(P.hd - hdPrev);
+        if (Math.abs(P.hdAcc) < 0.3 || Math.sign(dh) === Math.sign(P.hdAcc)) P.hdAcc += dh; else P.hdAcc = dh;
+        if (Math.abs(P.hdAcc) > TWO_PI * 0.85) startScratch();
+      } else P.hdAcc *= Math.exp(-2 * dt);
+      const fx = Math.sin(P.hd), fz = Math.cos(P.hd);
+      const dotIn = speed > 0.5 ? (P.vx * mx + P.vz * mz) / speed : 1;
+      if (dotIn < -0.25 && speed > 3) {                       // різкий розворот: гальмування, сніг із-під ковзанів
+        const dec = 30 * dt, ns = Math.max(0, speed - dec);
+        P.vx *= ns / speed; P.vz *= ns / speed;
+        const cnt = Math.min(3, Math.ceil(speed / 5));
+        spray(P.x - P.vx / Math.max(speed, 1) * 0.4, P.z - P.vz / Math.max(speed, 1) * 0.4, -P.vx * 0.15 + rnd(-2, 2), -P.vz * 0.15 + rnd(-2, 2), cnt, 3.2);
+      } else if (speed < vt) {
+        const al = Math.max(0.25, Math.cos(d)), a = (boost ? 30 : 20) * al;
+        P.vx += fx * a * dt; P.vz += fz * a * dt;
+      } else if (speed > vt + 0.3) {
+        const ns = Math.max(vt, speed - 7 * dt); P.vx *= ns / speed; P.vz *= ns / speed;
+      }
+      // бічний зчіп лез: гасимо швидкість поперек напрямку
+      const vf = P.vx * fx + P.vz * fz, lx = P.vx - vf * fx, lz = P.vz - vf * fz, k = Math.exp(-3 * dt);
+      P.vx = vf * fx + lx * k; P.vz = vf * fz + lz * k;
+      if (Math.hypot(lx, lz) > 4) spray(P.x, P.z, -lx * 0.2, -lz * 0.2, 1, 2.5);
+      if (boost && speed > 12) spray(P.x - fx * 0.5, P.z - fz * 0.5, -fx * 2, -fz * 2, 1, 1.5);
+    } else {
+      const k = Math.exp(-0.5 * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
+    }
+    P.idleT = speed < 0.8 ? P.idleT + dt : 0;
+    if (mag <= 0.06) P.hdAcc *= Math.exp(-3 * dt);
+    if (P.scratchT > 0) { const k2 = Math.exp(-2.5 * dt); P.vx *= k2; P.vz *= k2; }
+  } else {
+    const k = Math.exp(-(P.state === 'fall' ? 2.6 : 5) * dt); P.vx *= k; P.vz *= k;
+    P.t += dt;
+    if (P.state === 'fall' && P.t > 2.4) { P.state = 'rise'; P.t = 0; setDizzy(false); }
+    else if (P.state === 'rise' && P.t > 0.8) { P.state = 'ok'; P.t = 0; P.inv = 1.3; }
+  }
+  // стрибок
+  if (P.jumpT >= 0) {
+    P.jumpT += dt / P.jumpDur;
+    const t = P.jumpT;
+    P.y = 4 * 1.5 * t * (1 - t);
+    if (t >= 1) {
+      P.jumpT = -1; P.y = 0; P.cd = 0.35; game.jumps++; sfx('land');
+      addScore(P.jumpPts, P.x, P.z, P.jumpName + '!');
+      spray(P.x, P.z, 0, 0, 8, 3);
+    }
+  }
+  // рух і зіткнення
+  P.x += P.vx * dt; P.z += P.vz * dt;
+  speed = Math.hypot(P.vx, P.vz);
+  const R = 0.5;
+  if (arenaEdge(R)) return;
+  if (P.x > HW - R) { P.x = HW - R; if (P.vx > 0) P.vx *= -0.35; }
+  if (P.x < -HW + R) { P.x = -HW + R; if (P.vx < 0) P.vx *= -0.35; }
+  if (P.z > HH - R) { P.z = HH - R; if (P.vz > 0) P.vz *= -0.35; }
+  if (P.z < -HH + R) { P.z = -HH + R; if (P.vz < 0) P.vz *= -0.35; }
+  for (const [px, pz] of PILLARS) {
+    const nx = clamp(P.x, px - PILLAR / 2, px + PILLAR / 2), nz = clamp(P.z, pz - PILLAR / 2, pz + PILLAR / 2);
+    let dx = P.x - nx, dz = P.z - nz, d = Math.hypot(dx, dz);
+    if (d < R) {
+      if (d < 1e-4) { dx = P.x - px; dz = P.z - pz; d = Math.hypot(dx, dz) || 1; }
+      const ux = dx / d, uz = dz / d;
+      P.x += ux * (R - d); P.z += uz * (R - d);
+      const into = -(P.vx * ux + P.vz * uz);
+      if (into > 0) {
+        P.vx += ux * into * 1.3; P.vz += uz * into * 1.3;
+        if (P.state === 'ok') {
+          if (into > 4.5 && P.inv <= 0) fallPlayer(into); else if (into > 1.5) { sfx('bump'); addShake(0.12); }
+        }
+      }
+    }
+  }
+}
+
+// ================= Фігуристи: рух і удар ногою =================
+function newTarget(s) {
+  if (Math.random() < 0.3) { s.tgt.x = rnd(-17, 17); s.tgt.z = rnd(-8, 8); }      // виїзд у центр
+  else {
+    const ang = Math.atan2(s.z, s.x) - rnd(0.4, 1.1), rx = rnd(14, 31), rz = rnd(5, 15);   // далі по колу, але з різним радіусом
+    s.tgt.x = Math.cos(ang) * rx; s.tgt.z = Math.sin(ang) * rz;
+  }
+  for (const [px, pz] of PILLARS) if (Math.abs(s.tgt.x - px) < 4 && Math.abs(s.tgt.z - pz) < 4) s.tgt.z *= 0.4;
+  s.rt = rnd(2, 5);
+}
+function freeMove(s, dt, t) {
+  if (s.state === 'ok') {
+    s.rt -= dt;
+    const dx = s.tgt.x - s.x, dz = s.tgt.z - s.z;
+    if (s.rt <= 0 || Math.hypot(dx, dz) < 4) newTarget(s);
+    const ta = Math.atan2(s.tgt.x - s.x, s.tgt.z - s.z);
+    let wx = Math.sin(ta), wz = Math.cos(ta);
+    for (const [px, pz] of PILLARS) {
+      const ddx = s.x - px, ddz = s.z - pz, dd = Math.hypot(ddx, ddz) || 1;
+      if (dd < 7) { const k = (7 - dd) / 7 * 2.6; wx += ddx / dd * k; wz += ddz / dd * k; }
+    }
+    if (s.x > HW - 5) wx -= (s.x - (HW - 5)) * 0.4;
+    if (s.x < -HW + 5) wx += (-HW + 5 - s.x) * 0.4;
+    if (s.z > HH - 4) wz -= (s.z - (HH - 4)) * 0.5;
+    if (s.z < -HH + 4) wz += (-HH + 4 - s.z) * 0.5;
+    const want = Math.atan2(wx, wz);
+    s.hd += clamp(wrapA(want - s.hd), -2.6 * dt, 2.6 * dt);
+    if (s.burst > 0) s.burst -= dt; else if (Math.random() < dt * 0.25) s.burst = rnd(1.2, 2.5);   // ривок: обгін
+    const vt = s.baseV * (0.8 + 0.4 * Math.sin(t * 0.55 + s.ph * 3)) * (s.burst > 0 ? 1.35 : 1);
+    s.v += (vt - s.v) * Math.min(1, dt * 1.6);
+    s.x += Math.sin(s.hd) * s.v * dt; s.z += Math.cos(s.hd) * s.v * dt;
+  } else if (s.state === 'fall') {
+    s.slide *= Math.exp(-2.2 * dt); s.t += dt; s.x += Math.sin(s.hd) * s.slide * dt; s.z += Math.cos(s.hd) * s.slide * dt;
+    if (s.t > 2.8) { s.state = 'rise'; s.t = 0; }
+  } else { s.t += dt; if (s.t > 0.8) s.state = 'ok'; }
+  s.x = clamp(s.x, -HW + 1.2, HW - 1.2); s.z = clamp(s.z, -HH + 1.2, HH - 1.2);
+  for (const [px, pz] of PILLARS) {
+    const nx = clamp(s.x, px - 1, px + 1), nz = clamp(s.z, pz - 1, pz + 1), dx = s.x - nx, dz = s.z - nz, d = Math.hypot(dx, dz);
+    if (d < 1.0) { if (d < 1e-4) { s.x += 1; } else { s.x += dx / d * (1.0 - d); s.z += dz / d * (1.0 - d); } }
+  }
+  s.tx = Math.sin(s.hd); s.tz = Math.cos(s.hd);
+}
+function updateSkaters(dt, t) {
+  for (const s of skaters) {
+    if (s.free) { freeMove(s, dt, t); }
+    else {
+    if (s.state === 'ok') { s.s += s.v * dt; }
+    else if (s.state === 'fall') { s.slide *= Math.exp(-2.2 * dt); s.s += s.slide * dt; s.t += dt; if (s.t > 2.8) { s.state = 'rise'; s.t = 0; } }
+    else { s.t += dt; if (s.t > 0.8) { s.state = 'ok'; s.t = 0; } }
+    trackAt(s.s, s.R, _tp); s.x = _tp.x; s.z = _tp.z; s.tx = _tp.tx; s.tz = _tp.tz;
+    }
+    // удар гравця
+    if (game.mode === 'play' && s.state === 'ok' && P.state !== 'fall' && P.jumpT < 0) {
+      const dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz);
+      const psp = Math.hypot(P.vx, P.vz);
+      if (d < (s.hockey ? 1.55 : 1.25)) {
+        const along = (dx * s.tx + dz * s.tz) / (d || 1);          // 0 = збоку, ±1 = спереду/ззаду
+        const towards = psp > 0.1 ? -(P.vx * dx + P.vz * dz) / (psp * (d || 1)) : 0;   // їде в бік фігуриста
+        if (Math.abs(along) < 0.6 && psp > 3 && towards > 0.2) {
+          s.state = 'fall'; s.t = 0; s.slide = s.v * 0.8;
+          P.kickT = 0.4; game.kicks++;
+          addScore(s.hockey ? 40 : 15, s.x, s.z, s.hockey ? 'Хокеїст!' : '');
+          sfx('kick'); addShake(0.18); spray(s.x, s.z, P.vx * 0.3, P.vz * 0.3, 10, 4);
+        } else if (d < 0.95) {                                     // інакше просто м'яко відштовхуємось
+          const ux = dx / (d || 1), uz = dz / (d || 1);
+          P.x += ux * (1.0 - d) * 0.6; P.z += uz * (1.0 - d) * 0.6; P.vx *= 0.93; P.vz *= 0.93;
+        }
+      }
+    }
+    // поза
+    const f = s.state === 'fall' ? Math.min(1, s.t * 6) : s.state === 'rise' ? Math.max(0, 1 - s.t / 0.8) : 0;
+    s.pose += (f - s.pose) * Math.min(1, dt * 12);
+    const m = s.m, ph = t * 2.6 + s.ph, sw = Math.sin(ph) * 0.5 * (1 - s.pose);
+    m.group.position.set(s.x, -0.55 * s.pose * m.sc, s.z);
+    m.group.rotation.y = Math.atan2(s.tx, s.tz);
+    m.inner.rotation.x = 0.12 * (1 - s.pose) - 0.0 * s.pose;
+    m.legL.rotation.x = sw * (1 - s.pose) - 1.45 * s.pose; m.legR.rotation.x = -sw * (1 - s.pose) - 1.45 * s.pose;
+    m.armL.rotation.x = -sw * 0.8; m.armR.rotation.x = sw * 0.8;
+    m.armL.rotation.z = -0.15 - s.pose * 0.9; m.armR.rotation.z = 0.15 + s.pose * 0.9;
+    m.body.rotation.x = -0.25 * s.pose;
+  }
+}
+
+// ================= Поза фігуристки =================
+function updatePlayerModel(dt, t) {
+  const m = player, speed = Math.hypot(P.vx, P.vz);
+  const f = P.state === 'fall' ? Math.min(1, P.t * 6) : P.state === 'rise' ? Math.max(0, 1 - P.t / 0.8) : 0;
+  P.pose += (f - P.pose) * Math.min(1, dt * 14);
+  if (P.scratchT > 0) { P.scratchT -= dt; P.spin += dt * 17; if (Math.random() < 0.25) spray(P.x, P.z, rnd(-2, 2), rnd(-2, 2), 1, 1.5); }
+  if (speed > 0.7 && P.state === 'ok' && P.jumpT < 0) P.walk += dt * (4 + speed * 0.55);
+  if (P.state === 'ok' && P.jumpT < 0 && P.scratchT <= 0) {
+    if (speed > 0.8) { let d = wrapA(P.hd - P.spin); P.spin += d * Math.min(1, dt * 10); }
+    else if (P.idleT > 1) P.spin += dt * 2.2;                   // красива піруетка на місці
+  }
+  let yaw = P.spin;
+  if (P.jumpT >= 0) yaw = P.spin + P.jumpT * P.jumpRot * TWO_PI;
+  if (P.state !== 'ok') yaw = P.spin;
+  m.group.position.set(P.x, P.y - 0.62 * P.pose * m.sc, P.z);
+  m.group.rotation.y = yaw;
+  const sw = Math.sin(P.walk) * 0.55 * (1 - P.pose);
+  const air = P.jumpT >= 0;
+  let lL = sw, lR = -sw, aZ = 0.9 + Math.min(0.3, speed * 0.02), aX = 0;
+  if (air || P.scratchT > 0) { lL = -0.1; lR = 0.8; aZ = 0.2; }                    // руки до себе, нога відведена
+  if (P.kickT > 0) { P.kickT -= dt; lR = -1.5 * Math.sin(Math.min(1, (0.4 - P.kickT) / 0.4) * Math.PI); }
+  m.legL.rotation.x = lL * (1 - P.pose) - 1.45 * P.pose; m.legR.rotation.x = lR * (1 - P.pose) - 1.45 * P.pose;
+  m.armL.rotation.z = -aZ * (1 - P.pose) - 0.8 * P.pose; m.armR.rotation.z = aZ * (1 - P.pose) + 0.8 * P.pose;
+  m.armL.rotation.x = 0; m.armR.rotation.x = 0;
+  m.inner.rotation.x = (speed > 3 && !air ? 0.22 : 0.05) * (1 - P.pose);
+  m.body.rotation.x = -0.25 * P.pose;
+  m.inner.rotation.z = P.state === 'fall' ? Math.sin(t * 7) * 0.15 : 0;   // хитає від запаморочення
+  const dz = P.state === 'fall';
+  for (let i = 0; i < stars.length; i++) {
+    stars[i].visible = dz;
+    if (dz) { const a = t * 5 + i * (TWO_PI / stars.length); stars[i].position.set(Math.cos(a) * 0.45, 1.75 - 0.35 * P.pose + Math.sin(t * 9 + i) * 0.05, Math.sin(a) * 0.45); stars[i].rotation.y = a * 2; }
+  }
+}
+
+// ================= Головний цикл =================
+let lastT = performance.now(), time = 0, fpsAcc = 0, fpsN = 0;
+const fpsEl = $('fps');
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; time += dt;
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc >= 1) {
+    const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (fpsEl) fpsEl.textContent = Math.round(fps) + ' FPS';
+    if (fps < 42 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio - 0.1); renderer.setPixelRatio(pixelRatio); }
+    else if (fps > 58 && pixelRatio < MAX_RATIO) { pixelRatio = Math.min(MAX_RATIO, pixelRatio + 0.1); renderer.setPixelRatio(pixelRatio); }
+  }
+  if (game.mode === 'play') {
+    game.time -= dt;
+    if (game.comboT > 0) { game.comboT -= dt; if (game.comboT <= 0) game.combo = 0; }
+    if (game.time <= 0) { game.time = 0; showEnd(); }
+  }
+  if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
+  updateSkaters(dt, time);
+  if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
+  updateSpray(dt); updateLights(time); updateRingLights(time); updateFloats(dt);
+  blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
+  for (let i = 0; i < skaters.length; i++) { const s = skaters[i], q = blobList[i + 1]; q.x = s.x; q.z = s.z; q.r = s.hockey ? 1.3 : 0.8; }
+  updateBlobs(blobList);
+  ringMesh.position.x = P.x; ringMesh.position.z = P.z; ringMesh.scale.setScalar(1 + Math.sin(time * 5) * 0.06 + P.y * 0.15); ringMesh.visible = P.state === 'ok' && game.zone === 'arena';
+  updateHud(dt);
+  updateCamera(dt, time);
+  renderer.render(scene, camera);
+}
+
+// ================= Сенсорне керування =================
+(function touchUI() {
+  const touch = true;
+  const root = $('touchui');
+  if (!touch) { root.style.display = 'none'; return; }
+  hintEl.style.display = 'none';
+  const base = $('joyBase'), knob = $('joyKnob'), zone = $('joyZone');
+  let joyId = null, cx = 0, cy = 0; const R = 60;
+  const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px,${dy}px)`; };
+  const move = t => {
+    let dx = t.clientX - cx, dy = t.clientY - cy; const d = Math.hypot(dx, dy);
+    if (d > R) { dx = dx / d * R; dy = dy / d * R; }
+    setKnob(dx, dy);
+    const k = Math.hypot(dx, dy) / R;
+    if (k < 0.12) { touchMx = 0; touchMz = 0; } else { const q = (k - 0.12) / 0.88; touchMx = dx / Math.max(1e-6, Math.hypot(dx, dy)) * q; touchMz = -dy / Math.max(1e-6, Math.hypot(dx, dy)) * q; }
+  };
+  const end = () => { joyId = null; touchMx = 0; touchMz = 0; setKnob(0, 0); base.style.opacity = 0.5; };
+  zone.addEventListener('touchstart', ev => {
+    ac(); if (joyId !== null) return;
+    const t = ev.changedTouches[0]; joyId = t.identifier; cx = t.clientX; cy = t.clientY;
+    base.style.left = (cx - 75) + 'px'; base.style.top = (cy - 75) + 'px'; base.style.opacity = 0.95; setKnob(0, 0); ev.preventDefault();
+  }, { passive: false });
+  zone.addEventListener('touchmove', ev => { for (const t of ev.changedTouches) if (t.identifier === joyId) move(t); ev.preventDefault(); }, { passive: false });
+  const e2 = ev => { for (const t of ev.changedTouches) if (t.identifier === joyId) end(); };
+  zone.addEventListener('touchend', e2); zone.addEventListener('touchcancel', e2);
+  const btn = (id, down, up) => {
+    const el = $(id);
+    el.addEventListener('touchstart', ev => { ac(); ev.preventDefault(); el.classList.add('on'); down && down(); }, { passive: false });
+    const u = ev => { ev.preventDefault(); el.classList.remove('on'); up && up(); };
+    el.addEventListener('touchend', u); el.addEventListener('touchcancel', u);
+  };
+  btn('btnJump', () => { if (game.mode === 'menu') return; doJump(); });
+  btn('btnBoost', () => { touchBoost = true; }, () => { touchBoost = false; });
+  let pd = 0;
+  addEventListener('touchmove', ev => {
+    if (ev.touches.length === 2) {
+      const d = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+      if (pd) cam.dist = clamp(cam.dist - (d - pd) * 0.07, 10, 55); pd = d;
+    }
+  }, { passive: true });
+  addEventListener('touchend', () => { pd = 0; });
+})();
+$('btnRestart').addEventListener('click', () => { ac(); startRound(); });
+$('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac(); startRound(); }, { passive: false });
+
+// ================= Старт =================
+P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
+showMenu();
+requestAnimationFrame(frame);
+window.__dbg = { P, game, skaters, startRound, doJump, get cam() { return cam; } };
+
+
+// ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
+const RING = { cx: 36.5, cz: 19, R: 7 };
+const RA = 2 * RING.cx, RB = 2 * RING.cz, RARC = Math.PI * RING.R / 2, RL = 2 * RA + 2 * RB + 4 * RARC;
+const RLAT = 2.7, RTW = 4.5;                                 // ширина доріжки, півширина коридору
+const rLane = l => l * RLAT;
+const _rp = { x: 0, z: 0, tx: 0, tz: 0 };
+function ringPath(s, o) {
+  s = ((s % RL) + RL) % RL; const { cx, cz, R } = RING; let u = s, f;
+  if (u < RA) { o.x = -cx + u; o.z = cz + R; o.tx = 1; o.tz = 0; return o; } u -= RA;
+  if (u < RARC) { f = Math.PI / 2 - u / R; o.x = cx + R * Math.cos(f); o.z = cz + R * Math.sin(f); o.tx = Math.sin(f); o.tz = -Math.cos(f); return o; } u -= RARC;
+  if (u < RB) { o.x = cx + R; o.z = cz - u; o.tx = 0; o.tz = -1; return o; } u -= RB;
+  if (u < RARC) { f = -u / R; o.x = cx + R * Math.cos(f); o.z = -cz + R * Math.sin(f); o.tx = Math.sin(f); o.tz = -Math.cos(f); return o; } u -= RARC;
+  if (u < RA) { o.x = cx - u; o.z = -cz - R; o.tx = -1; o.tz = 0; return o; } u -= RA;
+  if (u < RARC) { f = -Math.PI / 2 - u / R; o.x = -cx + R * Math.cos(f); o.z = -cz + R * Math.sin(f); o.tx = Math.sin(f); o.tz = -Math.cos(f); return o; } u -= RARC;
+  if (u < RB) { o.x = -cx - R; o.z = -cz + u; o.tx = 0; o.tz = 1; return o; } u -= RB;
+  f = Math.PI - u / R; o.x = -cx + R * Math.cos(f); o.z = cz + R * Math.sin(f); o.tx = Math.sin(f); o.tz = -Math.cos(f); return o;
+}
+function ringPos(s, lat, o) { ringPath(s, o); o.x += -o.tz * lat; o.z += o.tx * lat; return o; }   // lat>0 — праворуч (назовні)
+const RS = [];                                                  // зразки для пошуку найближчої точки
+for (let s = 0; s < RL; s += 0.5) { ringPath(s, _rp); RS.push([s, _rp.x, _rp.z]); }
+function ringProject(x, z) { let b = 0, bd = 1e9; for (const q of RS) { const d = (q[1] - x) ** 2 + (q[2] - z) ** 2; if (d < bd) { bd = d; b = q[0]; } } return b; }
+const wrapS = d => { d = ((d % RL) + RL) % RL; return d > RL / 2 ? d - RL : d; };
+const SIDE_OUT = { 'z+': [0, 1], 'z-': [0, -1], 'x+': [1, 0], 'x-': [-1, 0] };
+for (const g of GATES) {                                        // координати воріт
+  const [ox, oz] = SIDE_OUT[g.side], alongX = g.side[0] === 'z';
+  g.bx = alongX ? g.c : ox * (HW + 0.25); g.bz = alongX ? oz * (HH + 0.25) : g.c;
+  g.ax = g.bx - ox * 3.2; g.az = g.bz - oz * 3.2;               // точка приземлення на арені
+  g.s = ringProject(g.bx + ox * 5.5, g.bz + oz * 5.5);
+}
+
+// --- візуал: підлога, розмітка, колони, промені ---
+(function ringVisual() {
+  const OX = HW + 10.5, OZ = HH + 10.5, IX = HW + 0.5, IZ = HH + 0.5;
+  const shape = new THREE.Shape(); shape.moveTo(-OX, -OZ); shape.lineTo(OX, -OZ); shape.lineTo(OX, OZ); shape.lineTo(-OX, OZ); shape.lineTo(-OX, -OZ);
+  const hole = new THREE.Path(); hole.moveTo(-IX, -IZ); hole.lineTo(-IX, IZ); hole.lineTo(IX, IZ); hole.lineTo(IX, -IZ); hole.lineTo(-IX, -IZ);
+  shape.holes.push(hole);
+  const fl = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xeef2ff, emissive: 0x4a4a62, emissiveIntensity: 0.7 }));
+  fl.position.y = 0.012; scene.add(fl);
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0x6a8fff, transparent: true, opacity: 0.55, depthWrite: false });
+  const { cx, cz, R } = RING;
+  for (const lat of [-RLAT / 2, RLAT / 2]) {
+    const mk = (w, d, x, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), lineMat); m.position.set(x, 0.03, z); scene.add(m); };
+    mk(RA, 0.1, 0, cz + R + lat); mk(RA, 0.1, 0, -cz - R - lat); mk(0.1, RB, cx + R + lat, 0); mk(0.1, RB, -cx - R - lat, 0);
+    for (const [ccx, ccz, ts] of [[cx, cz, -Math.PI / 2], [cx, -cz, 0], [-cx, -cz, Math.PI / 2], [-cx, cz, -Math.PI]]) {
+      const r = R + lat, m = new THREE.Mesh(new THREE.RingGeometry(r - 0.05, r + 0.05, 14, 1, ts, Math.PI / 2).rotateX(-Math.PI / 2), lineMat);
+      m.position.set(ccx, 0.03, ccz); scene.add(m);
+    }
+  }
+  for (let s = 8; s < RL; s += 19) {                             // м'які колони по зовнішньому краю
+    ringPos(s, RTW + 1.1, _rp);
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.2, 1.5), padMat); core.position.y = 1.6; g.add(core);
+    for (const y of [0.45, 1.25, 2.05, 2.85]) { const r = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.28, 1.66), padLight); r.position.y = y; g.add(r); }
+    g.position.set(_rp.x, 0, _rp.z); scene.add(g);
+  }
+})();
+const ringBeams = [];
+for (let i = 0; i < 10; i++) {
+  const col = [0xb15cff, 0xff3fa8, 0x5a8bff, 0xd84bff, 0xff5fb8][i % 5];
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 3.6, 13, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.frustumCulled = false; scene.add(beam);
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(3.8, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
+  spot.position.y = 0.05; spot.renderOrder = 1; spot.frustumCulled = false; scene.add(spot);
+  ringBeams.push({ m: beam, sp: spot, s: i * RL / 10, ph: Math.random() * 6.28 });
+}
+function updateRingLights(t) {
+  for (const b of ringBeams) {
+    ringPos(b.s, Math.sin(t * 0.6 + b.ph) * 3.2, _rp);
+    b.m.position.set(_rp.x, 6.5, _rp.z); b.m.rotation.z = Math.sin(t * 0.5 + b.ph) * 0.1; b.sp.position.set(_rp.x, 0.05, _rp.z);
+  }
+}
+
+// ================= Стан забігу =================
+const Q = { s: 0, lane: -1, x: -RLAT, y: 0, jumpT: -1, jumpDur: 0.8, jv: 0, slideT: 0, slideK: 0, cd: 0, state: 'ok', t: 0, inv: 0, sf: 1, v: 0, walk: 0, slipT: 0, rt: 0, pose: 0, laps: 0, lapAcc: 0 };
+game.zone = 'arena'; game.rings = 0;
+let camMix = 0, TR = null;
+const RK = 0.6;                                                  // у забігу очок менше
+const rScore = (b, label) => addScore(Math.max(1, Math.round(b * RK)), P.x, P.z, label);
+const flashEl = document.createElement('div');
+flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .45s;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 20%,rgba(255,120,220,.55) 100%)';
+document.body.appendChild(flashEl);
+function flash() { flashEl.style.transition = 'none'; flashEl.style.opacity = 0.9; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; }); }
+function setZoneUI() {
+  const root = $('touchui');
+  if (root) root.style.visibility = game.zone === 'arena' ? 'visible' : 'hidden';
+  if (hintEl && root) hintEl.style.display = game.zone !== 'arena' || root.style.display === 'none' ? 'block' : 'none';
+}
+
+// --- перешкоди забігу ---
+const rHock = [], rFall = [], rBar = [], rPud = [], rStar = [];
+function addR(pool, kind, group, m) { group.visible = false; scene.add(group); pool.push({ kind, g: group, m, active: false, s: 0, lat: 0, y: 0, vs: 0, hit: false, counted: false, ph: rnd(0, 6) }); }
+for (let i = 0; i < 8; i++) { const m = randomSkater(true); addR(rHock, 'hockey', m.group, m); }
+for (let i = 0; i < 8; i++) {
+  const m = randomSkater(true);
+  m.inner.rotation.x = -1.5; m.legL.rotation.x = 0.2; m.legR.rotation.x = -0.3; m.legL.rotation.z = -0.3; m.legR.rotation.z = 0.3;
+  m.armL.rotation.z = -1.4; m.armR.rotation.z = 1.9; m.armL.rotation.x = -0.4;
+  addR(rFall, 'fallen', m.group, m);
+}
+for (let i = 0; i < 3; i++) {
+  const g = new THREE.Group();
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(RTW * 2 - 0.9, 0.5, 0.5), padMat); beam.position.y = 1.05; g.add(beam);
+  for (const x of [-3, -1, 1, 3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.62), padLight); r.position.set(x * 1.2, 1.05, 0); g.add(r); }
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(RTW * 2 - 0.9, 0.07, 0.07), neonStripMat); glow.position.set(0, 1.34, 0.27); g.add(glow);
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.7, 0.6), padMat); p.position.set(s * (RTW - 0.75), 0.85, 0); g.add(p); }
+  addR(rBar, 'bar', g);
+}
+const puddleMat = new THREE.MeshBasicMaterial({ color: 0x5f9fe0, transparent: true, opacity: 0.62, depthWrite: false });
+const puddleRim = new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.7, depthWrite: false });
+for (let i = 0; i < 5; i++) {
+  const g = new THREE.Group();
+  const d = new THREE.Mesh(new THREE.CircleGeometry(1.15, 18).rotateX(-Math.PI / 2), puddleMat); d.position.y = 0.04; g.add(d);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 18).rotateX(-Math.PI / 2), puddleRim); rim.position.y = 0.045; g.add(rim);
+  addR(rPud, 'puddle', g);
+}
+const rStarGeo = new THREE.OctahedronGeometry(0.32);
+for (let i = 0; i < 36; i++) { const m = new THREE.Mesh(rStarGeo, starMat); m.visible = false; scene.add(m); rStar.push({ kind: 'star', g: m, active: false, s: 0, lat: 0, y: 1, vs: 0 }); }
+const rBlobs = [];                                               // 16 записів у blobList для хокеїстів забігу
+const RB0 = blobList.length; for (let i = 0; i < 16; i++) blobList.push({ x: 0, z: 9999, r: 0.01 });
+const takeR = pool => pool.find(o => !o.active);
+function placeR(o, s, lat, y, vs) { o.active = true; o.s = s; o.lat = lat; o.y = y; o.vs = vs || 0; o.hit = false; o.counted = false; o.g.visible = true; }
+function clearRing() { for (const p of [rHock, rFall, rBar, rPud, rStar]) for (const o of p) { o.active = false; o.g.visible = false; } }
+let spawnS = 0;
+const rSpeed = () => 20 + 10 * Math.min(1, Q.rt / 40);
+function spawnRowR(prog) {
+  const s0 = spawnS, r = Math.random(), lanes = [-1, 0, 1].sort(() => Math.random() - 0.5), v = rSpeed();
+  const addH = l => {
+    const o = takeR(rHock); if (!o) return;
+    const vh = 7 + prog * 2 + rnd(0, 2), d = s0 - Q.s;
+    placeR(o, Q.s + d * (v + vh) / v + rnd(0, 2), rLane(l), 0, -vh);
+  };
+  const addF = l => {
+    const o = takeR(rFall); if (!o) return; placeR(o, s0, rLane(l), 0, -(1.5 + rnd(0, 1.5)));
+    if (Math.random() < 0.55) for (let k = -1; k <= 1; k++) { const s = takeR(rStar); if (s) placeR(s, s0 + k * 1.6, rLane(l), k === 0 ? 2.1 : 1.5, o.vs); }
+  };
+  const addS = (l, n) => { for (let k = 0; k < n; k++) { const s = takeR(rStar); if (s) placeR(s, s0 + k * 2.4, rLane(l), 0.9, 0); } };
+  if (r < 0.28) { const n = Math.random() < 0.65 ? 1 : 2; for (let i = 0; i < n; i++) addH(lanes[i]); if (n === 1) { if (Math.random() < 0.4) addF(lanes[1]); else addS(lanes[1], 4); } }
+  else if (r < 0.50) { const n = rndi(1, 3); for (let i = 0; i < n; i++) addF(lanes[i]); if (n < 3 && Math.random() < 0.5) addS(lanes[2], 3); }
+  else if (r < 0.62) { const o = takeR(rBar); if (o) placeR(o, s0, 0, 0, 0); if (Math.random() < 0.6) addS(lanes[0], 3); }
+  else if (r < 0.80) { const n = Math.random() < 0.6 ? 1 : 2; for (let i = 0; i < n; i++) { const o = takeR(rPud); if (o) placeR(o, s0, rLane(lanes[i]), 0, 0); } addS(lanes[2], 3); }
+  else { addS(lanes[0], 5); if (Math.random() < 0.5) addH(lanes[1]); }
+}
+
+// ================= Керування в забігу =================
+function ringCan() { return game.mode === 'play' && game.zone === 'ring' && Q.state === 'ok' && Q.slipT <= 0; }
+function ringLane(d) {
+  if (!ringCan()) return;
+  if (d < 0 && Q.lane === -1) { leaveRing(); return; }
+  const nl = clamp(Q.lane + d, -1, 1); if (nl === Q.lane) return;
+  Q.lane = nl; sfx('kick'); spray(P.x, P.z, 0, 0, 5, 1.5);
+}
+function ringJump() {
+  if (!ringCan() || Q.jumpT >= 0) return;
+  Q.slideT = 0; Q.jumpT = 0; Q.jv = rndi(0, 2); sfx('jump');
+}
+function ringSlide() {
+  if (!ringCan() || Q.slideT > 0 || Q.cd > 0) return;
+  if (Q.jumpT >= 0) { Q.jumpT = -1; Q.y = 0; }
+  Q.slideT = 0.95; game.slides = (game.slides || 0) + 1; sfx('land'); rScore(20, 'Кантилівер!');
+}
+function ringHit(label) {
+  if (Q.state !== 'ok') return;
+  Q.state = 'fall'; Q.t = 0; Q.jumpT = -1; Q.y = 0; Q.slideT = 0; game.falls++; game.combo = 0; game.comboT = 0;
+  const loss = Math.min(100, Math.floor(game.score)); game.score -= loss; game.time = Math.max(1, game.time - 5);
+  floatText('Ой! −' + loss + ' −5с', P.x, P.z, '#ff6b8a');
+  addShake(0.6); sfx('fall'); setDizzy(true); spray(P.x, P.z, 0, 0, 16, 3);
+}
+
+// ================= Переходи між режимами =================
+function startTransition(dir, kind, fx, fz, fy, tx, tz, hd0, hd1, sT) {
+  TR = { dir, kind, t: 0, dur: kind === 'vault' ? 0.95 : 0.7, fx, fz, fy, tx, tz, hd0, hd1, sT };
+  game.zone = 'trans'; flash(); setZoneUI(); sfx('jump');
+  floatText(dir === 'in' ? 'ЗАБІГ!' : 'НА КРИЖИНУ!', fx, fz, '#4dffb0', 3.2);
+  P.vx = 0; P.vz = 0;
+}
+function enterRingFrom(kind, nx, nz) {          // nx,nz — напрям назовні від арени
+  const s = ringProject(P.x + nx * 6, P.z + nz * 6);
+  ringPos(s, rLane(-1), _rp);
+  const hd = Math.atan2(_rp.tx, _rp.tz);
+  startTransition('in', kind, P.x, P.z, P.y, _rp.x, _rp.z, P.spin, hd, s);
+}
+function arenaEdge(R) {                          // викликається з updatePlayer перед обмеженням бортами
+  if (game.mode !== 'play' || game.zone !== 'arena' || P.state !== 'ok') return false;
+  const sides = [['z+', P.x, P.z - (HH - R), 0, 1], ['z-', P.x, -P.z - (HH - R), 0, -1], ['x+', P.z, P.x - (HW - R), 1, 0], ['x-', P.z, -P.x - (HW - R), -1, 0]];
+  for (const [side, a, d, ox, oz] of sides) {
+    const vo = P.vx * ox + P.vz * oz;
+    if (P.jumpT > 0.08 && P.jumpT < 0.92 && vo > 4 && d > -2.5) { enterRingFrom('vault', ox, oz); return true; }
+    if (d > 0) {
+      for (const g of GATES) if (g.side === side && Math.abs(a - g.c) < GATE_HALF - 0.5) { enterRingFrom('gate', ox, oz); return true; }
+    }
+  }
+  return false;
+}
+function leaveRing() {
+  if (TR || Q.state !== 'ok') return;
+  ringPos(Q.s, rLane(Q.lane), _rp); const px = _rp.x, pz = _rp.z;
+  let best = null, bd = 1e9;
+  for (const g of GATES) { const d = wrapS(g.s - Q.s); if (d > -2 && d < 15 && d < bd) { bd = d; best = g; } }
+  if (best) {                                     // через проріз у борті
+    const [ox, oz] = SIDE_OUT[best.side];
+    startTransition('out', 'gate', px, pz, 0, best.ax, best.az, Math.atan2(_rp.tx, _rp.tz), Math.atan2(-ox, -oz));
+  } else {                                        // стрибок через бортик
+    ringPos(Q.s + 3, -8.6, _rp);
+    const tx = clamp(_rp.x, -HW + 2, HW - 2), tz = clamp(_rp.z, -HH + 2, HH - 2);
+    ringPath(Q.s + 3, _rp);
+    startTransition('out', 'vault', px, pz, Q.y, tx, tz, Math.atan2(_rp.tx, _rp.tz), Math.atan2(_rp.tz, -_rp.tx));
+  }
+}
+function finishTransition() {
+  const T = TR; TR = null;
+  if (T.dir === 'in') {
+    game.zone = 'ring'; game.rings++;
+    Object.assign(Q, { s: T.sT, lane: -1, x: rLane(-1), y: 0, jumpT: -1, slideT: 0, slideK: 0, cd: 0, state: 'ok', t: 0, inv: 1.6, sf: 1, slipT: 0, rt: 0, pose: 0, lapAcc: 0 });
+    clearRing(); spawnS = Q.s + 70;
+    if (hintEl) hintEl.textContent = '⬅ ➡ доріжка · ⬆ стрибок · ⬇ слайд · ⬅ біля борту — на каток';
+  } else {
+    game.zone = 'arena';
+    const dx = Math.sin(T.hd1), dz = Math.cos(T.hd1);
+    Object.assign(P, { x: T.tx, z: T.tz, vx: dx * 9, vz: dz * 9, hd: T.hd1, spin: T.hd1, state: 'ok', t: 0, inv: 1.3, y: 0, jumpT: -1, scratchT: 0, hdAcc: 0, pose: 0 });
+    cam.tx = P.x; cam.tz = P.z; player.legL.rotation.z = 0; player.legR.rotation.z = 0; player.armL.rotation.x = 0; player.armR.rotation.x = 0;
+    clearRing(); setDizzy(false);
+    if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг';
+  }
+  setZoneUI();
+}
+const ease = u => u * u * (3 - 2 * u);
+
+// ================= Фізика забігу =================
+function updateRingPlayer(dt) {
+  const run = game.mode === 'play';
+  if (game.zone === 'trans') {
+    TR.t += dt; const u = Math.min(1, TR.t / TR.dur), e = ease(u);
+    P.x = TR.fx + (TR.tx - TR.fx) * e; P.z = TR.fz + (TR.tz - TR.fz) * e;
+    P.y = TR.kind === 'vault' ? 2.2 * 4 * u * (1 - u) + TR.fy * (1 - u) : 0;
+    camMix = TR.dir === 'in' ? e : 1 - e;
+    if (Math.random() < 0.5) spray(P.x, P.z, 0, 0, 1, 1.5);
+    if (u >= 1) finishTransition();
+    return;
+  }
+  Q.cd = Math.max(0, Q.cd - dt); Q.inv = Math.max(0, Q.inv - dt);
+  if (Q.state === 'fall') { Q.t += dt; Q.sf += (0.18 - Q.sf) * Math.min(1, dt * 6); if (Q.t > 1.5) { Q.state = 'rise'; Q.t = 0; setDizzy(false); } }
+  else if (Q.state === 'rise') { Q.t += dt; Q.sf += (0.65 - Q.sf) * Math.min(1, dt * 6); if (Q.t > 0.7) { Q.state = 'ok'; Q.t = 0; Q.inv = 1.6; } }
+  else Q.sf = Math.min(1, Q.sf + dt * 0.5);
+  if (Q.slipT > 0) { Q.slipT -= dt; Q.sf = Math.min(Q.sf, 0.85); }
+  if (run) Q.rt += dt;
+  Q.v = run ? rSpeed() * Q.sf : 8;
+  Q.s += Q.v * dt;
+  if (run) {
+    if (Q.state === 'ok') game.score += Q.v * dt * 0.2;
+    Q.lapAcc += Q.v * dt; if (Q.lapAcc >= RL) { Q.lapAcc -= RL; Q.laps++; rScore(50, 'Круг!'); }
+  }
+  const tgt = rLane(Q.lane) + (Q.slipT > 0 ? Math.sin(Q.rt * 14) * 0.7 : 0);
+  Q.x += (tgt - Q.x) * Math.min(1, dt * 13);
+  if (Q.jumpT >= 0) {
+    Q.jumpT += dt / Q.jumpDur; const t = Q.jumpT; Q.y = 4 * (Q.jv === 1 ? 1.9 : 1.7) * t * (1 - t);
+    if (t >= 1) { Q.jumpT = -1; Q.y = 0; game.jumps++; sfx('land'); rScore(20, ['Аксель', 'Гран-жете', 'Арабеск'][Q.jv] + '!'); spray(P.x, P.z, 0, 0, 8, 3); }
+  }
+  if (Q.slideT > 0) { Q.slideT -= dt; if (Math.random() < 0.6) spray(P.x + rnd(-0.4, 0.4), P.z + rnd(-0.4, 0.4), 0, 0, 1, 1.5); if (Q.slideT <= 0) Q.cd = 0.1; }
+  Q.slideK += ((Q.slideT > 0 ? 1 : 0) - Q.slideK) * Math.min(1, dt * 14);
+  ringPos(Q.s, Q.x, _rp);
+  P.x = _rp.x; P.z = _rp.z; P.y = Q.y; P.vx = _rp.tx * Q.v; P.vz = _rp.tz * Q.v; P.state = Q.state; P.t = Q.t; P.inv = Q.inv; P.jumpT = Q.jumpT;
+  if (Q.state === 'ok' && Q.jumpT < 0 && Math.random() < dt * 14) spray(P.x, P.z, 0, 0, 1, 0.8);
+  updateRingObstacles(dt);
+}
+function updateRingObstacles(dt) {
+  const run = game.mode === 'play', prog = Math.min(1, Q.rt / 40), t = time;
+  if (run) while (spawnS < Q.s + 105) { spawnRowR(prog); spawnS += rSpeed() * (1.4 - 0.45 * prog + rnd(0, 0.5)); }
+  for (const pool of [rHock, rFall, rBar, rPud]) for (const o of pool) {
+    if (!o.active) continue;
+    o.s += o.vs * dt;
+    if (o.s < Q.s - 14) { o.active = false; o.g.visible = false; continue; }
+    ringPos(o.s, o.lat, _rp); const yaw = Math.atan2(_rp.tx, _rp.tz);
+    if (o.kind === 'hockey') {
+      o.g.position.set(_rp.x, 0, _rp.z); o.g.rotation.y = yaw + Math.PI;
+      const sw = Math.sin(t * 9 + o.ph), m = o.m; m.inner.rotation.x = 0.18;
+      m.legL.rotation.x = sw * 0.6; m.legR.rotation.x = -sw * 0.6; m.armL.rotation.z = -0.5 - sw * 0.15; m.armR.rotation.z = 0.5 + sw * 0.15;
+    } else if (o.kind === 'fallen') { ringPos(o.s - 1.28, o.lat, _rp); o.g.position.set(_rp.x, 0.22, _rp.z); o.g.rotation.y = yaw + 0.15 * Math.sin(o.ph * 5); }
+    else { o.g.position.set(_rp.x, 0, _rp.z); o.g.rotation.y = yaw; }
+    if (run && !o.hit && Q.state === 'ok') {
+      const ds = o.s - Q.s, dx = Math.abs(o.lat - Q.x);
+      if (o.kind === 'hockey' && Math.abs(ds) < 1.0 && dx < 1.05 && Q.inv <= 0) { o.hit = true; ringHit(); }
+      else if (o.kind === 'fallen' && Math.abs(ds) < 1.55 && dx < 1.0 && Q.y < 0.55 && Q.inv <= 0) { o.hit = true; ringHit(); }
+      else if (o.kind === 'bar' && Math.abs(ds) < 0.55 && Q.slideT <= 0 && Q.y < 1.4 && Q.inv <= 0) { o.hit = true; ringHit(); }
+      else if (o.kind === 'puddle' && Math.abs(ds) < 1.0 && dx < 1.15 && Q.y < 0.3 && Q.slipT <= 0) {
+        o.hit = true; Q.slipT = 1.0; Q.jumpT = -1; Q.y = 0; Q.slideT = 0; game.combo = 0; game.comboT = 0;
+        sfx('bump'); spray(P.x, P.z, 0, 0, 14, 3); floatText('Слизько!', P.x, P.z, '#9fd4ff');
+      }
+    }
+    if (run && !o.counted && o.s < Q.s) {
+      o.counted = true;
+      if (!o.hit) {
+        if (o.kind === 'fallen' && Q.y >= 0.5) rScore(40, 'Перестрибнула!');
+        else if (o.kind === 'bar' && Q.slideT > 0) rScore(60, 'Кантилівер під перекладиною!');
+        else if (o.kind === 'puddle' && Q.y >= 0.3) rScore(20, 'Над калюжею!');
+        else if (o.kind === 'hockey' && Math.abs(o.lat - Q.x) < RLAT * 1.1) rScore(15, 'Ухилилась');
+      }
+    }
+  }
+  for (const s of rStar) {
+    if (!s.active) continue;
+    s.s += s.vs * dt;
+    if (s.s < Q.s - 14) { s.active = false; s.g.visible = false; continue; }
+    ringPos(s.s, s.lat, _rp); s.g.position.set(_rp.x, s.y + Math.sin(t * 4 + s.s) * 0.08, _rp.z); s.g.rotation.y = t * 3;
+    if (run && Math.abs(s.s - Q.s) < 1.1 && Math.abs(s.lat - Q.x) < 1.2 && Math.abs(s.y - (Q.y + 0.9)) < 1.0 && Q.state === 'ok') {
+      s.active = false; s.g.visible = false; game.pick = (game.pick || 0) + 1; game.score += 6; sfx('land'); spray(_rp.x, _rp.z, 0, 0, 3, 2);
+      floatText('+6', _rp.x, _rp.z, '#ffe14a', s.y + 0.6);
+    }
+  }
+  let n = 0;
+  for (const pool of [rHock, rFall]) for (const o of pool) if (n < 16) {
+    const q = blobList[RB0 + n++];
+    if (o.active) { q.x = o.g.position.x; q.z = o.g.position.z; q.r = o.kind === 'fallen' ? 1.5 : 1.3; } else { q.x = 0; q.z = 9999; q.r = 0.01; }
+  }
+}
+function hideRingBlobs() { for (let i = 0; i < 16; i++) { const q = blobList[RB0 + i]; q.x = 0; q.z = 9999; q.r = 0.01; } }
+
+// ================= Поза в забігу (інші стрибки, кантилівер боком) =================
+function updatePlayerModelRing(dt, t) {
+  const m = player, sl = Q.slideK, air = Q.jumpT >= 0, vault = game.zone === 'trans' && TR && TR.kind === 'vault';
+  const f = Q.state === 'fall' ? Math.min(1, Q.t * 6) : Q.state === 'rise' ? Math.max(0, 1 - Q.t / 0.7) : 0;
+  Q.pose += (f - Q.pose) * Math.min(1, dt * 14);
+  Q.walk += dt * (4 + Q.v * 0.3);
+  m.group.visible = !(Q.inv > 0 && Q.state === 'ok' && game.zone === 'ring' && Math.sin(t * 40) > 0.3);
+  m.group.position.set(P.x, P.y - 0.62 * Q.pose * m.sc, P.z);
+  let yaw;
+  if (game.zone === 'trans') yaw = TR.hd0 + wrapA(TR.hd1 - TR.hd0) * ease(Math.min(1, TR.t / TR.dur)) + (vault ? TWO_PI * Math.min(1, TR.t / TR.dur) : 0);
+  else { ringPath(Q.s, _rp); yaw = Math.atan2(_rp.tx, _rp.tz); }
+  if (air && Q.jv === 0) yaw += Q.jumpT * TWO_PI;
+  yaw += 0.75 * sl + (Q.slipT > 0 ? Math.sin(t * 16) * 0.5 : 0);
+  m.group.rotation.y = yaw;
+  const sw = Math.sin(Q.walk) * 0.5 * (1 - Q.pose) * (1 - sl);
+  let lL = sw, lR = -sw, aZ = 0.9, aX = 0, lean = 0.2, lz = 0, aXR = null;
+  if (air || vault) {
+    const jv = vault ? 0 : Q.jv;
+    if (jv === 0) { lL = -0.1; lR = 0.85; aZ = 2.8; lean = -0.12; }                             // аксель: руки вгору
+    else if (jv === 1) { lL = -1.35; lR = 1.35; aZ = 1.55; lean = -0.05; }                       // гран-жете: шпагат
+    else { lL = 0; lR = 1.9; aZ = 0.35; aX = -1.6; aXR = 1.2; lean = 0.9; }                      // арабеск
+  }
+  if (sl > 0.01) { lL = lL * (1 - sl) - 0.45 * sl; lR = lR * (1 - sl) + 0.35 * sl; lz = 0.3 * sl; aZ = aZ * (1 - sl) + 1.5 * sl; lean = lean * (1 - sl) - 1.15 * sl; aX = -0.4 * sl; }
+  if (Q.slipT > 0) { aZ = 1.7 + Math.sin(t * 20) * 0.5; lL = Math.sin(t * 18) * 0.7; lR = -Math.sin(t * 18) * 0.7; lean = 0.1; }
+  const ps = Q.pose;
+  m.legL.rotation.x = lL * (1 - ps) - 1.45 * ps; m.legR.rotation.x = lR * (1 - ps) - 1.45 * ps;
+  m.legL.rotation.z = -lz; m.legR.rotation.z = lz;
+  m.armL.rotation.z = -aZ * (1 - ps) - 0.8 * ps; m.armR.rotation.z = aZ * (1 - ps) + 0.8 * ps;
+  m.armL.rotation.x = aX; m.armR.rotation.x = aXR === null ? aX : aXR;
+  m.inner.rotation.x = lean * (1 - ps);
+  m.inner.rotation.z = Q.state === 'fall' ? Math.sin(t * 7) * 0.15 : Q.slipT > 0 ? Math.sin(t * 16) * 0.35 : -clamp((rLane(Q.lane) - Q.x) * 0.22, -0.45, 0.45) - 0.25 * sl;
+  m.body.rotation.x = -0.25 * ps;
+  const dz = Q.state === 'fall';
+  for (let i = 0; i < stars.length; i++) {
+    stars[i].visible = dz;
+    if (dz) { const a = t * 5 + i * (TWO_PI / stars.length); stars[i].position.set(Math.cos(a) * 0.45, 1.75 - 0.35 * ps + Math.sin(t * 9 + i) * 0.05, Math.sin(a) * 0.45); stars[i].rotation.y = a * 2; }
+  }
+}
+
+// ================= Камера (змішування арена ↔ забіг) =================
+let camFov = 52;
+function updateCamera(dt, t) {
+  if (game.zone === 'ring') camMix = Math.min(1, camMix + dt * 4); else if (game.zone === 'arena') camMix = Math.max(0, camMix - dt * 4);
+  if (cam.reset) {
+    const k = Math.min(1, dt * 8);
+    cam.yaw += (0 - cam.yaw) * k; cam.pitch += (CAM_DEF.pitch - cam.pitch) * k; cam.dist += (CAM_DEF.dist - cam.dist) * k;
+    if (Math.abs(cam.yaw) < 0.01 && Math.abs(cam.pitch - CAM_DEF.pitch) < 0.01 && Math.abs(cam.dist - CAM_DEF.dist) < 0.1) cam.reset = false;
+  }
+  const lead = 0.35, tx = P.x + P.vx * lead, tz = P.z + P.vz * lead, k = Math.min(1, dt * 4.5);
+  cam.tx += (tx - cam.tx) * k; cam.tz += (tz - cam.tz) * k;
+  const cp = Math.cos(cam.pitch);
+  let sx = 0, sy = 0;
+  if (camShake > 0) { sx = rnd(-1, 1) * camShake * 0.6; sy = rnd(-1, 1) * camShake * 0.6; camShake = Math.max(0, camShake - dt * 2.5); }
+  const ax = cam.tx + Math.sin(cam.yaw) * cp * cam.dist + sx, ay = Math.sin(cam.pitch) * cam.dist + sy, az = cam.tz + Math.cos(cam.yaw) * cp * cam.dist;
+  const afov = 52 + Math.min(10, Math.hypot(P.vx, P.vz) * 0.6);
+  let X = ax, Y = ay, Z = az, LX = cam.tx, LY = 0, LZ = cam.tz, fovT = afov;
+  if (camMix > 0.001) {
+    const sR = game.zone === 'trans' ? (TR && TR.dir === 'in' ? TR.sT : Q.s) : Q.s;
+    ringPos(sR - 10.5, Q.x * 0.6, _rp); const bx = _rp.x, bz = _rp.z;
+    ringPos(sR + 10, Q.x * 0.75, _rp); const lx = _rp.x, lz = _rp.z;
+    const ry = 5.0 + P.y * 0.3 + sy, m = ease(camMix);
+    X = ax + (bx + sx - ax) * m; Y = ay + (ry - ay) * m; Z = az + (bz - az) * m;
+    LX = cam.tx + (lx - cam.tx) * m; LY = 1.2 * m; LZ = cam.tz + (lz - cam.tz) * m;
+    const rf = clamp(2 * Math.atan(0.37 / (innerWidth / innerHeight)) * 180 / Math.PI, 62, 84) + Math.min(8, (Q.v - 20) * 0.4);
+    fovT = afov + (rf - afov) * m;
+  }
+  camera.position.set(X, Y, Z); camera.lookAt(LX, LY, LZ);
+  if (Math.abs(camera.fov - fovT) > 0.15) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+  if (P.state === 'fall') camera.rotation.z += Math.sin(t * 5) * 0.06;
+}
+
+// ================= Свайпи =================
+(function swipes() {
+  let sx = 0, sy = 0, id = null, fired = false; const TH = 24;
+  addEventListener('pointerdown', e => { if (e.target && e.target.closest && e.target.closest('button')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; fired = false; });
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== id || fired || game.zone !== 'ring') return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.abs(dx) < TH && Math.abs(dy) < TH) return;
+    fired = true;
+    if (Math.abs(dx) > Math.abs(dy)) ringLane(dx > 0 ? 1 : -1); else if (dy < 0) ringJump(); else ringSlide();
+  });
+  const up = e => { if (e.pointerId === id) id = null; };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  addEventListener('touchmove', e => { if (game.zone !== 'arena' && e.cancelable) e.preventDefault(); }, { passive: false });
+})();
+function ringKey(code) {
+  if (code === 'ArrowLeft' || code === 'KeyA') ringLane(-1);
+  else if (code === 'ArrowRight' || code === 'KeyD') ringLane(1);
+  else if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') ringJump();
+  else if (code === 'ArrowDown' || code === 'KeyS') ringSlide();
+}
+function resetRing() { TR = null; game.zone = 'arena'; camMix = 0; game.rings = 0; clearRing(); hideRingBlobs(); Q.state = 'ok'; Q.slipT = 0; Q.laps = 0; setZoneUI(); player.legL.rotation.z = 0; player.legR.rotation.z = 0; if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг'; }
+
+Object.assign(window.__dbg, { Q, GATES, wrapS, rHock, rFall, rBar, rPud, rStar });
+Object.defineProperty(window.__dbg, 'TR', { get() { return TR; } });
+
+</script></body></html>
