@@ -1401,6 +1401,7 @@ function startFloor(n) {
   updateHud(0, true);
 }
 function startRun() {
+  cam.yaw = 0; cam.pitch = CAM_DEF.pitch; cam.dist = CAM_DEF.dist; cam.reset = false;
   hideOverlay(); paused = false;
   meta.runs++; saveMeta();
   removeEntityModels(); clearBombs(); clearPickups();
