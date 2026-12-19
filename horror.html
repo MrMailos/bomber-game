@@ -301,9 +301,9 @@ function bfs() {
 function startGame() {
   buildLevel(); for (const b of bombs) scene.remove(b.m); bombs.length = 0; for (const f of fires) scene.remove(f.m); fires.length = 0; for (const d of debris) scene.remove(d.m); debris.length = 0;
   for (const g of ghosts) scene.remove(g.m.group); ghosts.length = 0; for (const k of keys) { k.on = false; k.got = false; k.m.visible = false; }
-  Object.assign(P, { x: cx2x(0), z: cz2z(0), vx: 0, vz: 0, hd: 0, lives: 3, inv: 1.5, stam: 100, keys: 0, hurt: 0 });
+  Object.assign(P, { x: cx2x(2), z: cz2z(0), vx: 0, vz: 0, hd: 0, lives: 3, inv: 1.5, stam: 100, keys: 0, hurt: 0 });
   Object.assign(game, { mode: 'play', t: 0, blackT: 0, nextBlack: rnd(18, 28), nextWhisper: 6, beatT: 0, fear: 0, hitFx: 0, nextGhost: 30, openSfx: false, shake: 0 });
-  camYaw = camYawT = Math.PI / 4 + 0.35; addGhost(); addGhost(); $('overlay').style.display = 'none'; gateMat.color.setHex(0xff2a2a); exitLight.color.setHex(0xff3030);
+  camYaw = camYawT = Math.PI / 2 - 0.15; addGhost(); addGhost(); $('overlay').style.display = 'none'; gateMat.color.setHex(0xff2a2a); exitLight.color.setHex(0xff3030);
 }
 function endGame(win) {
   game.mode = 'end'; sfx(win ? 'win' : 'lose'); const tm = Math.floor(game.t); let rec = false;
