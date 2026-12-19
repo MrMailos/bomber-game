@@ -112,6 +112,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 camera.fov = innerWidth / innerHeight < 1 ? 80 : 68; camera.updateProjectionMatrix();
 const amb = new THREE.AmbientLight(0x4a5a9a, 1.1); scene.add(amb);
 const flash = new THREE.SpotLight(0xe6efff, 90, 40, 0.5, 0.55, 1.2); scene.add(flash, flash.target);
+const selfLight = new THREE.PointLight(0x9fb4ff, 14, 9, 1.4); scene.add(selfLight);
 const exitLight = new THREE.PointLight(0xff3030, 40, 16, 1.5); scene.add(exitLight);
 
 // ---------- підлога, борти ----------
@@ -423,8 +424,8 @@ function render(dt) {
   const t = game.t;
   const sx = game.shake > 0 ? rnd(-1, 1) * game.shake * 0.15 : 0, sy2 = game.shake > 0 ? rnd(-1, 1) * game.shake * 0.15 : 0; game.shake = Math.max(0, (game.shake || 0) - dt * 2.2);
   const f = { x: Math.sin(camYaw), z: Math.cos(camYaw) };
-  let cxp = P.x - f.x * 5.6, czp = P.z - f.z * 5.6; cxp = clamp(cxp, -WX + 0.7, WX - 0.7); czp = clamp(czp, -WZ + 0.7, WZ - 0.7);
-  camera.position.set(cxp + sx, 3.3 + sy2, czp); camera.lookAt(P.x + f.x * 4, 1.0, P.z + f.z * 4);
+  let cxp = P.x - f.x * 4.8, czp = P.z - f.z * 4.8; cxp = clamp(cxp, -WX + 0.7, WX - 0.7); czp = clamp(czp, -WZ + 0.7, WZ - 0.7);
+  camera.position.set(cxp + sx, 3.0 + sy2, czp); camera.lookAt(P.x + f.x * 5, 0.5, P.z + f.z * 5); selfLight.position.set(P.x - f.x * 0.8, 2.6, P.z - f.z * 0.8); selfLight.intensity = game.blackT > 0 ? 2 : 14;
   // ліхтар: світить уздовж погляду камери, мерехтить, гасне при чорноті
   let fi = 90; if (game.blackT > 0) fi = Math.random() < 0.15 ? 30 : 0; else if (Math.random() < 0.012 + game.fear * 0.04) fi = 12;
   flash.intensity = lerp(flash.intensity, fi, 0.5); flash.position.set(P.x - f.x * 0.2, 1.7, P.z - f.z * 0.2); flash.target.position.set(P.x + f.x * 12, 0.6, P.z + f.z * 12);
