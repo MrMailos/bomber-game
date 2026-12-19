@@ -482,7 +482,7 @@ function updatePlayer(dt) {
   let mx = -sy * iz + cy * ix, mz = -cy * iz - sy * ix;
   let mag = kmag;
   const tmag = Math.hypot(touchMx, touchMz);
-  if (tmag > mag) { mag = Math.min(1, tmag); mx = -sy * -touchMz + cy * touchMx; mz = -cy * -touchMz - sy * touchMx; }
+  if (tmag > mag) { mag = Math.min(1, tmag); mx = -sy * touchMz + cy * touchMx; mz = -cy * touchMz - sy * touchMx; }
   const ml = Math.hypot(mx, mz); if (ml > 0.001) { mx /= ml; mz /= ml; } else mag = 0;
   const boost = !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
   if (game.mode !== 'play') mag = 0;
