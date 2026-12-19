@@ -17,6 +17,7 @@ canvas{display:block}
 .card{background:#1f1536;border:2px solid #c34bff;border-radius:12px;padding:20px 24px;max-width:min(92vw,520px);max-height:92vh;overflow:auto;text-align:center;box-shadow:0 10px 40px #000}
 .card h1{margin:0 0 8px;font-size:28px;color:#ff9be0;letter-spacing:1.5px}.card p{font-size:14px;line-height:1.45;margin:8px 0}
 .tag{font-size:22px!important;font-weight:800;color:#ffd24a;margin:14px 0!important}.keys{font-size:12px!important;opacity:.75}.stats{margin:8px 0;font-size:16px}.rec{color:#9bff9b}
+.quest{font-size:22px;font-weight:800;line-height:1.3;margin:14px 0;color:#fff;text-align:left}.small{font-size:13px!important;opacity:.7}.mini{background:#3b2a63;color:#fff;border:1px solid #c34bff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;margin:4px}input#codeIn{width:96px;font-size:16px;text-transform:uppercase;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:4px}
 button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:11px 28px;font-weight:800;font-size:18px;cursor:pointer;margin-top:8px}
 #touchui{position:fixed;inset:0;pointer-events:none;z-index:4}
 #joyZone{position:absolute;left:0;top:0;width:58%;height:100%;pointer-events:auto}
@@ -343,6 +344,13 @@ const SFX = {
   end: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.2, 'triangle', 0.06, 0, i * 0.13)); }
 };
 function sfx(n) { try { SFX[n] && SFX[n](); } catch (e) { } }
+// ================= Код забігу: однакові хокеїсти й перешкоди для всіх, хто введе той самий код =================
+function hashStr(s) { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^ h >>> 16) >>> 0; }
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let SRA = Math.random, SRR = Math.random;
+const ra = (a, b) => a + SRA() * (b - a);
+const rr = (a, b) => a + SRR() * (b - a);
+const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
 const player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: 0xd86bd0, skirt: 0xffb3e6, pants: 0xffffff, scale: 1.15 });
@@ -364,7 +372,7 @@ function trackAt(s, R, o) {
   else { const f = (s - c) / R; o.x = -C - R * Math.sin(f); o.z = -R * Math.cos(f); o.tx = -Math.cos(f); o.tz = Math.sin(f); }
   return L;
 }
-const skaters = [], _tp0 = {};
+const skaters = [], _tp0 = {}, laneInfo = [];
 (function spawnSkaters() {
   const lanes = 8, perLane = [4, 4, 4, 4, 4, 4, 3, 3];
   const hockeyIdx = new Set();
@@ -372,16 +380,24 @@ const skaters = [], _tp0 = {};
   let n = 0;
   for (let l = 0; l < lanes; l++) {
     const R = 4 + l * 1.3, baseV = rnd(3.6, 5.4);
-    const L = 4 * C + 2 * Math.PI * R, off = rnd(0, L);
+    const L = 4 * C + 2 * Math.PI * R, off = rnd(0, L); laneInfo.push({ R, L });
     for (let k = 0; k < perLane[l]; k++) {
       const hockey = hockeyIdx.has(n++);
       const m = randomSkater(hockey); scene.add(m.group);
-      const sObj = { m, R, s: off + k * (L / perLane[l]), v: baseV + (hockey ? 2.6 : 0), baseV: baseV + (hockey ? 2.6 : 0), hockey, state: 'ok', t: 0, x: 0, z: 0, tx: 1, tz: 0, ph: rnd(0, 6.28), slide: 0, pose: 0 };
+      const sObj = { m, R, s: off + k * (L / perLane[l]), v: baseV + (hockey ? 2.6 : 0), baseV: baseV + (hockey ? 2.6 : 0), hockey, lane: l, k, nL: perLane[l], state: 'ok', t: 0, x: 0, z: 0, tx: 1, tz: 0, ph: rnd(0, 6.28), slide: 0, pose: 0 };
       if (hockey) { sObj.free = true; trackAt(sObj.s, R, _tp0); sObj.x = _tp0.x; sObj.z = _tp0.z; sObj.hd = Math.atan2(_tp0.tx, _tp0.tz); sObj.tgt = { x: sObj.x, z: sObj.z }; sObj.rt = 0; sObj.burst = 0; }
       skaters.push(sObj);
     }
   }
 })();
+function resetSkaters(rng) {
+  const lv = [], lo = [];
+  for (let l = 0; l < laneInfo.length; l++) { lv[l] = 3.6 + rng() * 1.8; lo[l] = rng() * laneInfo[l].L; }
+  for (const s of skaters) {
+    s.s = lo[s.lane] + s.k * (laneInfo[s.lane].L / s.nL); s.baseV = lv[s.lane] + (s.hockey ? 2.6 : 0); s.v = s.baseV; s.state = 'ok'; s.t = 0; s.pose = 0; s.slide = 0; s.ph = rng() * 6.28;
+    if (s.free) { trackAt(s.s, s.R, _tp0); s.x = _tp0.x; s.z = _tp0.z; s.hd = Math.atan2(_tp0.tx, _tp0.tz); s.tgt = { x: s.x, z: s.z }; s.rt = 0; s.burst = 0; }
+  }
+}
 const _tp = {};
 const blobList = [{ x: 0, z: 0, r: 1 }]; for (let i = 0; i < skaters.length; i++) blobList.push({ x: 0, z: 0, r: 1 });
 
@@ -393,6 +409,7 @@ const CAM_DEF = { pitch: 1.12, dist: 24 };
 let dragging = false, lastX = 0, lastY = 0;
 const canvasEl = renderer.domElement;
 addEventListener('keydown', ev => {
+  if (ev.target && ev.target.tagName === 'INPUT') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.code)) ev.preventDefault();
   if (ev.repeat) return;
   keys[ev.code] = true;
@@ -422,8 +439,21 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const $ = id => document.getElementById(id);
 const hudEl = $('hud'), overlayEl = $('overlay'), dizzyEl = $('dizzy'), floatsEl = $('floats'), hintEl = $('hint');
 const game = { mode: 'menu', time: 120, score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0, best: 0 };
-try { game.best = +localStorage.getItem('skater_best_v1') || 0; } catch (e) { }
-function saveBest() { try { localStorage.setItem('skater_best_v1', String(game.best)); } catch (e) { } }
+function todayCode() { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); }
+function normCode(c) { return String(c || '').trim().toUpperCase().replace(/[^A-Z0-9А-ЯІЇЄҐ_-]/g, '').slice(0, 12); }
+let urlCode = ''; try { urlCode = normCode(new URLSearchParams(location.search).get('code')); } catch (e) { }
+game.code = urlCode || todayCode();
+const bestKey = () => 'cosmo_best_' + game.code;
+function loadBest() { try { return +localStorage.getItem(bestKey()) || 0; } catch (e) { return 0; } }
+function saveBest() { try { localStorage.setItem(bestKey(), String(game.best)); } catch (e) { } }
+function shareLink() { let base = ''; try { base = location.origin + location.pathname; } catch (e) { } return base + '?code=' + encodeURIComponent(game.code); }
+function copyText(txt, btn, okLabel) {
+  const done = () => { if (btn) { const o = btn.textContent; btn.textContent = okLabel; setTimeout(() => { btn.textContent = o; }, 1800); } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, () => { fallback(); }); return; } } catch (e) { }
+  fallback();
+  function fallback() { try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); } catch (e) { } }
+}
+game.best = loadBest();
 const floatPool = [];
 function floatText(text, x, z, color = '#fff') {
   let el = floatPool.find(f => f.t <= 0);
@@ -451,23 +481,57 @@ function showMenu() {
   game.mode = 'menu';
   overlayEl.style.display = 'flex';
   overlayEl.innerHTML = `<div class="card"><h1>COSMO FIFTY ICE</h1>
-    <p class="tag">Розберіться з хокеїстами!</p>
-    <p class="keys">Арена: джойстик ліворуч — рух, ⤴ — стрибок, ⚡ — прискорення. Крутись на місці по колу — вийде scratch spin.<br><b>Стрибни через бортик</b> або в зелені ворота — і потрапиш у <b>забіг</b> навколо арени: свайпи ⬅ ➡ — доріжка, ⬆ — стрибок, ⬇ — слайд-кантилівер. Темп вищий, очок менше, зіткнення з хокеїстом знімає очки й 5 с часу, калюжа — ковзання. Назад: свайп ⬅ з крайньої лівої доріжки — стрибок через бортик чи в ворота.<br>Комп'ютер: WASD/стрілки · Пробіл</p>
-    <div class="stats">Найкращий рахунок: <b>${game.best}</b></div>
-    <button class="big" id="startBtn">Почати (2 хв)</button></div>`;
+    <div class="quest">1️⃣ Збивай хокеїстів і фігуристів на арені</div>
+    <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
+    <div class="quest">3️⃣ Тікай від машини та повертайся на каток</div>
+    <button class="big" id="startBtn">Почати</button>
+    <div class="stats small">Код забігу: ${game.code} · найкращий: <b>${game.best}</b></div></div>`;
   $('startBtn').addEventListener('click', () => { ac(); startRound(); });
 }
 function showEnd() {
   game.mode = 'end';
   game.score = Math.floor(game.score); const rec = game.score > game.best; if (rec) { game.best = game.score; saveBest(); }
   overlayEl.style.display = 'flex';
-  overlayEl.innerHTML = `<div class="card"><h1>Час вийшов!</h1>
+  const WIN = game.score >= 800;
+  overlayEl.innerHTML = `<div class="card"><h1>${WIN ? 'Чемпіонка! 🏆' : 'Час вийшов!'}</h1><canvas id="endCv" width="300" height="170" style="width:min(300px,80vw);display:block;margin:0 auto"></canvas>
     <div class="stats">Рахунок: <b>${game.score}</b>${rec ? ' <span class="rec">· новий рекорд!</span>' : ''}</div>
     <div class="stats">Збито фігуристів: <b>${game.kicks}</b> · Стрибків: <b>${game.jumps}</b> · Забігів: <b>${game.rings}</b> · Падінь: <b>${game.falls}</b></div>
-    <div class="stats">Найкращий: <b>${game.best}</b></div>
+    <div class="stats">Код забігу: <input id="codeIn" value="${game.code}" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"> <button class="mini" id="rndCode">🎲</button><br>найкращий на коді: <b id="bestV">${game.best}</b></div>
+    <button class="mini wide" id="shareBtn2">📋 Скопіювати посилання з кодом</button><br>
     <button class="big" id="againBtn">Ще раз</button></div>`;
+  const inp = $('codeIn'), applyCode = () => { game.code = normCode(inp.value) || todayCode(); game.best = loadBest(); $('bestV').textContent = game.best; };
+  inp.addEventListener('input', applyCode); inp.addEventListener('change', () => { applyCode(); inp.value = game.code; });
+  $('rndCode').addEventListener('click', () => { const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += abc[Math.floor(Math.random() * abc.length)]; inp.value = c; applyCode(); });
+  $('shareBtn2').addEventListener('click', () => { applyCode(); copyText(shareLink(), $('shareBtn2'), '✓ Скопійовано'); });
   $('againBtn').addEventListener('click', () => { ac(); startRound(); });
-  sfx('end');
+  sfx('end'); endAnim(WIN);
+}
+function endAnim(win) {
+  const cv = $('endCv'); if (!cv) return; const g = cv.getContext('2d'); const fw = []; let t0 = performance.now();
+  (function loop(now) {
+    if (cv.isConnected === false || game.mode === 'play') return;
+    const t = (now - t0) / 1000; g.clearRect(0, 0, 300, 170);
+    const cx = 150, jump = win ? Math.abs(Math.sin(t * 4)) * 26 : 0, base = win ? 118 : 150;
+    if (win) {
+      if (Math.random() < 0.06) fw.push({ x: 30 + Math.random() * 240, y: 20 + Math.random() * 60, t: 0, h: Math.random() * 360 });
+      for (const f of fw) { f.t += 0.016; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.28, r = f.t * 55; g.fillStyle = `hsla(${f.h},100%,65%,${Math.max(0, 1 - f.t)})`; g.fillRect(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + f.t * f.t * 25, 3, 3); } }
+      for (let i = fw.length - 1; i >= 0; i--) if (fw[i].t > 1) fw.splice(i, 1);
+      g.fillStyle = '#ffd24a'; g.fillRect(cx - 40, 128, 80, 42); g.fillStyle = '#c0c8d8'; g.fillRect(cx - 100, 148, 60, 22); g.fillStyle = '#d99a5b'; g.fillRect(cx + 40, 152, 60, 18);
+      g.fillStyle = '#2a0a24'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('1', cx, 156);
+    } else { g.fillStyle = '#9fd4ff'; g.fillRect(40, 168, 220, 2); }
+    const y = base - jump, sway = win ? 0 : Math.sin(t * 3) * 0.35;
+    g.save(); g.translate(cx, y); g.strokeStyle = '#ff9be0'; g.fillStyle = '#ff9be0'; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, -30); g.lineTo(-7, 0); g.moveTo(0, -30); g.lineTo(7, 0); g.stroke();                 // ноги
+    g.beginPath(); g.moveTo(-16, -30); g.lineTo(16, -30); g.lineTo(8, -46); g.lineTo(-8, -46); g.closePath(); g.fill(); // пачка/тулуб
+    g.strokeStyle = '#ffe0c8'; g.lineWidth = 4; g.beginPath();
+    if (win) { g.moveTo(-8, -44); g.lineTo(-22, -68); g.moveTo(8, -44); g.lineTo(22, -68); } else { g.moveTo(-8, -44); g.lineTo(-12, -22); g.moveTo(8, -44); g.lineTo(12, -22); }
+    g.stroke();
+    g.save(); g.translate(0, -50); if (!win) { g.rotate(sway); g.translate(0, 4); }
+    g.fillStyle = '#ffe0c8'; g.beginPath(); g.arc(win ? 0 : 6, win ? -10 : 2, 10, 0, 6.28); g.fill();
+    g.fillStyle = '#2a1a3a'; g.fillRect(win ? -4 : 2, win ? -13 : -1, 2, 2); g.fillRect(win ? 3 : 9, win ? -13 : -1, 2, 2);
+    g.strokeStyle = '#2a1a3a'; g.lineWidth = 1.5; g.beginPath(); if (win) g.arc(0, -8, 4, 0.1, 3.0); else g.arc(7, 8, 3, 3.3, 6.1); g.stroke(); g.restore(); g.restore();
+    requestAnimationFrame(loop);
+  })(performance.now());
 }
 function setDizzy(on) { dizzyEl.style.opacity = on ? 1 : 0; }
 
@@ -477,7 +541,8 @@ function startRound() {
   overlayEl.style.display = 'none';
   Object.assign(game, { mode: 'play', time: 120, score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0 });
   Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0 });
-  for (const s of skaters) { s.state = 'ok'; s.v = s.baseV; s.t = 0; s.pose = 0; }
+  game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
+  resetSkaters(SRA);
   setDizzy(false); resetRing(); updateHud(0, true);
   if (hintEl) hintEl.style.opacity = 0.7;
 }
@@ -548,9 +613,11 @@ function updatePlayer(dt) {
         const ns = Math.max(vt, speed - 7 * dt); P.vx *= ns / speed; P.vz *= ns / speed;
       }
       // бічний зчіп лез: гасимо швидкість поперек напрямку
-      const vf = P.vx * fx + P.vz * fz, lx = P.vx - vf * fx, lz = P.vz - vf * fz, k = Math.exp(-3 * dt);
+      const turning = Math.abs(d) > 0.5 && speed > 7 && P.jumpT < 0;
+      P.drift = Math.max(0, (P.drift || 0) - dt); if (turning) P.drift = 0.45;
+      const vf = P.vx * fx + P.vz * fz, lx = P.vx - vf * fx, lz = P.vz - vf * fz, k = Math.exp(-(P.drift > 0 ? 1.0 : 3) * dt);
       P.vx = vf * fx + lx * k; P.vz = vf * fz + lz * k;
-      if (Math.hypot(lx, lz) > 4) spray(P.x, P.z, -lx * 0.2, -lz * 0.2, 1, 2.5);
+      if (Math.hypot(lx, lz) > 2.5) spray(P.x, P.z, -lx * 0.2, -lz * 0.2, 1, 2.5);
       if (boost && speed > 12) spray(P.x - fx * 0.5, P.z - fz * 0.5, -fx * 2, -fz * 2, 1, 1.5);
     } else {
       const k = Math.exp(-0.5 * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
@@ -604,13 +671,13 @@ function updatePlayer(dt) {
 
 // ================= Фігуристи: рух і удар ногою =================
 function newTarget(s) {
-  if (Math.random() < 0.3) { s.tgt.x = rnd(-24, 24); s.tgt.z = rnd(-11, 11); }      // виїзд у центр
+  if (SRA() < 0.3) { s.tgt.x = ra(-24, 24); s.tgt.z = ra(-11, 11); }      // виїзд у центр
   else {
-    const ang = Math.atan2(s.z, s.x) - rnd(0.4, 1.1), rx = rnd(16, 40), rz = rnd(6, 19);   // далі по колу, але з різним радіусом
+    const ang = Math.atan2(s.z, s.x) - ra(0.4, 1.1), rx = ra(16, 40), rz = ra(6, 19);   // далі по колу, але з різним радіусом
     s.tgt.x = Math.cos(ang) * rx; s.tgt.z = Math.sin(ang) * rz;
   }
   for (const [px, pz] of PILLARS) if (Math.abs(s.tgt.x - px) < 4 && Math.abs(s.tgt.z - pz) < 4) s.tgt.z *= 0.4;
-  s.rt = rnd(2, 5);
+  s.rt = ra(2, 5);
 }
 function freeMove(s, dt, t) {
   if (s.state === 'ok') {
@@ -629,7 +696,7 @@ function freeMove(s, dt, t) {
     if (s.z < -HH + 4) wz += (-HH + 4 - s.z) * 0.5;
     const want = Math.atan2(wx, wz);
     s.hd += clamp(wrapA(want - s.hd), -2.6 * dt, 2.6 * dt);
-    if (s.burst > 0) s.burst -= dt; else if (Math.random() < dt * 0.25) s.burst = rnd(1.2, 2.5);   // ривок: обгін
+    if (s.burst > 0) s.burst -= dt; else if (SRA() < dt * 0.25) s.burst = ra(1.2, 2.5);   // ривок: обгін
     const vt = s.baseV * (0.8 + 0.4 * Math.sin(t * 0.55 + s.ph * 3)) * (s.burst > 0 ? 1.35 : 1);
     s.v += (vt - s.v) * Math.min(1, dt * 1.6);
     s.x += Math.sin(s.hd) * s.v * dt; s.z += Math.cos(s.hd) * s.v * dt;
@@ -657,13 +724,14 @@ function updateSkaters(dt, t) {
     if (game.mode === 'play' && s.state === 'ok' && P.state !== 'fall' && P.jumpT < 0) {
       const dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz);
       const psp = Math.hypot(P.vx, P.vz);
-      if (d < (s.hockey ? 1.55 : 1.25)) {
+      const dr = (P.drift || 0) > 0;
+      if (d < (s.hockey ? 1.55 : 1.25) + (dr ? 0.6 : 0)) {
         const along = (dx * s.tx + dz * s.tz) / (d || 1);          // 0 = збоку, ±1 = спереду/ззаду
         const towards = psp > 0.1 ? -(P.vx * dx + P.vz * dz) / (psp * (d || 1)) : 0;   // їде в бік фігуриста
-        if (Math.abs(along) < 0.6 && psp > 3 && towards > 0.2) {
+        if ((dr ? (psp > 3 && towards > -0.2) : (Math.abs(along) < 0.6 && psp > 3 && towards > 0.2))) {
           s.state = 'fall'; s.t = 0; s.slide = s.v * 0.8;
           P.kickT = 0.4; game.kicks++;
-          addScore(s.hockey ? 40 : 15, s.x, s.z, s.hockey ? 'Хокеїст!' : '');
+          addScore(s.hockey ? 40 : 15, s.x, s.z, dr ? 'Підсічка!' : (s.hockey ? 'Хокеїст!' : ''));
           sfx('kick'); addShake(0.18); spray(s.x, s.z, P.vx * 0.3, P.vz * 0.3, 10, 4);
         } else if (d < 0.95) {                                     // інакше просто м'яко відштовхуємось
           const ux = dx / (d || 1), uz = dz / (d || 1);
@@ -885,6 +953,7 @@ flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;op
 document.body.appendChild(flashEl);
 function flash() { flashEl.style.transition = 'none'; flashEl.style.opacity = 0.9; requestAnimationFrame(() => { flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; }); }
 function setZoneUI() {
+  if (game.zone === 'arena' && typeof zamOff === 'function') zamOff();
   const root = $('touchui');
   if (root) root.style.visibility = game.zone === 'arena' ? 'visible' : 'hidden';
   if (hintEl && root) hintEl.style.display = game.zone !== 'arena' || root.style.display === 'none' ? 'block' : 'none';
@@ -916,6 +985,28 @@ for (let i = 0; i < 5; i++) {
   const rim = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 18).rotateX(-Math.PI / 2), puddleRim); rim.position.y = 0.045; g.add(rim);
   addR(rPud, 'puddle', g);
 }
+// --- заливочна машина (одна за гру) ---
+const zam = { g: new THREE.Group(), active: false, s: 0, vs: -9, hit: false, beacon: null };
+(function () {
+  const body = new THREE.MeshLambertMaterial({ color: 0xe8f3ff }), dark = new THREE.MeshLambertMaterial({ color: 0x24324a }), orange = new THREE.MeshLambertMaterial({ color: 0xff8a1f });
+  const lamp = new THREE.MeshBasicMaterial({ color: 0xfff4b0 }), glowO = new THREE.MeshBasicMaterial({ color: 0xffb02e });
+  const W = RTW * 2 - 0.5, g = zam.g;
+  const mk = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  mk(new THREE.BoxGeometry(W, 1.7, 5.6), body, 0, 1.45, 0);
+  mk(new THREE.BoxGeometry(W + 0.1, 0.5, 5.7), orange, 0, 0.75, 0);
+  mk(new THREE.BoxGeometry(W - 1.4, 1.3, 2.4), dark, 0, 3.0, 0.9);
+  mk(new THREE.BoxGeometry(W - 1.9, 0.9, 0.12), lamp, 0, 3.0, 2.15);
+  mk(new THREE.BoxGeometry(W - 0.6, 1.1, 1.6), body, 0, 2.7, -1.9);
+  for (const x of [-W / 2 + 0.7, W / 2 - 0.7]) { mk(new THREE.BoxGeometry(0.9, 0.7, 0.2), lamp, x, 1.5, 2.85); mk(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 10).rotateZ(Math.PI / 2), dark, x + (x < 0 ? -0.1 : 0.1), 0.55, 1.9); mk(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 10).rotateZ(Math.PI / 2), dark, x + (x < 0 ? -0.1 : 0.1), 0.55, -1.9); }
+  mk(new THREE.BoxGeometry(W, 0.35, 0.4), orange, 0, 0.45, 3.0);
+  zam.beacon = mk(new THREE.BoxGeometry(0.5, 0.4, 0.5), glowO, 0, 3.85, 0.9);
+  g.visible = false; scene.add(g);
+})();
+const zamEl = document.createElement('div');
+zamEl.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;pointer-events:none;z-index:6;font:900 34px sans-serif;color:#ff4d4d;text-shadow:0 0 14px #000,0 0 6px #000;opacity:0;transition:opacity .25s;padding:0 12px';
+zamEl.textContent = '🚨 ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК! ⬅'; document.body.appendChild(zamEl);
+function siren() { tone(620, 0.3, 'square', 0.05, 260); tone(880, 0.3, 'square', 0.05, -260, 0.3); tone(620, 0.3, 'square', 0.05, 260, 0.6); tone(880, 0.3, 'square', 0.05, -260, 0.9); }
+function zamOff() { zam.active = false; zam.g.visible = false; zamEl.style.opacity = 0; }
 const rStarGeo = new THREE.OctahedronGeometry(0.32);
 for (let i = 0; i < 36; i++) { const m = new THREE.Mesh(rStarGeo, starMat); m.visible = false; scene.add(m); rStar.push({ kind: 'star', g: m, active: false, s: 0, lat: 0, y: 1, vs: 0 }); }
 const rBlobs = [];                                               // 16 записів у blobList для хокеїстів забігу
@@ -926,22 +1017,22 @@ function clearRing() { for (const p of [rHock, rFall, rBar, rPud, rStar]) for (c
 let spawnS = 0;
 const rSpeed = () => 20 + 10 * Math.min(1, Q.rt / 40);
 function spawnRowR(prog) {
-  const s0 = spawnS, r = Math.random(), lanes = [-1, 0, 1].sort(() => Math.random() - 0.5), v = rSpeed();
+  const s0 = spawnS, r = SRR(), lanes = [-1, 0, 1].sort(() => SRR() - 0.5), v = rSpeed();
   const addH = l => {
     const o = takeR(rHock); if (!o) return;
-    const vh = 7 + prog * 2 + rnd(0, 2), d = s0 - Q.s;
-    placeR(o, Q.s + d * (v + vh) / v + rnd(0, 2), rLane(l), 0, -vh);
+    const vh = 7 + prog * 2 + rr(0, 2), d = s0 - Q.s;
+    placeR(o, Q.s + d * (v + vh) / v + rr(0, 2), rLane(l), 0, -vh);
   };
   const addF = l => {
-    const o = takeR(rFall); if (!o) return; placeR(o, s0, rLane(l), 0, -(1.5 + rnd(0, 1.5)));
-    if (Math.random() < 0.55) for (let k = -1; k <= 1; k++) { const s = takeR(rStar); if (s) placeR(s, s0 + k * 1.6, rLane(l), k === 0 ? 2.1 : 1.5, o.vs); }
+    const o = takeR(rFall); if (!o) return; placeR(o, s0, rLane(l), 0, -(1.5 + rr(0, 1.5)));
+    if (SRR() < 0.55) for (let k = -1; k <= 1; k++) { const s = takeR(rStar); if (s) placeR(s, s0 + k * 1.6, rLane(l), k === 0 ? 2.1 : 1.5, o.vs); }
   };
   const addS = (l, n) => { for (let k = 0; k < n; k++) { const s = takeR(rStar); if (s) placeR(s, s0 + k * 2.4, rLane(l), 0.9, 0); } };
-  if (r < 0.28) { const n = Math.random() < 0.65 ? 1 : 2; for (let i = 0; i < n; i++) addH(lanes[i]); if (n === 1) { if (Math.random() < 0.4) addF(lanes[1]); else addS(lanes[1], 4); } }
-  else if (r < 0.50) { const n = rndi(1, 3); for (let i = 0; i < n; i++) addF(lanes[i]); if (n < 3 && Math.random() < 0.5) addS(lanes[2], 3); }
-  else if (r < 0.62) { const o = takeR(rBar); if (o) placeR(o, s0, 0, 0, 0); if (Math.random() < 0.6) addS(lanes[0], 3); }
-  else if (r < 0.80) { const n = Math.random() < 0.6 ? 1 : 2; for (let i = 0; i < n; i++) { const o = takeR(rPud); if (o) placeR(o, s0, rLane(lanes[i]), 0, 0); } addS(lanes[2], 3); }
-  else { addS(lanes[0], 5); if (Math.random() < 0.5) addH(lanes[1]); }
+  if (r < 0.28) { const n = SRR() < 0.65 ? 1 : 2; for (let i = 0; i < n; i++) addH(lanes[i]); if (n === 1) { if (SRR() < 0.4) addF(lanes[1]); else addS(lanes[1], 4); } }
+  else if (r < 0.50) { const n = rri(1, 3); for (let i = 0; i < n; i++) addF(lanes[i]); if (n < 3 && SRR() < 0.5) addS(lanes[2], 3); }
+  else if (r < 0.62) { const o = takeR(rBar); if (o) placeR(o, s0, 0, 0, 0); if (SRR() < 0.6) addS(lanes[0], 3); }
+  else if (r < 0.80) { const n = SRR() < 0.6 ? 1 : 2; for (let i = 0; i < n; i++) { const o = takeR(rPud); if (o) placeR(o, s0, rLane(lanes[i]), 0, 0); } addS(lanes[2], 3); }
+  else { addS(lanes[0], 5); if (SRR() < 0.5) addH(lanes[1]); }
 }
 
 // ================= Керування в забігу =================
@@ -997,6 +1088,7 @@ function arenaEdge(R) {                          // викликається з 
 }
 function leaveRing() {
   if (TR || Q.state !== 'ok') return;
+  if (zam.active && !zam.hit) { addScore(150, P.x, P.z, 'Втекла від машини!'); }
   ringPos(Q.s, rLane(Q.lane), _rp); const px = _rp.x, pz = _rp.z;
   let best = null, bd = 1e9;
   for (const g of GATES) { const d = wrapS(g.s - Q.s); if (d > -2 && d < 15 && d < bd) { bd = d; best = g; } }
@@ -1068,7 +1160,21 @@ function updateRingPlayer(dt) {
 }
 function updateRingObstacles(dt) {
   const run = game.mode === 'play', prog = Math.min(1, Q.rt / 40), t = time;
-  if (run) while (spawnS < Q.s + 105) { spawnRowR(prog); spawnS += rSpeed() * (1.4 - 0.45 * prog + rnd(0, 0.5)); }
+  if (run) while (spawnS < Q.s + 105) { spawnRowR(prog); spawnS += rSpeed() * (1.4 - 0.45 * prog + rr(0, 0.5)); }
+  if (run) game.ringT = (game.ringT || 0) + dt;
+  if (run && !game.zamDone && game.ringT > 10 && game.time > 20 && Q.state === 'ok') {
+    game.zamDone = true; zam.active = true; zam.hit = false; zam.s = Q.s + 100; zam.g.visible = true; siren(); zamEl.style.opacity = 1; setTimeout(() => { zamEl.style.opacity = 0; }, 4500);
+  }
+  if (zam.active) {
+    zam.s += zam.vs * dt;
+    if (zam.s < Q.s - 16) zamOff();
+    else {
+      ringPos(zam.s, 0, _rp); zam.g.position.set(_rp.x, 0, _rp.z); zam.g.rotation.y = Math.atan2(_rp.tx, _rp.tz) + Math.PI;
+      zam.beacon.visible = Math.sin(t * 14) > 0; zam.g.rotation.z = 0;
+      if (Math.abs(zam.s - Q.s) < 40 && Math.sin(t * 6) > 0.7) siren();
+      if (run && !zam.hit && Q.state === 'ok' && Math.abs(zam.s - Q.s) < 3.3) { zam.hit = true; Q.inv = 0; ringHit(); floatText('Розчавила!', P.x, P.z, '#ff4d4d'); }
+    }
+  }
   for (const pool of [rHock, rFall, rBar, rPud]) for (const o of pool) {
     if (!o.active) continue;
     o.s += o.vs * dt;
@@ -1215,9 +1321,9 @@ function ringKey(code) {
   else if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') ringJump();
   else if (code === 'ArrowDown' || code === 'KeyS') ringSlide();
 }
-function resetRing() { TR = null; game.zone = 'arena'; camMix = 0; game.rings = 0; clearRing(); hideRingBlobs(); Q.state = 'ok'; Q.slipT = 0; Q.laps = 0; setZoneUI(); player.legL.rotation.z = 0; player.legR.rotation.z = 0; if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг'; }
+function resetRing() { game.zamDone = false; game.ringT = 0; zamOff(); TR = null; game.zone = 'arena'; camMix = 0; game.rings = 0; clearRing(); hideRingBlobs(); Q.state = 'ok'; Q.slipT = 0; Q.laps = 0; setZoneUI(); player.legL.rotation.z = 0; player.legR.rotation.z = 0; if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг'; }
 
-Object.assign(window.__dbg, { Q, GATES, wrapS, rHock, rFall, rBar, rPud, rStar });
+Object.assign(window.__dbg, { zam, Q, GATES, wrapS, rHock, rFall, rBar, rPud, rStar });
 Object.defineProperty(window.__dbg, 'TR', { get() { return TR; } });
 
 </script></body></html>
