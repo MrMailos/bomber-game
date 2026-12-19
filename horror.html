@@ -424,8 +424,9 @@ function render(dt) {
   const t = game.t;
   const sx = game.shake > 0 ? rnd(-1, 1) * game.shake * 0.15 : 0, sy2 = game.shake > 0 ? rnd(-1, 1) * game.shake * 0.15 : 0; game.shake = Math.max(0, (game.shake || 0) - dt * 2.2);
   const f = { x: Math.sin(camYaw), z: Math.cos(camYaw) };
-  let cxp = P.x - f.x * 4.8, czp = P.z - f.z * 4.8; cxp = clamp(cxp, -WX - 3, WX + 3); czp = clamp(czp, -WZ - 3, WZ + 3);
-  camera.position.set(cxp + sx, 3.0 + sy2, czp); camera.lookAt(P.x + f.x * 4, 0.9, P.z + f.z * 4); selfLight.position.set(P.x - f.x * 0.8, 2.6, P.z - f.z * 0.8); selfLight.intensity = game.blackT > 0 ? 2 : 14;
+  let cd = 4.8; { const lim = (p, fv, lo, hi) => fv > 0.01 ? (p - lo) / fv : fv < -0.01 ? (hi - p) / -fv : 99; cd = clamp(Math.min(cd, lim(P.x, f.x, -WX + 0.9, WX - 0.9), lim(P.z, f.z, -WZ + 0.9, WZ - 0.9)), 1.6, 4.8); }
+  const cxp = P.x - f.x * cd, czp = P.z - f.z * cd, chh = 3.0 + (4.8 - cd) * 0.45;
+  camera.position.set(cxp + sx, chh + sy2, czp); camera.lookAt(P.x + f.x * 4, 0.9, P.z + f.z * 4); selfLight.position.set(P.x - f.x * 0.8, 2.6, P.z - f.z * 0.8); selfLight.intensity = game.blackT > 0 ? 2 : 14;
   // ліхтар: світить уздовж погляду камери, мерехтить, гасне при чорноті
   let fi = 90; if (game.blackT > 0) fi = Math.random() < 0.15 ? 30 : 0; else if (Math.random() < 0.012 + game.fear * 0.04) fi = 12;
   flash.intensity = lerp(flash.intensity, fi, 0.5); flash.position.set(P.x - f.x * 0.2, 1.7, P.z - f.z * 0.2); flash.target.position.set(P.x + f.x * 12, 0.6, P.z + f.z * 12);
