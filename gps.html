@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPS навигатор — тест</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --text:#1b1f24; --muted:#667085; --accent:#1769e0; --border:#dde1e6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111418; --panel:#1b1f24; --text:#e8eaed; --muted:#9aa3ad; --accent:#5b9cff; --border:#2d333b; }
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { display:flex; flex-direction:column; }
+  header { padding:10px 16px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--border); background:var(--panel); }
+  header h1 { font-size:16px; margin:0 12px 0 0; }
+  button { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #map { flex:1; min-height:300px; }
+  #stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px,1fr)); gap:1px; background:var(--border); border-top:1px solid var(--border); }
+  .stat { background:var(--panel); padding:8px 16px; }
+  .stat span { display:block; font-size:12px; color:var(--muted); }
+  .stat b { font-size:16px; font-variant-numeric:tabular-nums; }
+  #status { font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>GPS навигатор · тест</h1>
+  <button id="start" class="primary">Старт GPS</button>
+  <button id="stop">Стоп</button>
+  <button id="center">К себе</button>
+  <button id="clear">Очистить трек</button>
+  <span id="status">Нажми «Старт GPS». Клик по карте — поставить точку назначения.</span>
+</header>
+<div id="map"></div>
+<div id="stats">
+  <div class="stat"><span>Широта</span><b id="lat">—</b></div>
+  <div class="stat"><span>Долгота</span><b id="lon">—</b></div>
+  <div class="stat"><span>Точность</span><b id="acc">—</b></div>
+  <div class="stat"><span>Скорость</span><b id="spd">—</b></div>
+  <div class="stat"><span>Пройдено</span><b id="dist">0 м</b></div>
+  <div class="stat"><span>До цели</span><b id="toGoal">—</b></div>
+  <div class="stat"><span>Направление</span><b id="bearing">—</b></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const map = L.map('map').setView([50.4501, 30.5234], 12); // Киев по умолчанию
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+const $ = id => document.getElementById(id);
+let watchId = null, me = null, accCircle = null, goal = null, goalLine = null;
+let track = [], total = 0;
+const trackLine = L.polyline([], { color: '#1769e0', weight: 4 }).addTo(map);
+
+function haversine(a, b) {
+  const R = 6371000, r = x => x * Math.PI / 180;
+  const dLat = r(b[0] - a[0]), dLon = r(b[1] - a[1]);
+  const h = Math.sin(dLat/2)**2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function bearing(a, b) {
+  const r = x => x * Math.PI / 180;
+  const y = Math.sin(r(b[1]-a[1])) * Math.cos(r(b[0]));
+  const x = Math.cos(r(a[0]))*Math.sin(r(b[0])) - Math.sin(r(a[0]))*Math.cos(r(b[0]))*Math.cos(r(b[1]-a[1]));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+const dirName = d => ['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(d / 45) % 8];
+const fmt = m => m >= 1000 ? (m/1000).toFixed(2) + ' км' : Math.round(m) + ' м';
+
+function updateGoal() {
+  if (!goal || !me) return;
+  const p = me.getLatLng(), a = [p.lat, p.lng], b = [goal.getLatLng().lat, goal.getLatLng().lng];
+  $('toGoal').textContent = fmt(haversine(a, b));
+  const br = bearing(a, b);
+  $('bearing').textContent = Math.round(br) + '° ' + dirName(br);
+  if (goalLine) goalLine.setLatLngs([a, b]);
+  else goalLine = L.polyline([a, b], { color: '#e0533a', dashArray: '6 6' }).addTo(map);
+}
+
+function onPos(pos) {
+  const { latitude, longitude, accuracy, speed } = pos.coords;
+  const pt = [latitude, longitude];
+  $('lat').textContent = latitude.toFixed(6);
+  $('lon').textContent = longitude.toFixed(6);
+  $('acc').textContent = '±' + Math.round(accuracy) + ' м';
+  $('spd').textContent = speed != null ? (speed * 3.6).toFixed(1) + ' км/ч' : '—';
+  if (!me) {
+    me = L.circleMarker(pt, { radius: 8, color: '#fff', weight: 2, fillColor: '#1769e0', fillOpacity: 1 }).addTo(map);
+    accCircle = L.circle(pt, { radius: accuracy, color: '#1769e0', weight: 1, fillOpacity: 0.1 }).addTo(map);
+    map.setView(pt, 16);
+  } else {
+    me.setLatLng(pt); accCircle.setLatLng(pt).setRadius(accuracy);
+  }
+  if (accuracy < 50) { // точки с плохой точностью не пишем в трек
+    if (track.length) total += haversine(track[track.length - 1], pt);
+    track.push(pt); trackLine.setLatLngs(track);
+    $('dist').textContent = fmt(total);
+  }
+  $('status').textContent = 'GPS работает · обновлено ' + new Date().toLocaleTimeString('ru-RU');
+  updateGoal();
+}
+function onErr(e) {
+  const msg = { 1: 'Доступ к геолокации запрещён', 2: 'Позиция недоступна', 3: 'Тайм-аут GPS' }[e.code] || e.message;
+  $('status').textContent = 'Ошибка: ' + msg;
+}
+
+$('start').onclick = () => {
+  if (!navigator.geolocation) { $('status').textContent = 'Браузер не поддерживает геолокацию'; return; }
+  if (watchId !== null) return;
+  $('status').textContent = 'Ищу спутники…';
+  watchId = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 });
+};
+$('stop').onclick = () => {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null; $('status').textContent = 'GPS остановлен';
+};
+$('center').onclick = () => { if (me) map.setView(me.getLatLng(), 16); };
+$('clear').onclick = () => { track = []; total = 0; trackLine.setLatLngs([]); $('dist').textContent = '0 м'; };
+
+map.on('click', e => {
+  if (goal) goal.setLatLng(e.latlng); else goal = L.marker(e.latlng).addTo(map).bindPopup('Цель');
+  if (!me) { $('toGoal').textContent = 'нужен GPS'; return; }
+  updateGoal();
+});
+</script>
+</body>
+</html>
