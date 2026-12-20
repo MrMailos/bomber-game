@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8"><title>Шулявська · макет 2 км</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#bcd6ee;font-family:"Segoe UI",Arial,sans-serif;color:#1b2030;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{display:block}
+#hud{position:fixed;left:10px;top:8px;background:rgba(255,255,255,.82);border:1px solid #9aa6c0;padding:6px 11px;border-radius:8px;font-size:16px;line-height:1.4;pointer-events:none;z-index:3}
+#hud small{color:#445;font-size:12px}
+#fps{position:fixed;right:10px;bottom:6px;font:11px monospace;color:#223;background:rgba(255,255,255,.6);padding:2px 6px;border-radius:4px;pointer-events:none;z-index:3}
+#mini{position:fixed;right:10px;top:8px;width:150px;height:150px;z-index:3;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#bcd6ee;z-index:9;text-align:center;padding:20px}
+#loading h1{margin:0 0 10px;font-size:26px}#loadMsg{font-size:18px;max-width:80vw}
+.spin{width:46px;height:46px;border:5px solid #fff;border-top-color:#d9322d;border-radius:50%;animation:sp 1s linear infinite;margin:16px}@keyframes sp{to{transform:rotate(360deg)}}
+button.big{background:#d9322d;color:#fff;border:0;border-radius:8px;padding:12px 28px;font-weight:800;font-size:18px;cursor:pointer;margin-top:10px;display:none}
+#touchui{position:fixed;inset:0;pointer-events:none;z-index:4}
+#joyZone{position:absolute;left:0;top:0;width:50%;height:100%;pointer-events:auto}
+#lookZone{position:absolute;right:0;top:0;width:50%;height:100%;pointer-events:auto}
+#joyBase{position:absolute;left:28px;bottom:36px;width:150px;height:150px;border-radius:50%;background:rgba(0,0,0,.08);border:2px solid rgba(40,50,90,.4);opacity:.4;pointer-events:none}
+#joyKnob{position:absolute;left:50px;top:50px;width:50px;height:50px;border-radius:50%;background:rgba(40,60,140,.6)}
+.tb{position:absolute;pointer-events:auto;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(255,255,255,.75);border:2px solid #556;font-size:28px;font-weight:800}
+#btnSprint{right:26px;bottom:46px;width:90px;height:90px;font-size:40px}
+#btnZin{right:140px;bottom:96px;width:56px;height:56px}#btnZout{right:140px;bottom:30px;width:56px;height:56px}
+#btnHome{right:26px;bottom:150px;width:56px;height:56px;font-size:26px}
+.tb.on{background:rgba(255,200,120,.95)}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="hud"></div><div id="fps"></div><canvas id="mini" width="150" height="150"></canvas>
+<div id="touchui"><div id="lookZone"></div><div id="joyZone"></div><div id="joyBase"><div id="joyKnob"></div></div>
+<div id="btnSprint" class="tb">⚡</div><div id="btnZin" class="tb">＋</div><div id="btnZout" class="tb">－</div><div id="btnHome" class="tb">Ⓜ</div></div>
+<div id="loading"><h1>ШУЛЯВСЬКА</h1><div class="spin"></div><div id="loadMsg">Завантаження…</div><button class="big" id="retry">Спробувати ще</button></div>
+<script type="module">
+import * as THREE from "three";
+const B = (w, h, d, x, y, z, color, rx = 0, rz = 0) => ({ g: new THREE.BoxGeometry(w, h, d), x, y, z, color, rx, rz });
+const Cy = (rt, rb, h, seg, x, y, z, color) => ({ g: new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, color, rx: 0, rz: 0 });
+function bake(parts) {
+  const pos = [], nor = [], col = [], c = new THREE.Color();
+  for (const p of parts) {
+    const g = p.g.toNonIndexed();
+    const pa = g.attributes.position.array, na = g.attributes.normal.array;
+    c.setHex(p.color);
+    const cx = Math.cos(p.rx), sx = Math.sin(p.rx), cz = Math.cos(p.rz), sz = Math.sin(p.rz);
+    for (let i = 0; i < pa.length; i += 3) {
+      let x = pa[i], y = pa[i + 1], z = pa[i + 2], nx = na[i], ny = na[i + 1], nz = na[i + 2], t;
+      if (p.rx) { t = y * cx - z * sx; z = y * sx + z * cx; y = t; t = ny * cx - nz * sx; nz = ny * sx + nz * cx; ny = t; }
+      if (p.rz) { t = x * cz - y * sz; y = x * sz + y * cz; x = t; t = nx * cz - ny * sz; ny = nx * sz + ny * cz; nx = t; }
+      pos.push(x + p.x, y + p.y, z + p.z); nor.push(nx, ny, nz); col.push(c.r, c.g, c.b);
+    }
+    g.dispose(); p.g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+// o: kind('girl'|'boy'|'hockey'|'player'), skin, shirt, pants, hair, skirt, helmet, scale
+function mkSkater(o) {
+  const hk = o.kind === 'hockey', girl = o.kind === 'girl' || o.kind === 'player';
+  const bw = hk ? 1.35 : 1;
+  const body = [
+    B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
+    B(0.32, 0.34, 0.32, 0, 1.62, 0, o.skin),
+    B(0.36, 0.13, 0.36, 0, 1.8, 0, o.hair), B(0.36, 0.32, 0.1, 0, 1.64, -0.19, o.hair)
+  ];
+  if (girl) {
+    body.push(Cy(0.18, o.kind === 'player' ? 0.7 : 0.5, 0.3, 14, 0, 0.82, 0, o.skirt));
+    body.push(B(0.52, 0.1, 0.32, 0, 1.4, 0, o.skirt));
+  } else body.push(B(0.46 * bw, 0.2, 0.3, 0, 0.85, 0, o.pants));
+  if (o.kind === 'player') { body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair)); body.push(B(0.38, 0.05, 0.38, 0, 1.38, 0, 0xffffff)); }
+  if (hk) {
+    body.push(B(0.42, 0.22, 0.42, 0, 1.8, 0, o.helmet), B(0.9, 0.18, 0.46, 0, 1.4, 0, o.shirt), B(0.4, 0.1, 0.44, 0, 1.15, 0, 0xf0f0f0));
+  }
+  const leg = [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
+  const arm = (sleeve) => [B(0.13, 0.6, 0.14, 0, -0.3, 0, hk ? sleeve : o.skin), B(0.13, 0.14, 0.14, 0, -0.62, 0, o.skin)];
+  const armR = arm(o.shirt), armL = arm(o.shirt);
+  if (hk) armR.push(B(0.05, 1.35, 0.06, 0.05, -0.75, 0.35, 0x8a6a3a, -0.95), B(0.05, 0.08, 0.32, 0.05, -1.3, 0.98, 0x222222));
+  const group = new THREE.Group(), inner = new THREE.Group();
+  group.add(inner);
+  const mk = (parts, x, y) => { const m = new THREE.Mesh(bake(parts), VMAT); m.position.set(x, y, 0); m.frustumCulled = false; inner.add(m); return m; };
+  const bodyM = mk(body, 0, 0);
+  const legL = mk(leg, -0.13, 0.8), legR = mk(leg, 0.13, 0.8);
+  const sx = 0.25 * bw + 0.1;
+  const armLM = mk(armL, -sx, 1.4), armRM = mk(armR, sx, 1.4);
+  const sc = o.scale || 1; group.scale.setScalar(sc);
+  return { group, inner, body: bodyM, legL, legR, armL: armLM, armR: armRM, sc };
+}
+//SKIN = [0xf1c7a0, 0xe0a97c, 0xc68642, 0x8d5524, 0xffdcb8];
+const HAIR = [0x2a1a10, 0x6b4423, 0xe6c068, 0xb5462a, 0x111111, 0xd8d8d8];
+const COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0x8e24aa, 0xfb8c00, 0x00acc1, 0xd81b60, 0x6d4c41, 0xffffff];
+
+// ================= ШУЛЯВСЬКА · макет району (OpenStreetMap), великан і далека камера =================
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const VMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+const LAT0 = 50.4550745, LON0 = 30.4453703, RAD = 2000, KX = 111320 * Math.cos(LAT0 * Math.PI / 180), KZ = 110574;
+const proj = (lat, lon) => [(lon - LON0) * KX, -(lat - LAT0) * KZ];
+
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.setSize(innerWidth, innerHeight); document.body.prepend(renderer.domElement);
+const SKY = 0xbcd6ee;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(SKY); scene.fog = new THREE.Fog(SKY, 1800, 6200);
+const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 5, 9000);
+const fitCam = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 66 : 52; camera.updateProjectionMatrix(); };
+addEventListener('resize', fitCam); fitCam();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a93a8, 0.95));
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.15); sun.position.set(-900, 1500, 700); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe6e4da })); ground.position.y = -0.2; scene.add(ground);
+{ // межа макета — кільце 2 км
+  const pts = []; for (let i = 0; i <= 96; i++) { const a = i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * RAD, 2, Math.sin(a) * RAD)); }
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xe0533a })));
+}
+
+// ---------- геометрія з даних OSM ----------
+class Buf { constructor() { this.p = []; this.n = []; this.c = []; }
+  tri(a, b, c, nx, ny, nz, col) { this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); for (let i = 0; i < 3; i++) { this.n.push(nx, ny, nz); this.c.push(col[0], col[1], col[2]); } }
+  mesh(mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; } }
+const hexc = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+const FLAT = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+function cleanPoly(pts) { const a = pts.slice(); if (a.length > 1 && Math.abs(a[0][0] - a[a.length - 1][0]) < 0.01 && Math.abs(a[0][1] - a[a.length - 1][1]) < 0.01) a.pop(); return a; }
+function area2(a) { let s = 0; for (let i = 0; i < a.length; i++) { const p = a[i], q = a[(i + 1) % a.length]; s += p[0] * q[1] - q[0] * p[1]; } return s / 2; }
+function triangulate(a) { try { return THREE.ShapeUtils.triangulateShape(a.map(p => new THREE.Vector2(p[0], p[1])), []); } catch (e) { return []; } }
+function addPoly(buf, a, y, col) { for (const [i, j, k] of triangulate(a)) buf.tri([a[i][0], y, a[i][1]], [a[j][0], y, a[j][1]], [a[k][0], y, a[k][1]], 0, 1, 0, col); }
+function addRibbon(buf, pts, w, y, col) {
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p = pts[i], q = pts[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); if (l < 0.01) continue;
+    const nx = -dz / l * w / 2, nz = dx / l * w / 2;
+    const a = [p[0] + nx, y, p[1] + nz], b = [p[0] - nx, y, p[1] - nz], c = [q[0] - nx, y, q[1] - nz], d = [q[0] + nx, y, q[1] + nz];
+    buf.tri(a, b, c, 0, 1, 0, col); buf.tri(a, c, d, 0, 1, 0, col);
+  }
+}
+const ROADW = { motorway: 24, trunk: 22, primary: 20, secondary: 16, tertiary: 13, residential: 9, unclassified: 9, living_street: 7, pedestrian: 6, motorway_link: 10, trunk_link: 10, primary_link: 9, secondary_link: 9 };
+const ROADY = { motorway: 0.9, trunk: 0.85, primary: 0.8, secondary: 0.7, tertiary: 0.6 };
+function bHeight(t) {
+  const h = parseFloat(t.height); if (h > 0) return clamp(h, 3, 200);
+  const lv = parseFloat(t['building:levels']); if (lv > 0) return clamp(lv * 3.1 + 1.5, 3, 200);
+  const k = t.building; return k === 'house' || k === 'detached' || k === 'garage' || k === 'garages' || k === 'shed' ? 5 : k === 'apartments' || k === 'residential' ? 27 : k === 'industrial' || k === 'warehouse' ? 13 : k === 'commercial' || k === 'retail' ? 16 : 12;
+}
+const bColor = (h, i) => { const j = ((i * 2654435761) >>> 0) % 5 / 5 * 0.09; return h < 8 ? hexc(0xf0dcb4) : h < 18 ? hexc(0xeab99a) : h < 40 ? hexc(0xc8d3ea) : hexc(0xa5b4d8); };
+const roads = [], labels = [], lines = [];
+let stats = { b: 0, r: 0, g: 0 };
+function build(data) {
+  const bl = new Buf(), fl = new Buf(), grn = new Buf(), wat = new Buf(), rd = new Buf(), rl = new Buf(), mt = new Buf();
+  const seenName = new Set(); const named = [];
+  const geom = w => w.geometry ? w.geometry.map(g => proj(g.lat, g.lon)) : null;
+  data.elements.forEach((e, idx) => {
+    const t = e.tags || {};
+    if (e.type === 'relation') {
+      if (t.natural === 'water' && e.members) for (const m of e.members) if (m.role === 'outer' && m.geometry) { const a = cleanPoly(m.geometry.map(g => proj(g.lat, g.lon))); if (a.length >= 3) { addPoly(wat, a, 0.2, hexc(0x8fbfe8)); stats.g++; } }
+      return;
+    }
+    const pts = geom(e); if (!pts || pts.length < 2) return;
+    if (t.building) {
+      const a = cleanPoly(pts); if (a.length < 3) return; const ar = Math.abs(area2(a)); if (ar < 25) return;
+      const h = bHeight(t), col = bColor(h, idx), roof = col.map(v => Math.min(1, v * 1.08 + 0.04)); let cx = 0, cz = 0; for (const p of a) { cx += p[0]; cz += p[1]; } cx /= a.length; cz /= a.length;
+      for (let i = 0; i < a.length; i++) {
+        const p = a[i], q = a[(i + 1) % a.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1; let nx = dz / l, nz = -dx / l;
+        if (nx * ((p[0] + q[0]) / 2 - cx) + nz * ((p[1] + q[1]) / 2 - cz) < 0) { nx = -nx; nz = -nz; }
+        const A = [p[0], 0, p[1]], B = [q[0], 0, q[1]], C = [q[0], h, q[1]], D = [p[0], h, p[1]];
+        bl.tri(A, B, C, nx, 0, nz, col); bl.tri(A, C, D, nx, 0, nz, col);
+      }
+      addPoly(bl, a, h, roof); stats.b++;
+      if (t.name && ar > 900) named.push({ name: t['name:uk'] || t.name, x: cx, z: cz, h, ar });
+    } else if (t.highway && ROADW[t.highway]) {
+      const w = ROADW[t.highway]; addRibbon(rd, pts, w, 0.5 + (ROADY[t.highway] || 0.3) * 0, hexc(t.highway === 'pedestrian' || t.highway === 'living_street' ? 0xd9d3c4 : w >= 16 ? 0x6c7384 : 0x8a90a0)); roads.push({ pts, w }); stats.r++;
+      if (t.name && w >= 13 && !seenName.has(t.name)) { seenName.add(t.name); const m = pts[Math.floor(pts.length / 2)]; labels.push({ text: t['name:uk'] || t.name, x: m[0], z: m[1], kind: 'road', w }); }
+    } else if (t.railway === 'subway') { addRibbon(mt, pts, 7, 0.65, hexc(0xd9322d)); lines.push({ pts, c: '#d9322d' }); }
+    else if (t.railway) { addRibbon(rl, pts, 6, 0.6, hexc(0x5b5560)); lines.push({ pts, c: '#5b5560' }); }
+    else if (t.waterway) { addRibbon(wat, pts, 8, 0.3, hexc(0x8fbfe8)); }
+    else if (t.natural === 'water') { const a = cleanPoly(pts); if (a.length >= 3) addPoly(wat, a, 0.2, hexc(0x8fbfe8)); }
+    else if (t.leisure || t.landuse || t.natural === 'wood') {
+      const a = cleanPoly(pts); if (a.length < 3) return; const k = t.leisure === 'pitch' || t.leisure === 'stadium' ? 0xd9d08f : t.landuse === 'cemetery' ? 0xb9d2a4 : t.natural === 'wood' || t.landuse === 'forest' ? 0x9fcf92 : 0xbfe0a8;
+      addPoly(grn, a, k === 0xd9d08f ? 0.25 : 0.12, hexc(k));
+    }
+  });
+  const flatOrder = [[grn, 0], [wat, 0], [rd, 0], [rl, 0], [mt, 0]];
+  for (const [b] of flatOrder) if (b.p.length) scene.add(b.mesh(FLAT));
+  scene.add(bl.mesh(FLAT));
+  // підписи: головні вулиці та найбільші будівлі з назвами
+  named.sort((a, b) => b.ar - a.ar); for (const n of named.slice(0, 22)) labels.push({ text: n.name, x: n.x, z: n.z, y: n.h + 30, kind: 'place' });
+  labels.sort((a, b) => (b.w || 0) - (a.w || 0));
+  let rc = 0; for (const l of labels) { if (l.kind === 'road' && rc++ > 24) continue; addLabel(l); }
+}
+function addLabel(l) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d'); g.font = 'bold 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const tw = Math.min(480, g.measureText(l.text).width + 30); g.fillStyle = l.kind === 'road' ? 'rgba(255,255,255,.85)' : 'rgba(255,240,200,.92)'; g.fillRect(256 - tw / 2, 14, tw, 68); g.strokeStyle = '#334'; g.lineWidth = 3; g.strokeRect(256 - tw / 2, 14, tw, 68); g.fillStyle = '#1b2030'; g.fillText(l.text, 256, 49, 470);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, fog: false })); sp.scale.set(l.kind === 'road' ? 190 : 230, l.kind === 'road' ? 36 : 43, 1); sp.position.set(l.x, l.y || 60, l.z); sp.renderOrder = 5; scene.add(sp);
+}
+// метро «Шулявська»: червона колона з «M»
+{
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 60, 20), new THREE.MeshLambertMaterial({ color: 0xd9322d })); col.position.set(0, 30, 0); scene.add(col);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#d9322d'; g.beginPath(); g.arc(64, 64, 60, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 84px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('M', 64, 68);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, fog: false })); sp.scale.set(90, 90, 1); sp.position.set(0, 120, 0); sp.renderOrder = 6; scene.add(sp);
+  labels.push({ text: 'Метро «Шулявська»', x: 0, z: 0, y: 190, kind: 'place' }); addLabel(labels.pop());
+}
+
+// ---------- великан ----------
+const GS = 34;                                                    // масштаб: ~65 м заввишки
+const giant = mkSkater({ kind: 'player', skin: 0xf1c7a0, hair: 0x3a2214, shirt: 0xd9d9f2, pants: 0x222233, skirt: 0xb08cff, scale: 1 });
+giant.group.scale.setScalar(GS); scene.add(giant.group);
+const blob = new THREE.Mesh(new THREE.CircleGeometry(24, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x222a40, transparent: true, opacity: 0.32, depthWrite: false })); blob.position.y = 1.2; scene.add(blob);
+const P = { x: 0, z: 120, vx: 0, vz: 0, hd: Math.PI, walk: 0 };
+const cam = { yaw: Math.PI, pitch: 0.82, dist: 260 };
+
+// ---------- ввід ----------
+const keysDown = {}; let touchMx = 0, touchMz = 0, sprint = false, yawT = cam.yaw, pitchT = cam.pitch, distT = cam.dist;
+addEventListener('keydown', e => { keysDown[e.code] = true; if (e.code === 'KeyH') home(); if (e.code === 'Equal') distT = clamp(distT * 0.8, 90, 700); if (e.code === 'Minus') distT = clamp(distT * 1.25, 90, 700); });
+addEventListener('keyup', e => { keysDown[e.code] = false; });
+let md = false; addEventListener('mousedown', e => { if (e.target === renderer.domElement) md = true; }); addEventListener('mouseup', () => { md = false; });
+addEventListener('mousemove', e => { if (md) { yawT -= (e.movementX || 0) * 0.005; pitchT = clamp(pitchT + (e.movementY || 0) * 0.004, 0.35, 1.3); } });
+addEventListener('wheel', e => { distT = clamp(distT * (e.deltaY > 0 ? 1.1 : 0.9), 90, 700); });
+{
+  const jz = $('joyZone'), base = $('joyBase'), knob = $('joyKnob'), lz = $('lookZone'); let jid = null, jc = null, lid = null, lx = 0, ly = 0;
+  jz.addEventListener('pointerdown', e => { jid = e.pointerId; jc = { x: e.clientX, y: e.clientY }; base.style.left = (e.clientX - 75) + 'px'; base.style.top = (e.clientY - 75) + 'px'; base.style.bottom = 'auto'; base.style.opacity = 0.8; jz.setPointerCapture(jid); });
+  jz.addEventListener('pointermove', e => { if (e.pointerId !== jid) return; let dx = e.clientX - jc.x, dy = e.clientY - jc.y; const l = Math.hypot(dx, dy), R = 60; if (l > R) { dx *= R / l; dy *= R / l; } knob.style.left = (50 + dx) + 'px'; knob.style.top = (50 + dy) + 'px'; touchMx = dx / R; touchMz = -dy / R; });
+  const je = e => { if (e.pointerId !== jid) return; jid = null; touchMx = touchMz = 0; knob.style.left = knob.style.top = '50px'; base.style.opacity = 0.4; base.style.left = '28px'; base.style.top = 'auto'; base.style.bottom = '36px'; };
+  jz.addEventListener('pointerup', je); jz.addEventListener('pointercancel', je);
+  lz.addEventListener('pointerdown', e => { lid = e.pointerId; lx = e.clientX; ly = e.clientY; lz.setPointerCapture(lid); });
+  lz.addEventListener('pointermove', e => { if (e.pointerId !== lid) return; yawT -= (e.clientX - lx) * 0.007; pitchT = clamp(pitchT + (e.clientY - ly) * 0.005, 0.35, 1.3); lx = e.clientX; ly = e.clientY; });
+  const le = e => { if (e.pointerId === lid) lid = null; }; lz.addEventListener('pointerup', le); lz.addEventListener('pointercancel', le);
+  const hold = (id, on, off) => { const el = $(id); el.addEventListener('pointerdown', e => { e.stopPropagation(); on(); el.classList.add('on'); }); const x = () => { off(); el.classList.remove('on'); }; el.addEventListener('pointerup', x); el.addEventListener('pointercancel', x); el.addEventListener('pointerleave', x); };
+  hold('btnSprint', () => sprint = true, () => sprint = false);
+  $('btnZin').addEventListener('pointerdown', e => { e.stopPropagation(); distT = clamp(distT * 0.75, 90, 700); });
+  $('btnZout').addEventListener('pointerdown', e => { e.stopPropagation(); distT = clamp(distT * 1.33, 90, 700); });
+  $('btnHome').addEventListener('pointerdown', e => { e.stopPropagation(); home(); });
+}
+function home() { P.x = 0; P.z = 120; P.vx = P.vz = 0; }
+
+// ---------- міні-карта ----------
+const MM = 150, mmBase = document.createElement('canvas'); mmBase.width = mmBase.height = 300;
+function drawMini() {
+  const g = mmBase.getContext('2d'), S = 300 / (RAD * 2.1); g.fillStyle = '#f2efe6'; g.fillRect(0, 0, 300, 300);
+  const X = x => 150 + x * S, Z = z => 150 + z * S;
+  g.lineCap = 'round'; for (const l of lines) { g.strokeStyle = l.c; g.lineWidth = 1.2; g.beginPath(); l.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.stroke(); }
+  for (const r of roads) { g.strokeStyle = r.w >= 16 ? '#6c7384' : '#aab0be'; g.lineWidth = r.w >= 16 ? 2 : 0.9; g.beginPath(); r.pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Z(p[1])) : g.moveTo(X(p[0]), Z(p[1]))); g.stroke(); }
+  g.strokeStyle = '#e0533a'; g.lineWidth = 1.5; g.beginPath(); g.arc(150, 150, RAD * S, 0, 6.3); g.stroke(); g.fillStyle = '#d9322d'; g.beginPath(); g.arc(150, 150, 4, 0, 6.3); g.fill();
+}
+const mmEl = $('mini'), mmg = mmEl.getContext('2d');
+function updateMini() {
+  mmg.clearRect(0, 0, 150, 150); mmg.save(); mmg.beginPath(); mmg.arc(75, 75, 74, 0, 6.3); mmg.clip(); mmg.drawImage(mmBase, 0, 0, 150, 150);
+  const S = 150 / (RAD * 2.1), px = 75 + P.x * S, pz = 75 + P.z * S; mmg.fillStyle = '#1769e0'; mmg.beginPath(); mmg.arc(px, pz, 4, 0, 6.3); mmg.fill();
+  const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); mmg.strokeStyle = '#1769e0'; mmg.lineWidth = 2; mmg.beginPath(); mmg.moveTo(px, pz); mmg.lineTo(px + fx * 18, pz + fz * 18); mmg.stroke(); mmg.restore();
+  mmg.strokeStyle = '#334'; mmg.lineWidth = 2; mmg.beginPath(); mmg.arc(75, 75, 74, 0, 6.3); mmg.stroke(); mmg.fillStyle = '#334'; mmg.font = 'bold 12px Arial'; mmg.textAlign = 'center'; mmg.fillText('Пн', 75, 13);
+}
+
+// ---------- цикл ----------
+let ready = false, last = performance.now(), fa = 0, fn = 0, ft = 0;
+function update(dt) {
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), fx = sy, fz = cy, rx = -fz, rz = fx;
+  let ix = (keysDown.KeyD ? 1 : 0) - (keysDown.KeyA ? 1 : 0), iz = (keysDown.KeyW || keysDown.ArrowUp ? 1 : 0) - (keysDown.KeyS || keysDown.ArrowDown ? 1 : 0);
+  if (keysDown.ArrowLeft || keysDown.KeyQ) yawT += 1.8 * dt; if (keysDown.ArrowRight || keysDown.KeyE) yawT -= 1.8 * dt;
+  let m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; m = 1; }
+  const tm = Math.hypot(touchMx, touchMz); if (tm > m) { ix = touchMx; iz = touchMz; m = Math.min(1, tm); }
+  const sp = (sprint || keysDown.ShiftLeft ? 380 : 130) * m, wx = fx * iz + rx * ix, wz = fz * iz + rz * ix, wl = Math.hypot(wx, wz) || 1;
+  const tx = m > 0.05 ? wx / wl * sp : 0, tz = m > 0.05 ? wz / wl * sp : 0, k = Math.min(1, dt * 6); P.vx += (tx - P.vx) * k; P.vz += (tz - P.vz) * k;
+  P.x += P.vx * dt; P.z += P.vz * dt; const r = Math.hypot(P.x, P.z); if (r > RAD) { P.x *= RAD / r; P.z *= RAD / r; }
+  const v = Math.hypot(P.vx, P.vz); if (v > 8) P.hd += wrapA(Math.atan2(P.vx, P.vz) - P.hd) * Math.min(1, dt * 8); P.walk += v * dt * 0.035;
+  cam.yaw += wrapA(yawT - cam.yaw) * Math.min(1, dt * 12); cam.pitch = lerp(cam.pitch, pitchT, Math.min(1, dt * 10)); cam.dist = lerp(cam.dist, distT, Math.min(1, dt * 8));
+  const g = giant, sw = Math.sin(P.walk) * Math.min(1, v / 90);
+  g.group.position.set(P.x, 0, P.z); g.group.rotation.y = P.hd; g.legL.rotation.x = sw * 0.8; g.legR.rotation.x = -sw * 0.8; g.armL.rotation.x = -sw * 0.6; g.armR.rotation.x = sw * 0.6; g.inner.rotation.x = Math.min(0.2, v * 0.0008);
+  blob.position.x = P.x; blob.position.z = P.z;
+  const cp = Math.cos(cam.pitch), sp2 = Math.sin(cam.pitch);
+  camera.position.set(P.x - fx * cam.dist * cp, 30 + cam.dist * sp2, P.z - fz * cam.dist * cp); camera.lookAt(P.x, 35, P.z);
+  const dm = Math.hypot(P.x, P.z); $('hud').innerHTML = `<b>ШУЛЯВСЬКА</b> · макет 2 км<br><small>до метро: ${dm < 1000 ? Math.round(dm) + ' м' : (dm / 1000).toFixed(2) + ' км'} · ${ready ? 'будівель: ' + stats.b + ' · вулиць: ' + stats.r : ''}</small>`;
+  updateMini();
+}
+function loop(now) {
+  requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (ready) update(dt); renderer.render(scene, camera);
+  fa += dt; fn++; if ((ft += dt) > 1) { $('fps').textContent = Math.round(fn / fa) + ' FPS'; fa = fn = ft = 0; }
+}
+
+// ---------- завантаження даних OSM ----------
+const MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://lz4.overpass-api.de/api/interpreter'];
+const QUERY = () => { const c = LAT0 + ',' + LON0, R = RAD + 60; return `[out:json][timeout:90];(way["building"](around:${R},${c});way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|pedestrian|living_street|motorway_link|trunk_link|primary_link|secondary_link)$"](around:${R},${c});way["railway"~"^(rail|subway|tram|light_rail)$"](around:${R},${c});way["natural"="water"](around:${R},${c});way["waterway"~"^(river|canal|stream)$"](around:${R},${c});way["leisure"~"^(park|garden|pitch|stadium)$"](around:${R},${c});way["landuse"~"^(forest|grass|cemetery|recreation_ground)$"](around:${R},${c});way["natural"="wood"](around:${R},${c});relation["natural"="water"](around:${R},${c}););out geom tags;`; };
+const idb = (mode, val) => new Promise(res => { try { const rq = indexedDB.open('shul_osm', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('d'); rq.onerror = () => res(null); rq.onsuccess = () => { try { const tx = rq.result.transaction('d', mode === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('d'); if (mode === 'get') { const g = st.get('v3'); g.onsuccess = () => res(g.result || null); g.onerror = () => res(null); } else { st.put(val, 'v3'); tx.oncomplete = () => res(true); tx.onerror = () => res(null); } } catch (e) { res(null); } }; } catch (e) { res(null); } });
+const status = t => { $('loadMsg').textContent = t; };
+async function load() {
+  $('loading').style.display = 'flex'; $('retry').style.display = 'none';
+  let txt = await idb('get');
+  if (!txt) {
+    for (let round = 0; round < 2 && !txt; round++) for (const url of MIRRORS) {
+      try {
+        status('Завантажую карту району з OpenStreetMap… (' + url.split('/')[2] + ')'); const ac = new AbortController(), to = setTimeout(() => ac.abort(), 70000);
+        const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(QUERY()), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal }); const t = await res.text(); clearTimeout(to);
+        if (res.ok && t.startsWith('{')) { txt = t; idb('put', t); break; }
+      } catch (e) { }
+    }
+  }
+  if (!txt) { status('Не вдалося завантажити карту. Перевір інтернет.'); $('retry').style.display = 'block'; return; }
+  status('Будую місто…'); await new Promise(r => setTimeout(r, 30));
+  try { build(JSON.parse(txt)); } catch (e) { status('Помилка даних: ' + e.message); $('retry').style.display = 'block'; return; }
+  drawMini(); ready = true; $('loading').style.display = 'none';
+}
+$('retry').addEventListener('click', load);
+requestAnimationFrame(loop); load();
+window.__dbg = { P, cam, scene, camera, get ready() { return ready; }, stats, build, labels, setData: d => { build(d); drawMini(); ready = true; $('loading').style.display = 'none'; } };
+
+</script></body></html>
