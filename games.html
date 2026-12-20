@@ -26,7 +26,7 @@ function stamp(){try{return localStorage.getItem('gv')||''}catch(e){return ''}}
 function apply(){const v=stamp();links.forEach((a,i)=>a.setAttribute('href',base[i]+(v?'?v='+v:'')))}
 apply();
 const SEQ=['vova','horror','city','vova','vova'];let pos=0,open=false;
-try{open=localStorage.getItem('gopen')==='1'}catch(e){}
+try{localStorage.removeItem('gopen')}catch(e){}
 const locked=links.filter(a=>a.dataset.lock);
 function lock(){locked.forEach(a=>a.classList.toggle('locked',!open))}
 lock();
@@ -34,7 +34,7 @@ locked.forEach(a=>a.addEventListener('click',e=>{
   if(open)return; e.preventDefault();
   const k=a.dataset.lock;
   if(k===SEQ[pos])pos++;else pos=(k===SEQ[0])?1:0;
-  if(pos===SEQ.length){open=true;pos=0;try{localStorage.setItem('gopen','1')}catch(x){}lock()}
+  if(pos===SEQ.length){open=true;pos=0;lock()}
 }));
 document.getElementById('upd').addEventListener('click',async()=>{
   const st=document.getElementById('st'),v=Date.now();st.textContent='Оновлюю…';
