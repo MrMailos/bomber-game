@@ -1444,7 +1444,7 @@ async function lbRender(elId, myName, myScore) {
 }
 
 // ---------- спільна арена ----------
-const net = { on: false, id: '', es: null, tree: {}, seen: {}, rp: {}, hunter: null, host: true, sendT: 0, busy: false, count: 1 };
+const net = { jc: 0, kc: 0, jr: 1, jd: 0.85, jn: '', wasJ: false, wasS: false, busyAt: 0, on: false, id: '', es: null, tree: {}, seen: {}, rp: {}, hunter: null, host: true, sendT: 0, busy: false, count: 1 };
 const mpEl = document.createElement('div'); mpEl.style.cssText = 'position:fixed;left:10px;top:84px;font:700 13px sans-serif;color:#cff;background:rgba(20,12,40,.55);padding:3px 8px;border-radius:6px;pointer-events:none;z-index:3;display:none'; document.body.appendChild(mpEl);
 function treeApply(path, data) {
   const seg = path.split('/').filter(Boolean); const now = performance.now();
@@ -1491,24 +1491,32 @@ function updateOnline(dt, t) {
     let r = net.rp[id];
     let di = (d.c | 0); if (!(di >= 0 && di < DRESSES.length)) di = hueOf(id) % DRESSES.length;
     if (r && r.di !== di) { scene.remove(r.m.group); scene.remove(r.tag); r = net.rp[id] = null; }
-    if (!r) { const h = hueOf(id); const m = mkSkater({ kind: 'player', skin: 0xf1c7a0, hair: 0x2a1a10, shirt: dressShade(DRESSES[di][1], 0.9), pants: 0x222233, skirt: DRESSES[di][1], scale: 1 }); scene.add(m.group); r = net.rp[id] = { di, jt: -1, jr: 0, jd: 1, sp: 0, m, tag: mkTag(cleanNick(d.n) || 'Гравець'), x: d.x, z: d.z, hd: d.hd || 0, vx: 0, vz: 0, zn: 'a', vis: true, nick: d.n }; }
+    if (!r) { const h = hueOf(id); const m = mkSkater({ kind: 'player', skin: 0xf1c7a0, hair: 0x2a1a10, shirt: dressShade(DRESSES[di][1], 0.9), pants: 0x222233, skirt: DRESSES[di][1], scale: 1 }); scene.add(m.group); r = net.rp[id] = { di, jt: -1, jr: 0, jd: 1, sp: 0, skT: 0, m, tag: mkTag(cleanNick(d.n) || 'Гравець'), x: d.x, z: d.z, hd: d.hd || 0, vx: 0, vz: 0, zn: 'a', vis: true, nick: d.n }; }
     const ox = r.x, oz = r.z, k = Math.min(1, dt * 9); r.x += (d.x - r.x) * k; r.z += (d.z - r.z) * k; r.hd += wrapA((d.hd || 0) - r.hd) * k; r.vx = (r.x - ox) / Math.max(dt, 0.001); r.vz = (r.z - oz) / Math.max(dt, 0.001); r.zn = d.zn || 'a';
     r.vis = r.zn === 'a' && game.zone === 'arena'; r.m.group.visible = r.vis; r.tag.visible = r.vis;
-    if (d.j && r.jt < 0) { r.jt = 0; r.jr = d.j; r.jd = d.jd || 1; if (d.jn) floatRemote(d.jn, r.x, r.z); }
-    let yaw = r.hd, yy = 0;
-    if (r.jt >= 0) { r.jt += dt / r.jd; yy = 6 * r.jt * (1 - r.jt); yaw = r.hd + r.jt * r.jr * 6.2832; if (r.jt >= 1 && !d.j) r.jt = -1; else if (r.jt >= 1) r.jt = 0.999; }
-    if (d.sc) { r.sp += dt * 17; yaw = r.hd + r.sp; if (!r.sc) floatRemote('scratch spin!', r.x, r.z); } else r.sp = 0; r.sc = d.sc;
+    if (r.jcSeen === undefined) { r.jcSeen = d.jc | 0; r.kcSeen = d.kc | 0; }
+    if ((d.jc | 0) !== r.jcSeen) { r.jcSeen = d.jc | 0; r.jt = 0; r.jr = d.j || 1; r.jd = Math.max(0.5, d.jd || 0.85); floatRemote((d.jn || 'Стрибок') + '!', r.x, r.z); }
+    if ((d.kc | 0) !== r.kcSeen) { r.kcSeen = d.kc | 0; r.skT = 1.3; floatRemote('Скретч-спін!', r.x, r.z); }
+    let yaw = r.hd, yy = 0, scl = 1;
+    if (r.jt >= 0) { r.jt += dt / r.jd; const q = Math.min(1, r.jt); yy = 9 * q * (1 - q); scl = 1 + 0.5 * 4 * q * (1 - q); yaw = r.hd + q * r.jr * 6.2832; if (r.jt >= 1) r.jt = -1; }
+    if (r.skT > 0) { r.skT -= dt; r.sp += dt * 17; yaw = r.hd + r.sp; } else r.sp = 0;
+    r.m.group.scale.setScalar(scl);
     r.m.group.position.set(r.x, yy, r.z); r.m.group.rotation.y = yaw; r.tag.position.set(r.x, 2.9, r.z);
-    const sp = Math.hypot(r.vx, r.vz), sw = Math.sin(t * 9 + hueOf(id)) * Math.min(1, sp / 6); r.m.legL.rotation.x = sw * 0.7; r.m.legR.rotation.x = -sw * 0.7; r.m.inner.rotation.x = d.st ? -1.2 : 0.1; if (r.jt >= 0 || d.sc) { r.m.legL.rotation.x = -0.1; r.m.legR.rotation.x = 0.8; }
+    const sp = Math.hypot(r.vx, r.vz), sw = Math.sin(t * 9 + hueOf(id)) * Math.min(1, sp / 6); r.m.legL.rotation.x = sw * 0.7; r.m.legR.rotation.x = -sw * 0.7; r.m.inner.rotation.x = d.st ? -1.2 : 0.1; if (r.jt >= 0 || r.skT > 0) { r.m.legL.rotation.x = -0.1; r.m.legR.rotation.x = 0.8; }
     if (bi < 6) { const q = blobList[hunterBlob + 1 + bi++]; q.x = r.vis ? r.x : 0; q.z = r.vis ? r.z : 9999; q.r = r.vis ? 1.0 : 0.01; }
   }
   for (const id in net.rp) if (!fresh.includes(id)) { scene.remove(net.rp[id].m.group); scene.remove(net.rp[id].tag); delete net.rp[id]; }
   for (; bi < 6; bi++) { const q = blobList[hunterBlob + 1 + bi]; q.x = 0; q.z = 9999; q.r = 0.01; }
-  // відправка власного стану
+  // відправка власного стану (стрибки й скретч — лічильниками, щоб не пропали при повільному зв'язку)
+  { const jn_ = P.jumpT >= 0, sn_ = P.scratchT > 0;
+    if (jn_ && !net.wasJ) { net.jc++; net.jr = P.jumpRot; net.jd = +P.jumpDur.toFixed(2); net.jn = P.jumpName || 'Стрибок'; net.sendT = 0; net.busyAt = 0; }
+    if (sn_ && !net.wasS) { net.kc++; net.sendT = 0; net.busyAt = 0; }
+    net.wasJ = jn_; net.wasS = sn_; }
+  if (net.busy && now - (net.busyAt || (net.busyAt = now)) > 1500) net.busy = false;
   net.sendT -= dt;
   if (net.sendT <= 0 && !net.busy) {
-    net.sendT = 0.12; net.busy = true;
-    const body = { n: myNick(), x: +P.x.toFixed(2), z: +P.z.toFixed(2), hd: +P.hd.toFixed(2), zn: game.zone === 'arena' ? 'a' : 'r', st: P.state === 'fall' ? 1 : 0, c: dressIdx, j: P.jumpT >= 0 ? P.jumpRot : 0, jd: +P.jumpDur.toFixed(2), jn: P.jumpT >= 0 ? P.jumpName : '', sc: P.scratchT > 0 ? 1 : 0 };
+    net.sendT = 0.12; net.busy = true; net.busyAt = now;
+    const body = { n: myNick(), x: +P.x.toFixed(2), z: +P.z.toFixed(2), hd: +P.hd.toFixed(2), zn: game.zone === 'arena' ? 'a' : 'r', st: P.state === 'fall' ? 1 : 0, c: dressIdx, jc: net.jc, j: net.jr, jd: net.jd, jn: net.jn, kc: net.kc, sc: P.scratchT > 0 ? 1 : 0 };
     const reqs = [fetch(FB_URL + '/arena/players/' + net.id + '.json', { method: 'PUT', body: JSON.stringify(body) })];
     if (net.host && hunter.on) reqs.push(fetch(FB_URL + '/arena/hunter.json', { method: 'PUT', body: JSON.stringify({ on: 1, x: +hunter.x.toFixed(2), z: +hunter.z.toFixed(2), hd: +hunter.hd.toFixed(2), st: hunter.stun > 0 ? 1 : 0, lg: hunter.lunge > 0 ? 1 : 0, v: +hunter.v.toFixed(1) }) }));
     Promise.all(reqs).catch(() => { }).then(() => { net.busy = false; });

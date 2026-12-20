@@ -1,0 +1,271 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Вова вибісив</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0a0b1a;font-family:"Segoe UI",Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;display:block}#ice{display:none}
+.ui{position:fixed;left:0;right:0;display:flex;flex-direction:column;align-items:center;pointer-events:none;text-align:center;text-shadow:0 2px 6px #000}
+#flaskUI{top:calc(env(safe-area-inset-top) + 14px)}
+#count{font-size:26px;background:rgba(40,20,70,.6);border:2px solid rgba(190,120,255,.6);padding:8px 18px;border-radius:14px}#count b{color:#ffd24a;font-size:34px}
+#tapNum{margin-top:10px;font-size:22px;opacity:.9}
+#hint{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 22px);left:0;right:0;text-align:center;font-size:20px;opacity:.85;pointer-events:none}
+#say{position:fixed;left:0;right:0;top:36%;text-align:center;font-size:12vmin;font-weight:900;color:#fff;text-shadow:0 0 20px #f33,0 4px 0 #a00;opacity:0;pointer-events:none;transition:opacity .3s}
+#iceUI{display:none;top:calc(env(safe-area-inset-top) + 14px);bottom:calc(env(safe-area-inset-bottom) + 18px);justify-content:space-between}
+#iceUI .t{font-size:22px;background:rgba(40,20,70,.6);padding:8px 16px;border-radius:12px}
+#backBtn{pointer-events:auto;font-size:22px;padding:14px 28px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#6a3fd1,#3d1f94);color:#fff;font-weight:700;cursor:pointer}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<canvas id="flask"></canvas><canvas id="ice"></canvas>
+<div id="flaskUI" class="ui"><div id="count"></div><div id="tapNum">0 / 50</div></div>
+<div id="say">ВОВА ВИБІСИВ!</div>
+<div id="hint">Тапай по екрану!</div>
+<div id="iceUI" class="ui"><div class="t">Свайпай, щоб збити Вову<br><span id="hits">Збито: 0</span></div><button id="backBtn">← Назад до колби</button></div>
+<script type="module">
+import * as THREE from 'three';
+const VMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+const B = (w, h, d, x, y, z, color, rx = 0, rz = 0) => ({ g: new THREE.BoxGeometry(w, h, d), x, y, z, color, rx, rz });
+const Cy = (rt, rb, h, seg, x, y, z, color) => ({ g: new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z, color, rx: 0, rz: 0 });
+function bake(parts) {
+  const pos = [], nor = [], col = [], c = new THREE.Color();
+  for (const p of parts) {
+    const g = p.g.toNonIndexed();
+    const pa = g.attributes.position.array, na = g.attributes.normal.array;
+    c.setHex(p.color);
+    const cx = Math.cos(p.rx), sx = Math.sin(p.rx), cz = Math.cos(p.rz), sz = Math.sin(p.rz);
+    for (let i = 0; i < pa.length; i += 3) {
+      let x = pa[i], y = pa[i + 1], z = pa[i + 2], nx = na[i], ny = na[i + 1], nz = na[i + 2], t;
+      if (p.rx) { t = y * cx - z * sx; z = y * sx + z * cx; y = t; t = ny * cx - nz * sx; nz = ny * sx + nz * cx; ny = t; }
+      if (p.rz) { t = x * cz - y * sz; y = x * sz + y * cz; x = t; t = nx * cz - ny * sz; ny = nx * sz + ny * cz; nx = t; }
+      pos.push(x + p.x, y + p.y, z + p.z); nor.push(nx, ny, nz); col.push(c.r, c.g, c.b);
+    }
+    g.dispose(); p.g.dispose();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+// o: kind('girl'|'boy'|'hockey'|'player'), skin, shirt, pants, hair, skirt, helmet, scale
+function mkSkater(o) {
+  const hk = o.kind === 'hockey', girl = o.kind === 'girl' || o.kind === 'player';
+  const bw = hk ? 1.35 : 1;
+  const body = [
+    B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
+    B(0.32, 0.34, 0.32, 0, 1.62, 0, o.skin),
+    B(0.36, 0.13, 0.36, 0, 1.8, 0, o.hair), B(0.36, 0.32, 0.1, 0, 1.64, -0.19, o.hair)
+  ];
+  if (girl) {
+    body.push(Cy(0.18, o.kind === 'player' ? 0.7 : 0.5, 0.3, 14, 0, 0.82, 0, o.skirt));
+    body.push(B(0.52, 0.1, 0.32, 0, 1.4, 0, o.skirt));
+  } else body.push(B(0.46 * bw, 0.2, 0.3, 0, 0.85, 0, o.pants));
+  if (o.kind === 'player') { body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair)); body.push(B(0.38, 0.05, 0.38, 0, 1.38, 0, 0xffffff)); }
+  if (hk) {
+    body.push(B(0.42, 0.22, 0.42, 0, 1.8, 0, o.helmet), B(0.9, 0.18, 0.46, 0, 1.4, 0, o.shirt), B(0.4, 0.1, 0.44, 0, 1.15, 0, 0xf0f0f0));
+  }
+  const leg = [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
+  const arm = (sleeve) => [B(0.13, 0.6, 0.14, 0, -0.3, 0, hk ? sleeve : o.skin), B(0.13, 0.14, 0.14, 0, -0.62, 0, o.skin)];
+  const armR = arm(o.shirt), armL = arm(o.shirt);
+  if (hk) armR.push(B(0.05, 1.35, 0.06, 0.05, -0.75, 0.35, 0x8a6a3a, -0.95), B(0.05, 0.08, 0.32, 0.05, -1.3, 0.98, 0x222222));
+  const group = new THREE.Group(), inner = new THREE.Group();
+  group.add(inner);
+  const mk = (parts, x, y) => { const m = new THREE.Mesh(bake(parts), VMAT); m.position.set(x, y, 0); m.frustumCulled = false; inner.add(m); return m; };
+  const bodyM = mk(body, 0, 0);
+  const legL = mk(leg, -0.13, 0.8), legR = mk(leg, 0.13, 0.8);
+  const sx = 0.25 * bw + 0.1;
+  const armLM = mk(armL, -sx, 1.4), armRM = mk(armR, sx, 1.4);
+  const sc = o.scale || 1; group.scale.setScalar(sc);
+  return { group, inner, body: bodyM, legL, legR, armL: armLM, armR: armRM, sc };
+}
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const MAXTAPS = 50;
+let count = 0; try { count = parseInt(localStorage.getItem('vova_count')) || 0; } catch (e) { }
+let mode = 'flask';   // flask | boom | ice
+let taps = 0, shown = 0, boomT = 0, shake = 0, flash = 0, wob = 0;
+
+// ---------- звук ----------
+let AC = null;
+function ac() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } }
+function tone(f, d, type = 'sine', v = 0.12, f2) {
+  try { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, AC.currentTime + d);
+    g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) { }
+}
+function boomSnd() { tone(120, 0.9, 'sawtooth', 0.25, 30); tone(500, 0.5, 'square', 0.1, 60); }
+const vib = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) { } };
+function plural(n) { const a = n % 100, b = n % 10; if (a >= 11 && a <= 14) return 'разів'; if (b === 1) return 'раз'; if (b >= 2 && b <= 4) return 'рази'; return 'разів'; }
+
+// ---------- колба (2D) ----------
+const cv = $('flask'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2); W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  if (renderer) { renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); }
+}
+const bubbles = [], foam = [], drips = [];
+function flaskPath(c, cx, top, u) {
+  // u — масштаб. Шийка зверху, розширення донизу
+  const nw = 0.13 * u, bw = 0.46 * u, nb = top + 0.5 * u, bot = top + 1.3 * u, r = 0.12 * u;
+  c.beginPath(); c.moveTo(cx - nw - 0.04 * u, top); c.lineTo(cx - nw, top + 0.04 * u); c.lineTo(cx - nw, nb);
+  c.lineTo(cx - bw, bot - r); c.quadraticCurveTo(cx - bw, bot, cx - bw + r, bot); c.lineTo(cx + bw - r, bot); c.quadraticCurveTo(cx + bw, bot, cx + bw, bot - r);
+  c.lineTo(cx + nw, nb); c.lineTo(cx + nw, top + 0.04 * u); c.lineTo(cx + nw + 0.04 * u, top); c.closePath();
+  return { nw, bw, nb, bot };
+}
+const lvlColor = k => { const h = 130 - 130 * k; return `hsl(${h},85%,52%)`; };
+function drawFlask(t, dt) {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const bgk = shown / MAXTAPS;
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, `hsl(${265 - 40 * bgk},45%,${14 + 8 * bgk}%)`); grd.addColorStop(1, '#0a0b1a'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  let sx = 0, sy = 0; if (shake > 0) { sx = (Math.random() - 0.5) * shake * 26; sy = (Math.random() - 0.5) * shake * 26; shake = Math.max(0, shake - dt * 1.4); }
+  g.save(); g.translate(sx, sy);
+  const u = Math.min(W / 1.05, H / 1.9), cx = W / 2, top = H * 0.2 + (H * 0.6 - 1.3 * u) / 2;
+  const ang = Math.sin(t * 40) * wob * 0.05; wob = Math.max(0, wob - dt * 3);
+  g.translate(cx, top + 1.3 * u); g.rotate(ang); g.translate(-cx, -(top + 1.3 * u));
+  const P = flaskPath(g, cx, top, u);
+  g.fillStyle = 'rgba(200,230,255,0.08)'; g.fill();
+  // рідина
+  g.save(); flaskPath(g, cx, top, u); g.clip();
+  const k = Math.min(1, shown / MAXTAPS), liqTop = P.bot - k * (P.bot - top - 0.06 * u) - 0.0;
+  const topY = k <= 0 ? P.bot + 5 : liqTop;
+  if (k > 0) {
+    g.fillStyle = lvlColor(k); g.beginPath(); g.moveTo(cx - W, P.bot + 10);
+    for (let x = -W / 2; x <= W / 2; x += 8) g.lineTo(cx + x, topY + Math.sin(t * 5 + x * 0.04) * (3 + 3 * k) * (u / 300) + Math.sin(t * 3.1 + x * 0.09) * 2);
+    g.lineTo(cx + W, P.bot + 10); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(cx - P.bw, topY, P.bw * 2, 6 * (u / 300));
+    for (const b of bubbles) { g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 2; g.beginPath(); g.arc(cx + b.x * u, b.y, b.r * u, 0, 7); g.stroke(); }
+  }
+  g.restore();
+  // скло
+  flaskPath(g, cx, top, u); g.lineWidth = 6 * (u / 300); g.strokeStyle = 'rgba(220,240,255,0.75)'; g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 5 * (u / 300); g.beginPath(); g.moveTo(cx - P.bw * 0.8, P.bot - 0.2 * u); g.lineTo(cx - P.nw * 1.3, P.nb + 0.05 * u); g.stroke();
+  // ризки
+  g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 3;
+  for (let i = 1; i < 5; i++) { const yy = P.bot - (i / 5) * (P.bot - top); const w = i < 3 ? P.bw * (1 - i * 0.2) : P.nw; g.beginPath(); g.moveTo(cx + w * 0.55, yy); g.lineTo(cx + w * 0.8, yy); g.stroke(); }
+  // піна над шийкою в кінці
+  if (mode === 'flask' && taps > 40) { const n = Math.floor((taps - 40) * 1.4); for (let i = 0; i < n; i++) { g.fillStyle = `rgba(255,255,255,${0.55 + 0.4 * ((i * 7) % 5) / 5})`; g.beginPath(); g.arc(cx + Math.sin(i * 2.3 + t * 3) * P.nw * 1.1, top - (i % 4) * 5 * (u / 300) + Math.cos(t * 6 + i) * 2, (8 + (i % 3) * 3) * (u / 300), 0, 7); g.fill(); } }
+  // піна і бризки (вибух)
+  for (const f of foam) { g.globalAlpha = Math.max(0, Math.min(1, f.life)); g.fillStyle = f.c; g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 1.5; g.stroke(); }
+  g.globalAlpha = 1;
+  g.restore();
+  if (flash > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, flash)})`; g.fillRect(0, 0, W, H); flash = Math.max(0, flash - dt * 2.2); }
+  return { cx, top, u, P };
+}
+let flaskGeom = { cx: 0, top: 0, u: 1 };
+function addTap() {
+  if (mode !== 'flask') return; ac();
+  taps++; wob = 1; vib(12);
+  const k = taps / MAXTAPS; tone(260 + 520 * k, 0.12, 'triangle', 0.14, 200 + 640 * k);
+  for (let i = 0; i < 3; i++) bubbles.push({ x: (Math.random() - 0.5) * 0.4, y: flaskGeom.top + 1.25 * flaskGeom.u, r: 0.012 + Math.random() * 0.025, v: 80 + Math.random() * 120 });
+  $('tapNum').textContent = taps + ' / ' + MAXTAPS;
+  if (taps >= MAXTAPS) boom();
+}
+function boom() {
+  mode = 'boom'; boomT = 0; shake = 1; flash = 1; vib([80, 40, 120]); boomSnd();
+  count++; try { localStorage.setItem('vova_count', count); } catch (e) { }
+  updateCounter(); $('tapNum').textContent = ''; $('say').style.opacity = 1;
+  const { cx, top, u } = flaskGeom;
+  for (let i = 0; i < 60; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.5, s = 300 + Math.random() * 700; foam.push({ x: cx + (Math.random() - 0.5) * 0.2 * u, y: top, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 8 + Math.random() * 18, c: ['#fff', '#e8ffe8', '#fff7c2', '#ffd0d0'][i % 4], life: 3, st: 0 }); }
+}
+let spillAcc = 0;
+function updateBoom(dt) {
+  boomT += dt;
+  const { cx, top, u, P } = flaskGeom;
+  if (boomT < 2.6) { spillAcc += dt * 70; while (spillAcc >= 1) { spillAcc--; const side = Math.random() < 0.5 ? -1 : 1; foam.push({ x: cx + side * 0.1 * u * Math.random(), y: top + 0.02 * u, vx: side * (30 + Math.random() * 90), vy: -120 - Math.random() * 220, r: 10 + Math.random() * 22, c: ['#fff', '#eaffea', '#fff7c2'][Math.floor(Math.random() * 3)], life: 3, st: 0 }); } }
+  for (const f of foam) {
+    f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt * 0.28;
+    // стікає по колбі: притискається до поверхні
+    const yy = f.y; if (yy > top + 0.04 * u && yy < P.bot) { const t2 = clamp((yy - P.nb) / (P.bot - P.nb), 0, 1), half = yy < P.nb ? P.nw : P.nw + (P.bw - P.nw) * t2; const dx = f.x - cx; if (Math.abs(dx) < half + f.r) { f.x = cx + Math.sign(dx || 1) * (half + f.r * 0.6); f.vx *= 0.3; f.vy *= 0.92; } }
+    if (f.y > H - f.r) { f.y = H - f.r; f.vy = 0; f.vx *= 0.9; }
+  }
+  for (let i = foam.length - 1; i >= 0; i--) if (foam[i].life <= 0) foam.splice(i, 1);
+  shown = Math.max(MAXTAPS * 0.1, shown - dt * 14);
+  if (boomT > 3.6) toIce();
+}
+function updateCounter() { $('count').innerHTML = `Вова вибісив: <b>${count}</b> ${plural(count)}`; }
+
+// ---------- сцена з льодом (3D) ----------
+let renderer = null, cam = null, scene = null, sk = null, stars = [], iceBox = null;
+const DRESS = [0xd32f2f, 0x1e66e0, 0x1a1a1f, 0xf4f4f8, 0xff6fb5, 0x8e44d8, 0xf7d51d];
+const SK = { phase: 'idle', t: 0, dx: 0, dz: 1, a: 0, offx: 0, offz: 0, hits: 0 };
+function initIce() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('ice'), antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(W, H); renderer.setClearColor(0x14122e);
+  scene = new THREE.Scene(); scene.fog = new THREE.Fog(0x14122e, 14, 30);
+  cam = new THREE.PerspectiveCamera(42, W / H, 0.1, 100); cam.position.set(0, 4.2, 8.2); cam.lookAt(0, 1.3, 0);
+  scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x4a3a7a, 1.1));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(4, 8, 6); scene.add(dl);
+  const pl = new THREE.PointLight(0xff77cc, 40, 20); pl.position.set(-4, 3, 3); scene.add(pl);
+  iceBox = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 6.4), new THREE.MeshLambertMaterial({ color: 0xbfe6ff, emissive: 0x335577, emissiveIntensity: 0.4 })); iceBox.position.y = -0.25; scene.add(iceBox);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.2, 6.8), new THREE.MeshLambertMaterial({ color: 0xffffff })); rim.position.y = -0.55; scene.add(rim);
+  let di = 4; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v >= 0 && v < DRESS.length) di = v; } catch (e) { }
+  sk = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: DRESS[di], skirt: DRESS[di], pants: 0xffffff, scale: 1.9 });
+  scene.add(sk.group);
+  const sm = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+  for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.14), sm); s.visible = false; scene.add(s); stars.push(s); }
+}
+function toIce() {
+  if (!renderer) initIce();
+  mode = 'ice'; foam.length = 0; $('hint').style.display = 'none'; $('flaskUI').style.display = 'none'; cv.style.display = 'none'; $('ice').style.display = 'block'; $('iceUI').style.display = 'flex';
+  SK.phase = 'idle'; SK.t = 0; SK.a = 0; SK.offx = 0; SK.offz = 0; SK.hits = 0; $('hits').textContent = 'Збито: 0';
+}
+function toFlask() {
+  mode = 'flask'; taps = 0; shown = 0; bubbles.length = 0; foam.length = 0; $('say').style.opacity = 0;
+  $('ice').style.display = 'none'; $('iceUI').style.display = 'none'; cv.style.display = 'block'; $('hint').style.display = 'block'; $('flaskUI').style.display = 'flex'; $('tapNum').textContent = '0 / ' + MAXTAPS;
+}
+function swipe(dx, dy) {
+  if (mode !== 'ice') return; const l = Math.hypot(dx, dy); if (l < 28) return; ac();
+  SK.dx = dx / l; SK.dz = dy / l; SK.phase = 'fall'; SK.t = 0; SK.hits++; $('hits').textContent = 'Збито: ' + SK.hits; vib(30);
+  tone(180, 0.25, 'sawtooth', 0.15, 60); tone(900, 0.08, 'square', 0.05, 300);
+}
+const HEAD = new THREE.Vector3();
+function updateIce(dt, t) {
+  SK.t += dt;
+  // фази: fall (падає 0.28с) -> lie (лежить, зірки) -> rise (встає 0.8с) -> idle
+  if (SK.phase === 'fall') { SK.a = Math.min(1.5, SK.a + dt * 7); if (SK.a >= 1.5) { SK.phase = 'lie'; SK.t = 0; tone(90, 0.2, 'sine', 0.2, 50); } }
+  else if (SK.phase === 'lie') { if (SK.t > 1.9) { SK.phase = 'rise'; SK.t = 0; } }
+  else if (SK.phase === 'rise') { SK.a = Math.max(0, 1.5 * (1 - SK.t / 0.8)); if (SK.t >= 0.8) { SK.phase = 'idle'; SK.a = 0; } }
+  // зсув від удару
+  const push = (SK.phase === 'fall' || SK.phase === 'lie') ? 0.55 : 0; const tx = SK.dx * push, tz = SK.dz * push;
+  SK.offx += (tx - SK.offx) * Math.min(1, dt * 5); SK.offz += (tz - SK.offz) * Math.min(1, dt * 5);
+  const g2 = sk.group; g2.position.set(SK.offx, 0, SK.offz);
+  const n = new THREE.Vector3(SK.dz, 0, -SK.dx); g2.quaternion.setFromAxisAngle(n, SK.a);
+  const idle = SK.phase === 'idle' ? 1 : 0;
+  sk.inner.rotation.z = SK.phase === 'rise' ? Math.sin(t * 14) * 0.12 : 0; sk.inner.rotation.x = idle * Math.sin(t * 1.6) * 0.03;
+  const f = SK.a / 1.5;
+  sk.legL.rotation.x = -0.9 * f; sk.legR.rotation.x = -0.9 * f; sk.armL.rotation.z = -(0.9 * (1 - f) + 0.6 * f) + idle * Math.sin(t * 1.6) * 0.04; sk.armR.rotation.z = (0.9 * (1 - f) + 0.6 * f) - idle * Math.sin(t * 1.6) * 0.04;
+  // зірочки навколо голови
+  const dz = SK.phase === 'lie' || SK.phase === 'rise' || SK.phase === 'fall';
+  HEAD.set(0, 2.15 * 1.0, 0).applyQuaternion(g2.quaternion).add(g2.position);
+  for (let i = 0; i < stars.length; i++) { const s = stars[i]; s.visible = dz && SK.a > 0.6; if (s.visible) { const a = t * 6 + i * (6.2832 / stars.length); s.position.set(HEAD.x + Math.cos(a) * 0.6, HEAD.y + 0.35 + Math.sin(t * 9 + i) * 0.05, HEAD.z + Math.sin(a) * 0.6); s.rotation.y = a * 2; } }
+}
+
+// ---------- ввід ----------
+let down = null;
+function pd(x, y) { down = { x, y, t: performance.now() }; }
+function pu(x, y) { if (!down) return; const d = down; down = null; if (mode === 'ice') swipe(x - d.x, y - d.y); }
+window.addEventListener('pointerdown', ev => { if (ev.target.closest && ev.target.closest('button')) return; ac(); pd(ev.clientX, ev.clientY); if (mode === 'flask') addTap(); }, { passive: true });
+window.addEventListener('pointerup', ev => pu(ev.clientX, ev.clientY), { passive: true });
+window.addEventListener('pointercancel', () => { down = null; }, { passive: true });
+window.addEventListener('resize', resize);
+$('backBtn').addEventListener('click', () => { toFlask(); });
+
+// ---------- цикл ----------
+let last = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  if (mode === 'flask' || mode === 'boom') {
+    const target = taps; shown += (target - shown) * Math.min(1, dt * 9) * (mode === 'flask' ? 1 : 0);
+    if (mode === 'flask') { shown = Math.min(shown, MAXTAPS); }
+    for (const b of bubbles) { b.y -= b.v * dt; b.x += Math.sin(t * 4 + b.v) * 0.002; }
+    for (let i = bubbles.length - 1; i >= 0; i--) { const lim = flaskGeom.top + 1.3 * flaskGeom.u - (shown / MAXTAPS) * 1.2 * flaskGeom.u; if (bubbles[i].y < lim) bubbles.splice(i, 1); }
+    if (mode === 'boom') updateBoom(dt);
+    flaskGeom = drawFlask(t, dt);
+  } else if (mode === 'ice') { updateIce(dt, t); renderer.render(scene, cam); }
+}
+resize(); updateCounter(); toFlask();
+window.__dbg = { get taps() { return taps; }, get mode() { return mode; }, get count() { return count; }, addTap, swipe, SK, toFlask, toIce, get shown() { return shown; } };
+requestAnimationFrame(loop);
+
+</script></body></html>
