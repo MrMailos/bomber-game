@@ -1,0 +1,256 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Заточка ковзанів</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0b1a;font-family:"Segoe UI",Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;display:block}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,6,24,.8);z-index:5;overflow:auto}
+.card{background:linear-gradient(#2a1a55,#150c33);border:2px solid rgba(190,120,255,.6);border-radius:18px;padding:18px 22px;width:min(440px,90vw);box-sizing:border-box;text-align:center;box-shadow:0 0 40px rgba(150,80,255,.35);margin:10px}
+h1{margin:0 0 8px;font-size:26px;letter-spacing:1px}h2{margin:0 0 6px;font-size:22px}
+.q{font-size:18px;margin:8px 0;line-height:1.3;text-align:left}
+.stats{margin:8px 0;font-size:17px}.stats b{color:#ffd24a}
+.tip{font-size:16px;margin:6px 0;text-align:left;color:#cfe8ff}
+button{font-size:22px;padding:12px 28px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#6a3fd1,#3d1f94);color:#fff;font-weight:700;cursor:pointer;margin:6px 4px 0}
+button.alt{background:linear-gradient(#444a66,#262a40);font-size:18px;padding:10px 18px}
+input{font-size:20px;padding:8px 10px;border-radius:10px;border:2px solid rgba(190,120,255,.6);background:#120a2a;color:#fff;width:9em;text-align:center}
+table.lb{width:100%;border-collapse:collapse;font-size:16px;margin:6px 0}table.lb td{padding:3px 6px;border-bottom:1px solid rgba(255,255,255,.12)}
+table.lb tr.me td{color:#ffd24a;font-weight:700}table.lb td:first-child{width:2em;color:#9ab}table.lb td:last-child{text-align:right}
+.row{display:flex;justify-content:space-between;font-size:17px;margin:4px 0}.row b{color:#ffd24a}
+#home{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 8px);width:46px;height:46px;border-radius:50%;border:2px solid rgba(160,200,255,.8);background:rgba(30,50,120,.6);color:#fff;font-size:24px;padding:0;margin:0;z-index:6;display:none}
+</style></head><body>
+<canvas id="c"></canvas>
+<button id="home" title="Меню">🏠</button>
+<div id="overlay"></div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = window.innerWidth; H = window.innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+window.addEventListener('resize', resize); resize();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const FB_URL = 'https://sonion-1d829-default-rtdb.europe-west1.firebasedatabase.app';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let nick = 'Гравець'; try { nick = localStorage.getItem('cosmo_nick') || 'Гравець'; } catch (e) { }
+
+// ---------- звук ----------
+let AC = null, grindO = null, grindG = null;
+function ac() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } }
+function tone(f, d, type = 'sine', v = 0.12, f2) { try { if (!AC) return; const o = AC.createOscillator(), gn = AC.createGain(); o.type = type; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, AC.currentTime + d); gn.gain.value = v; gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) { } }
+function grind(on, speed, heat) {
+  try {
+    if (!AC) return;
+    if (!grindO) { grindO = AC.createOscillator(); grindG = AC.createGain(); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; grindO.type = 'sawtooth'; grindG.gain.value = 0; grindO.connect(lp); lp.connect(grindG); grindG.connect(AC.destination); grindO.start(); }
+    grindO.frequency.value = 180 + speed * 260 + heat * 2; grindG.gain.value = on ? 0.05 : 0;
+  } catch (e) { }
+}
+const vib = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) { } };
+
+// ---------- замовлення ----------
+const POOL = [
+  { who: 'Олена', kind: 'figure', white: true, title: 'Фігурні, м’яка заточка', lo: 0.34, hi: 0.58, need: 4, tol: 1.0, heatK: 1.0,
+    tips: ['Веди палець повільно й рівно — не поспішай.', 'Тримайся жолобка: він трохи вигнутий, як лезо.', 'Туди й назад однаково — обидві грані мають вийти рівними.'] },
+  { who: 'Артем', kind: 'hockey', white: false, title: 'Хокейні, швидка гостра заточка', lo: 0.62, hi: 0.98, need: 5, tol: 1.25, heatK: 1.0,
+    tips: ['Темп швидкий, але не різкий: після межі іскри розлітаються й лезо гріється.', 'Жолобок прямий, відхилятися можна трохи більше.', 'Не зупиняйся на місці — гаряче лезво тупиться.'] },
+  { who: 'Марія', kind: 'figure', white: true, title: 'Фігурні, глибокий жолобок', lo: 0.38, hi: 0.62, need: 5, tol: 0.8, heatK: 1.0,
+    tips: ['Дуже точно по жолобку: допуск малий.', 'Темп середній, без ривків.', 'Якщо камінь червоніє — відпусти палець, нехай лезо охолоне.'] },
+  { who: 'Тренер Іван', kind: 'hockey', white: false, title: 'Хокейні після льоду, обережно', lo: 0.48, hi: 0.78, need: 4, tol: 1.0, heatK: 1.5,
+    tips: ['Метал дуже чутливий до жару: перегрів приходить швидше.', 'Роби паузи — відпускай палець, коли шкала жару росте.', 'Темп середній, рівний.'] },
+  { who: 'Софійка', kind: 'figure', white: true, title: 'Перші ковзани', lo: 0.28, hi: 0.5, need: 3, tol: 1.35, heatK: 0.8,
+    tips: ['Дуже повільний, спокійний темп.', 'Жолобок широкий — не хвилюйся.', 'Стеж, щоб «туди» і «назад» були поруч за довжиною.'] }
+];
+const TIME_ORDER = 30;
+let orders = [], oi = 0, results = [], phase = 'menu';
+
+// ---------- малювання ковзана ----------
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawSkate(kind, white, s) {
+  const boot = white ? '#f3f3f6' : '#1b1b22', trim = white ? '#9aa0b4' : '#5a5a6a', lace = white ? '#555' : '#ddd', blade = '#cfd8e6', holder = white ? '#cfd3e0' : '#2e2e3a';
+  g.save(); g.scale(s, s); g.lineJoin = 'round';
+  if (kind === 'figure') {
+    g.fillStyle = boot; g.strokeStyle = '#000'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(-40, -92); g.lineTo(-6, -92); g.lineTo(-2, -40); g.quadraticCurveTo(30, -34, 54, -22); g.quadraticCurveTo(64, -16, 56, -6); g.lineTo(-44, -6); g.quadraticCurveTo(-48, -50, -40, -92); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = trim; g.lineWidth = 4; g.beginPath(); g.moveTo(-40, -86); g.lineTo(-6, -86); g.stroke();
+    g.strokeStyle = lace; g.lineWidth = 2; for (let i = 0; i < 5; i++) { const y = -78 + i * 11; g.beginPath(); g.moveTo(-10, y); g.lineTo(2, y + 4); g.stroke(); }
+    g.fillStyle = holder; g.fillRect(-42, -6, 16, 12); g.fillRect(34, -8, 12, 12);
+    g.strokeStyle = blade; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-56, 8); g.lineTo(60, 8); g.quadraticCurveTo(74, 8, 70, -6); g.stroke();
+    g.lineWidth = 3; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(52 + i * 6, 8); g.lineTo(58 + i * 6, 0 - i * 2); g.stroke(); }
+  } else {
+    g.fillStyle = boot; g.strokeStyle = '#000'; g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(-38, -70); g.lineTo(0, -70); g.lineTo(6, -34); g.quadraticCurveTo(40, -34, 62, -22); g.quadraticCurveTo(72, -16, 66, -4); g.lineTo(-42, -4); g.quadraticCurveTo(-46, -40, -38, -70); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = trim; rr(-40, -72, 42, 14, 5); g.fill(); g.stroke();
+    g.fillStyle = holder; g.strokeStyle = '#000'; rr(-46, -6, 118, 16, 4); g.fill(); g.stroke();
+    g.strokeStyle = lace; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(8, -40 + i * 7); g.lineTo(26, -36 + i * 7); g.stroke(); }
+    g.fillStyle = blade; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(-50, 10); g.lineTo(76, 10); g.lineTo(72, 20); g.lineTo(-46, 20); g.closePath(); g.fill(); g.stroke();
+  }
+  g.restore();
+}
+
+// ---------- стан заточки ----------
+const S = { o: null, t: 0, started: false, p: [0, 0], heat: 0, over: 0, work: 0, good: 0, groove: 0, x: 0, y: 0, down: false, v: 0, lastT: 0, ghostT: 0, flash: 0, hint: '', hintT: 0, done: false, contact: false, dir: 0, cool: 0, burn: 0 };
+const sparks = [], marks = [], pops = [];
+function geo() {
+  const o = S.o, kind = o ? o.kind : 'figure';
+  const s = Math.min(W * 0.82 / 128, H * 0.3 / 100), cx = W / 2 - 8 * s, cy = H * 0.36;
+  const x0 = cx - 54 * s, x1 = cx + 72 * s, gy = cy + 34 * s;
+  return { s, cx, cy, x0, x1, L: x1 - x0, gy, curve: kind === 'figure' ? 7 * s : 2 * s };
+}
+const grooveY = (G, x) => { const u = (x - (G.x0 + G.x1) / 2) / (G.L / 2); return G.gy - G.curve * (1 - u * u) * -1 + 0; };   // ввігнута доріжка: краї вище
+function startOrder() {
+  S.o = orders[oi]; S.t = TIME_ORDER; S.started = false; S.p = [0, 0]; S.heat = 0; S.over = 0; S.work = 0; S.good = 0; S.groove = 0; S.v = 0; S.done = false; S.contact = false; S.dir = 0; S.flash = 0; S.hint = ''; S.hintT = 0; S.cool = 0; S.burn = 0; S.down = false;
+  sparks.length = 0; marks.length = 0; pops.length = 0; phase = 'work'; $('overlay').style.display = 'none'; $('home').style.display = 'block';
+}
+function say(t, c) { S.hint = t; S.hintT = 1.4; S.hintC = c || '#fff'; }
+
+// ---------- ввід ----------
+function pos(ev) { return { x: ev.clientX, y: ev.clientY, t: (ev.timeStamp > 0 ? ev.timeStamp : performance.now()) / 1000 }; }
+window.addEventListener('pointerdown', ev => { if (ev.target.closest && ev.target.closest('button,input')) return; if (phase !== 'work' || S.done) return; ac(); const p = pos(ev); S.down = true; S.x = p.x; S.y = p.y; S.lastT = p.t; S.v = 0; if (!S.started) { S.started = true; } }, { passive: true });
+window.addEventListener('pointermove', ev => { if (phase !== 'work' || !S.down || S.done) return; onMove(pos(ev)); }, { passive: true });
+window.addEventListener('pointerup', () => { S.down = false; S.contact = false; S.v = 0; grind(false, 0, 0); }, { passive: true });
+window.addEventListener('pointercancel', () => { S.down = false; S.contact = false; grind(false, 0, 0); }, { passive: true });
+
+function onMove(p) {
+  const o = S.o, G = geo(); const dt = Math.max(0.006, p.t - S.lastT), dxPx = p.x - S.x; S.lastT = p.t; S.x = p.x;
+  const lx = p.x, ly = p.y; S.y = ly;
+  const inSpan = lx > G.x0 - 12 && lx < G.x1 + 12;
+  const dy = Math.abs(ly - grooveY(G, lx)), tol = 0.055 * G.L * o.tol + 6;
+  const dxn = Math.abs(dxPx) / G.L, vi = dxn / dt; S.v = S.v * 0.6 + vi * 0.4; const v = S.v;
+  const near = dy < tol * 2.2, inG = dy < tol;
+  S.contact = inSpan && near && dxn > 0.0015;
+  if (!S.contact) { grind(false, 0, 0); return; }
+  S.dir = dxPx > 0 ? 0 : 1; const side = S.dir;
+  const band = v < o.lo ? 'slow' : v > o.hi ? 'fast' : 'good';
+  S.work += dt; if (band === 'good') S.good += dt; if (inG) S.groove += dt;
+  const gain = dxn * (band === 'good' ? 1 : band === 'fast' ? 0.3 : 0.6) * (inG ? 1 : 0.45);
+  S.p[side] = Math.min(1, S.p[side] + gain / o.need);
+  // жар
+  if (band === 'fast') S.heat += dt * 30 * (v / o.hi) * o.heatK; else if (band === 'slow' && v < o.lo * 0.45) S.heat += dt * 18 * o.heatK; else S.heat -= dt * 7;
+  // іскри
+  const n = band === 'good' ? 2 : band === 'fast' ? 4 : 1;
+  for (let i = 0; i < n; i++) sparks.push({ x: lx, y: grooveY(G, lx), vx: band === 'good' ? (Math.random() - 0.5) * 30 - (dxPx > 0 ? 30 : -30) * 0.3 : (Math.random() - 0.5) * (band === 'fast' ? 520 : 70), vy: band === 'good' ? 120 + Math.random() * 90 : band === 'fast' ? 20 + Math.random() * 160 : 40 + Math.random() * 40, life: 0.55, band });
+  if (!inG && Math.random() < 0.5) marks.push({ x: lx, y: ly });
+  if (marks.length > 120) marks.shift();
+  grind(true, v, S.heat);
+  // підказки
+  if (S.hintT <= 0) {
+    if (band === 'fast') say('Повільніше! Іскри розлітаються', '#ffb04a'); else if (band === 'slow' && v < o.lo * 0.6) say('Трохи швидше, не стій на місці', '#9fd'); else if (!inG) say('Тримайся жолобка!', '#ff8a8a');
+    else if (S.heat > 70) say('Лезо гріється! Відпусти палець', '#ff6a6a');
+    else if (Math.abs(S.p[0] - S.p[1]) > 0.25) say(S.p[0] < S.p[1] ? 'Туди → відстає: проводь зліва направо' : 'Назад ← відстає: проводь справа наліво', '#cfc');
+  }
+  if (S.heat >= 100) { S.over++; S.heat = 55; S.p[0] = Math.max(0, S.p[0] - 0.08); S.p[1] = Math.max(0, S.p[1] - 0.08); S.flash = 1; say('Перегрів! Лезо затупилося', '#ff5a5a'); tone(120, 0.4, 'sawtooth', 0.16, 60); vib(70); }
+  S.heat = clamp(S.heat, 0, 100);
+  if (S.p[0] >= 0.98 && S.p[1] >= 0.98) finishOrder();
+}
+function finishOrder() {
+  if (S.done) return; S.done = true; S.down = false; grind(false, 0, 0);
+  const o = S.o, comp = (S.p[0] + S.p[1]) / 2, tempo = S.work > 0 ? S.good / S.work : 0, prec = S.work > 0 ? S.groove / S.work : 0, bal = 1 - Math.abs(S.p[0] - S.p[1]);
+  let score = 100 * (0.3 * comp + 0.25 * tempo + 0.25 * prec + 0.2 * bal) - 12 * S.over; score = Math.round(clamp(score, 0, 100));
+  const stars = score >= 85 ? 3 : score >= 65 ? 2 : score >= 40 ? 1 : 0;
+  results.push({ who: o.who, title: o.title, score, stars, comp, tempo, prec, bal, over: S.over, early: S.t > 0 });
+  tone(660, 0.25, 'triangle', 0.14, 990); setTimeout(showOrderResult, 450);
+}
+const star = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const pc = x => Math.round(x * 100) + '%';
+function comment(r) { if (r.stars === 3) return 'Ідеально! Клієнт у захваті.'; if (r.stars === 2) return 'Добре, але є куди рости.'; if (r.stars === 1) return 'Покатати можна, але лезо нерівне.'; return 'Це доведеться переточувати…'; }
+function showOrderResult() {
+  phase = 'result'; $('home').style.display = 'none'; const r = results[oi], last = oi === orders.length - 1;
+  const ov = $('overlay'); ov.style.display = 'flex';
+  ov.innerHTML = `<div class="card"><h2>${esc(r.who)}: ${esc(r.title)}</h2><div class="stats" style="font-size:34px;color:#ffd24a">${star(r.stars)}</div><div class="stats">Оцінка: <b>${r.score}</b> / 100</div>
+  <div class="row"><span>Виконання</span><b>${pc(r.comp)}</b></div><div class="row"><span>Темп</span><b>${pc(r.tempo)}</b></div><div class="row"><span>Точність по жолобку</span><b>${pc(r.prec)}</b></div><div class="row"><span>Баланс «туди/назад»</span><b>${pc(r.bal)}</b></div><div class="row"><span>Перегрівів</span><b>${r.over}</b></div>
+  <div class="tip">${comment(r)}</div><button id="next">${last ? 'Підсумок' : 'Далі →'}</button></div>`;
+  $('next').addEventListener('click', () => { if (last) showFinal(); else { oi++; showIntro(); } });
+}
+function showIntro() {
+  phase = 'intro'; $('home').style.display = 'block'; const o = orders[oi]; const ov = $('overlay'); ov.style.display = 'flex';
+  ov.innerHTML = `<div class="card"><h2>Замовлення ${oi + 1} з ${orders.length}</h2><div class="stats"><b>${esc(o.who)}</b>: ${esc(o.title)}</div>
+  ${o.tips.map(t => '<div class="tip">💡 ' + esc(t) + '</div>').join('')}
+  <div class="tip">⏱ ${TIME_ORDER} с · проведи палець по жолобку під лезом туди й назад</div><button id="go">До роботи</button></div>`;
+  $('go').addEventListener('click', () => { ac(); startOrder(); });
+}
+// ---------- рекорди ----------
+function lbLocal() { try { return JSON.parse(localStorage.getItem('sharp_lb') || '[]'); } catch (e) { return []; } }
+function lbAdd(n, s) { const a = lbLocal(); a.push({ n, s, t: Date.now() }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem('sharp_lb', JSON.stringify(a.slice(0, 20))); } catch (e) { } }
+async function lbSubmit(n, s) { lbAdd(n, s); if (s <= 0) return; try { await fetch(FB_URL + '/sharp.json', { method: 'POST', body: JSON.stringify({ n, s, t: Date.now() }) }); } catch (e) { } }
+async function lbTop() {
+  try { const r = await fetch(FB_URL + '/sharp.json?orderBy=%22%24key%22&limitToLast=300'); let j = r.ok ? await r.json() : undefined; if (j === undefined || (j && j.error)) throw 0; if (j === null) j = {};
+    return { online: true, rows: Object.values(j).filter(o => o && typeof o.s === 'number').sort((a, b) => b.s - a.s).slice(0, 10) }; }
+  catch (e) { return { online: false, rows: lbLocal().slice(0, 10) }; }
+}
+async function renderLb(elId, myName, myScore) {
+  const el = $(elId); if (!el) return; const { online, rows } = await lbTop(); const el2 = $(elId); if (!el2) return; let marked = false;
+  el2.innerHTML = `<div class="stats"><b>🏆 Таблиця рекордів</b> ${online ? '(усі гравці)' : '(на цьому пристрої)'}</div>` + (rows.length ? `<table class="lb">${rows.map((r, i) => { const me = !marked && myName != null && r.n === myName && r.s === myScore; if (me) marked = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('')}</table>` : '<div class="tip">Поки що порожньо</div>');
+}
+function showFinal() {
+  phase = 'final'; $('home').style.display = 'none'; const total = results.reduce((a, r) => a + r.score, 0), stars = results.reduce((a, r) => a + r.stars, 0);
+  const grade = total >= 270 ? 'Майстер заточки! 🏆' : total >= 200 ? 'Чудова робота!' : total >= 120 ? 'Непогано, практикуйся' : 'Лезо ще треба розробити';
+  const ov = $('overlay'); ov.style.display = 'flex';
+  ov.innerHTML = `<div class="card"><h2>${grade}</h2><div class="stats">Разом: <b>${total}</b> / 300 · ★ ${stars} / 9</div>
+  ${results.map(r => `<div class="row"><span>${esc(r.who)}</span><b>${r.score} ${star(r.stars)}</b></div>`).join('')}
+  <div id="lb" class="tip">Завантажую таблицю…</div><button id="again">Ще раз</button><button class="alt" id="menu">Меню</button></div>`;
+  $('again').addEventListener('click', newRun); $('menu').addEventListener('click', showMenu);
+  lbSubmit(nick, total).then(() => renderLb('lb', nick, total)); tone(520, 0.2, 'triangle', 0.14, 880);
+}
+function newRun() { const idx = [0, 1, 2, 3, 4].sort(() => Math.random() - 0.5).slice(0, 3); orders = idx.map(i => POOL[i]); oi = 0; results = []; ac(); showIntro(); }
+function showMenu() {
+  phase = 'menu'; $('home').style.display = 'none'; const ov = $('overlay'); ov.style.display = 'flex';
+  ov.innerHTML = `<div class="card"><h1>ЗАТОЧКА КОВЗАНІВ</h1>
+  <div class="q">1️⃣ Проведи палець по жолобку під лезом — туди й назад</div>
+  <div class="q">2️⃣ Тримай правильний темп: швидко — іскри й жар, довго на місці — перегрів</div>
+  <div class="q">3️⃣ Обидві грані мають вийти рівними. 3 замовлення, по 30 секунд</div>
+  <div class="stats">Нік: <input id="nickIn" maxlength="12" value="${esc(nick)}" autocomplete="off" spellcheck="false"></div>
+  <button id="start">Почати</button><button class="alt" id="recs">🏆 Рекорди</button><div id="menuLb"></div></div>`;
+  const save = () => { nick = (($('nickIn').value || '').trim().slice(0, 12)) || 'Гравець'; try { localStorage.setItem('cosmo_nick', nick); } catch (e) { } };
+  $('nickIn').addEventListener('input', save); $('nickIn').addEventListener('change', save);
+  $('start').addEventListener('click', () => { save(); newRun(); });
+  $('recs').addEventListener('click', () => { $('menuLb').innerHTML = '<div id="lb2" class="tip">Завантажую…</div>'; renderLb('lb2', null, null); });
+}
+$('home').addEventListener('click', () => { S.down = false; grind(false, 0, 0); showMenu(); });
+
+// ---------- оновлення ----------
+function update(dt) {
+  if (phase !== 'work' || S.done) { return; }
+  if (S.started) { S.t -= dt; if (S.t <= 0) { S.t = 0; finishOrder(); return; } }
+  S.ghostT += dt; S.hintT = Math.max(0, S.hintT - dt); S.flash = Math.max(0, S.flash - dt * 2.5);
+  if (!S.contact) S.heat = Math.max(0, S.heat - dt * (S.down ? 14 : 30));
+  S.v *= S.down ? 0.9 : 0.5;
+  for (const p of sparks) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.life -= dt; } for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) sparks.splice(i, 1);
+  if (sparks.length > 260) sparks.splice(0, sparks.length - 260);
+}
+// ---------- малювання ----------
+function bar(x, y, w, h, k, col, label) { g.fillStyle = 'rgba(255,255,255,0.12)'; rr(x, y, w, h, h / 2); g.fill(); if (k > 0) { g.fillStyle = col; rr(x, y, Math.max(h, w * k), h, h / 2); g.fill(); } if (label) { g.fillStyle = '#fff'; g.font = '13px Arial'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(label, x, y - 4); } }
+function draw() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1d1446'); gr.addColorStop(1, '#0a0b1a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  // майстерня: полиця й верстак
+  g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, H * 0.12, W, 4); g.fillStyle = '#2a1f3a'; g.fillRect(0, H * 0.62, W, H * 0.38); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, H * 0.62, W, 3);
+  if (!S.o || (phase !== 'work' && phase !== 'intro' && phase !== 'result')) return;
+  const o = S.o, G = geo();
+  g.save(); g.translate(G.cx, G.cy); drawSkate(o.kind, o.white, G.s); g.restore();
+  // жолобок
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(150,200,255,0.18)'; g.lineWidth = 0.11 * G.L * o.tol * 0.5 + 8; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = G.x0 + G.L * i / 40, y = grooveY(G, x); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  g.strokeStyle = 'rgba(210,235,255,0.75)'; g.lineWidth = 2; g.setLineDash([8, 7]); g.beginPath(); for (let i = 0; i <= 40; i++) { const x = G.x0 + G.L * i / 40, y = grooveY(G, x); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+  // прогрес граней на самому жолобку (туди — зверху, назад — знизу)
+  for (let side = 0; side < 2; side++) { g.strokeStyle = side ? 'rgba(255,150,220,0.9)' : 'rgba(120,255,190,0.9)'; g.lineWidth = 4; g.beginPath(); const k = S.p[side]; for (let i = 0; i <= 40; i++) { const f = i / 40; if (f > k) break; const x = side ? G.x1 - G.L * f : G.x0 + G.L * f, y = grooveY(G, x) + (side ? 9 : -9); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  // ритм-привид
+  if (phase === 'work' && !S.done) { const mid = (o.lo + o.hi) / 2, ph = (S.ghostT * mid) % 2, f = ph < 1 ? ph : 2 - ph, gx = G.x0 + G.L * f; g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.arc(gx, grooveY(G, gx) + 24, 6, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.4)'; g.font = '12px Arial'; g.textAlign = 'center'; g.fillText('темп', gx, grooveY(G, gx) + 46); }
+  // подряпини
+  g.strokeStyle = 'rgba(255,90,90,0.7)'; g.lineWidth = 2; for (const m of marks) { g.beginPath(); g.moveTo(m.x - 4, m.y - 3); g.lineTo(m.x + 4, m.y + 3); g.stroke(); }
+  // іскри
+  for (const p of sparks) { const a = Math.max(0, p.life / 0.55); g.strokeStyle = p.band === 'good' ? `rgba(255,${200 + 40 * a | 0},90,${a})` : p.band === 'fast' ? `rgba(255,${90 + 80 * a | 0},40,${a})` : `rgba(200,60,40,${a})`; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke(); }
+  // камінь під пальцем
+  if (phase === 'work' && S.down) { const hot = S.heat / 100; g.fillStyle = `rgb(${120 + 135 * hot | 0},${130 - 90 * hot | 0},${150 - 110 * hot | 0})`; g.beginPath(); g.arc(S.x, S.y + 30, 20, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 3; g.stroke(); }
+  // HUD
+  if (phase === 'work') {
+    const pad = 66, bw = W - pad - 14;
+    g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillText(S.o.who + ' · ' + (oi + 1) + '/' + orders.length, W - 14, 26);
+    bar(pad, 40, bw * 0.5 - 6, 10, S.t / TIME_ORDER, '#8fd0ff', '⏱ ' + Math.ceil(S.t) + ' с'); bar(pad + bw * 0.5 + 6, 40, bw * 0.5 - 6, 10, S.heat / 100, S.heat > 70 ? '#ff4a3a' : '#ffa23a', '🔥 жар');
+    bar(pad, 74, bw * 0.5 - 6, 10, S.p[0], '#7dffbe', 'Туди →'); bar(pad + bw * 0.5 + 6, 74, bw * 0.5 - 6, 10, S.p[1], '#ff96dc', '← Назад');
+    if (!S.started) { g.fillStyle = '#ffd24a'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('Проведи палець по жолобку під лезом', W / 2, G.gy + 90); g.font = '16px Arial'; g.fillStyle = '#cfe'; g.fillText('туди й назад · темп як у «привида»', W / 2, G.gy + 116); }
+    if (S.hintT > 0) { g.globalAlpha = Math.min(1, S.hintT * 2); g.fillStyle = S.hintC; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText(S.hint, W / 2, G.gy + 150); g.globalAlpha = 1; }
+    if (S.flash > 0) { g.fillStyle = `rgba(255,50,30,${0.3 * S.flash})`; g.fillRect(0, 0, W, H); }
+    if (S.done) { g.fillStyle = '#7dffb0'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.fillText(S.p[0] >= 0.98 && S.p[1] >= 0.98 ? 'Готово!' : 'Час вийшов', W / 2, H * 0.78); }
+  }
+}
+let last = performance.now();
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); }
+window.__dbg = { S, get phase() { return phase; }, get orders() { return orders; }, get results() { return results; }, geo, grooveY, newRun, showMenu, startOrder, get oi() { return oi; } };
+showMenu(); requestAnimationFrame(loop);
+</script></body></html>
