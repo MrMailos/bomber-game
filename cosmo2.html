@@ -4,9 +4,11 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0d1c;font-family:"Segoe UI",Arial,sans-serif;color:#f1e9ff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
 canvas{display:block}
-#hud{position:fixed;left:10px;top:8px;background:rgba(20,12,40,.55);border:1px solid rgba(190,120,255,.5);padding:6px 11px;border-radius:8px;font-size:15px;line-height:1.45;pointer-events:none}
+#hud{position:fixed;left:64px;top:8px;background:rgba(20,12,40,.55);border:1px solid rgba(190,120,255,.5);padding:6px 11px;border-radius:8px;font-size:15px;line-height:1.45;pointer-events:none}
 #hud small{opacity:.8;font-size:11px}.combo{color:#ffd24a;font-weight:700}
 #fps{position:fixed;right:10px;bottom:6px;font:11px monospace;color:#bfe;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;pointer-events:none}
+#btnHome{position:fixed;left:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(160,200,255,.8);background:rgba(30,50,120,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0;display:none}
+.dot{display:inline-block;width:34px;height:34px;border-radius:50%;margin:3px;border:3px solid rgba(255,255,255,.35);vertical-align:middle;cursor:pointer}.dot.on{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.15)}
 #btnRestart{position:fixed;right:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,140,210,.8);background:rgba(120,30,100,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0}
 #hint{position:fixed;left:10px;bottom:6px;font-size:11px;opacity:.6;pointer-events:none}
 #floats{position:fixed;inset:0;pointer-events:none;z-index:3}
@@ -32,7 +34,7 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <div id="hud"></div><div id="fps"></div><div id="floats"></div><div id="dizzy"></div>
-<button id="btnRestart" title="Почати знову">⟳</button>
+<button id="btnHome" title="Головне меню">🏠</button><button id="btnRestart" title="Почати знову">⟳</button>
 <div id="hint">WASD — рух · Пробіл — стрибок · Shift — прискорення · R — заново · ПКМ камера · колесо зум · СКМ скинути · M звук</div>
 <div id="touchui"><div id="joyZone"></div><div id="joyBase"><div id="joyKnob"></div></div>
 <div id="btnBoost" class="tb">⚡</div><div id="btnJump" class="tb">⤴</div></div>
@@ -354,10 +356,21 @@ const rr = (a, b) => a + SRR() * (b - a);
 const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
-const player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: 0xd86bd0, skirt: 0xffb3e6, pants: 0xffffff, scale: 1.15 });
-scene.add(player.group);
+const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d]];
+const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
+let dressIdx = 4; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
+let player;
 const stars = [];
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+function applyDress(i) {
+  dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
+  const c = DRESSES[i][1], old = player;
+  player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: dressShade(c, 0.9), skirt: c, pants: 0xffffff, scale: 1.15 });
+  scene.add(player.group);
+  if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
+  for (const s of stars) player.group.add(s);
+}
+applyDress(dressIdx);
 for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat); s.visible = false; player.group.add(s); stars.push(s); }
 const P = { x: 0, z: 0, vx: 0, vz: 0, hd: 0, state: 'ok', t: 0, inv: 0, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, jumpDur: 0.85, jumpRot: 1, jumpName: '', cd: 0, walk: 0, idleT: 0, spin: 0, y: 0, pose: 0 };
 
@@ -486,16 +499,19 @@ function showMenu() {
     <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
     <div class="quest">3️⃣ Тікай від червоного хокеїста й від машини</div>
     <div class="stats">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false"></div>
+    <div class="stats">Плаття: <span id="dressRow">${DRESSES.map((d, i) => `<span class="dot${i === dressIdx ? ' on' : ''}" data-i="${i}" title="${d[0]}" style="background:#${d[1].toString(16).padStart(6, '0')}"></span>`).join('')}</span></div>
     <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button>
     <div class="stats small" id="mpNote">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
+  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; applyDress(+i); for (const e of $('dressRow').children) e.classList.toggle('on', e.dataset.i === i); });
+  const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; startRound(); });
   $('mpBtn').addEventListener('click', () => { saveNick(); ac(); if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
 }
 function showEnd() {
-  game.mode = 'end';
+  game.mode = 'end'; { const hb = $('btnHome'); if (hb) hb.style.display = 'none'; }
   game.score = Math.floor(game.score); const rec = game.score > game.best; if (rec) { game.best = game.score; saveBest(); }
   overlayEl.style.display = 'flex';
   const WIN = game.score >= 800;
@@ -546,7 +562,7 @@ function setDizzy(on) { dizzyEl.style.opacity = on ? 1 : 0; }
 // ================= Правила раунду =================
 const JUMPS = [['Тулуп', 1, 25], ['Сальхов', 1, 25], ['Рітбергер', 2, 50], ['Флип', 2, 50], ['Лутц', 2, 55], ['Аксель', 2, 70]];
 function startRound() {
-  overlayEl.style.display = 'none';
+  overlayEl.style.display = 'none'; { const hb = $('btnHome'); if (hb) hb.style.display = 'block'; }
   Object.assign(game, { mode: 'play', time: 90, score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0 });
   Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0 });
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
@@ -874,7 +890,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
@@ -1460,6 +1476,7 @@ function mkTag(text) {
   g.fillStyle = 'rgba(20,12,40,.7)'; g.fillRect(0, 8, 256, 48); g.fillStyle = '#9ff'; g.fillText(text, 128, 33, 240);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); sp.scale.set(2.8, 0.7, 1); sp.renderOrder = 7; scene.add(sp); return sp;
 }
+const floatRemote = (t, x, z) => { try { floatText(t, x, z, '#9ff'); } catch (e) { } };
 const hueOf = id => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return h; };
 function updateOnline(dt, t) {
   if (!net.on) return; const now = performance.now();
@@ -1472,11 +1489,17 @@ function updateOnline(dt, t) {
   for (const id of fresh) {
     if (id === net.id) continue; const d = pl[id]; if (!d || typeof d.x !== 'number') continue;
     let r = net.rp[id];
-    if (!r) { const h = hueOf(id); const m = mkSkater({ kind: 'player', skin: 0xf1c7a0, hair: 0x2a1a10, shirt: COLS[h % 8], pants: 0x222233, skirt: COLS[(h >> 3) % 8], scale: 1 }); scene.add(m.group); r = net.rp[id] = { m, tag: mkTag(cleanNick(d.n) || 'Гравець'), x: d.x, z: d.z, hd: d.hd || 0, vx: 0, vz: 0, zn: 'a', vis: true, nick: d.n }; }
+    let di = (d.c | 0); if (!(di >= 0 && di < DRESSES.length)) di = hueOf(id) % DRESSES.length;
+    if (r && r.di !== di) { scene.remove(r.m.group); scene.remove(r.tag); r = net.rp[id] = null; }
+    if (!r) { const h = hueOf(id); const m = mkSkater({ kind: 'player', skin: 0xf1c7a0, hair: 0x2a1a10, shirt: dressShade(DRESSES[di][1], 0.9), pants: 0x222233, skirt: DRESSES[di][1], scale: 1 }); scene.add(m.group); r = net.rp[id] = { di, jt: -1, jr: 0, jd: 1, sp: 0, m, tag: mkTag(cleanNick(d.n) || 'Гравець'), x: d.x, z: d.z, hd: d.hd || 0, vx: 0, vz: 0, zn: 'a', vis: true, nick: d.n }; }
     const ox = r.x, oz = r.z, k = Math.min(1, dt * 9); r.x += (d.x - r.x) * k; r.z += (d.z - r.z) * k; r.hd += wrapA((d.hd || 0) - r.hd) * k; r.vx = (r.x - ox) / Math.max(dt, 0.001); r.vz = (r.z - oz) / Math.max(dt, 0.001); r.zn = d.zn || 'a';
     r.vis = r.zn === 'a' && game.zone === 'arena'; r.m.group.visible = r.vis; r.tag.visible = r.vis;
-    r.m.group.position.set(r.x, 0, r.z); r.m.group.rotation.y = r.hd; r.tag.position.set(r.x, 2.9, r.z);
-    const sp = Math.hypot(r.vx, r.vz), sw = Math.sin(t * 9 + hueOf(id)) * Math.min(1, sp / 6); r.m.legL.rotation.x = sw * 0.7; r.m.legR.rotation.x = -sw * 0.7; r.m.inner.rotation.x = d.st ? -1.2 : 0.1;
+    if (d.j && r.jt < 0) { r.jt = 0; r.jr = d.j; r.jd = d.jd || 1; if (d.jn) floatRemote(d.jn, r.x, r.z); }
+    let yaw = r.hd, yy = 0;
+    if (r.jt >= 0) { r.jt += dt / r.jd; yy = 6 * r.jt * (1 - r.jt); yaw = r.hd + r.jt * r.jr * 6.2832; if (r.jt >= 1 && !d.j) r.jt = -1; else if (r.jt >= 1) r.jt = 0.999; }
+    if (d.sc) { r.sp += dt * 17; yaw = r.hd + r.sp; if (!r.sc) floatRemote('scratch spin!', r.x, r.z); } else r.sp = 0; r.sc = d.sc;
+    r.m.group.position.set(r.x, yy, r.z); r.m.group.rotation.y = yaw; r.tag.position.set(r.x, 2.9, r.z);
+    const sp = Math.hypot(r.vx, r.vz), sw = Math.sin(t * 9 + hueOf(id)) * Math.min(1, sp / 6); r.m.legL.rotation.x = sw * 0.7; r.m.legR.rotation.x = -sw * 0.7; r.m.inner.rotation.x = d.st ? -1.2 : 0.1; if (r.jt >= 0 || d.sc) { r.m.legL.rotation.x = -0.1; r.m.legR.rotation.x = 0.8; }
     if (bi < 6) { const q = blobList[hunterBlob + 1 + bi++]; q.x = r.vis ? r.x : 0; q.z = r.vis ? r.z : 9999; q.r = r.vis ? 1.0 : 0.01; }
   }
   for (const id in net.rp) if (!fresh.includes(id)) { scene.remove(net.rp[id].m.group); scene.remove(net.rp[id].tag); delete net.rp[id]; }
@@ -1485,7 +1508,7 @@ function updateOnline(dt, t) {
   net.sendT -= dt;
   if (net.sendT <= 0 && !net.busy) {
     net.sendT = 0.12; net.busy = true;
-    const body = { n: myNick(), x: +P.x.toFixed(2), z: +P.z.toFixed(2), hd: +P.hd.toFixed(2), zn: game.zone === 'arena' ? 'a' : 'r', st: P.state === 'fall' ? 1 : 0 };
+    const body = { n: myNick(), x: +P.x.toFixed(2), z: +P.z.toFixed(2), hd: +P.hd.toFixed(2), zn: game.zone === 'arena' ? 'a' : 'r', st: P.state === 'fall' ? 1 : 0, c: dressIdx, j: P.jumpT >= 0 ? P.jumpRot : 0, jd: +P.jumpDur.toFixed(2), jn: P.jumpT >= 0 ? P.jumpName : '', sc: P.scratchT > 0 ? 1 : 0 };
     const reqs = [fetch(FB_URL + '/arena/players/' + net.id + '.json', { method: 'PUT', body: JSON.stringify(body) })];
     if (net.host && hunter.on) reqs.push(fetch(FB_URL + '/arena/hunter.json', { method: 'PUT', body: JSON.stringify({ on: 1, x: +hunter.x.toFixed(2), z: +hunter.z.toFixed(2), hd: +hunter.hd.toFixed(2), st: hunter.stun > 0 ? 1 : 0, lg: hunter.lunge > 0 ? 1 : 0, v: +hunter.v.toFixed(1) }) }));
     Promise.all(reqs).catch(() => { }).then(() => { net.busy = false; });
@@ -1496,6 +1519,7 @@ function updateOnline(dt, t) {
 function onRoundStart() { hunterReset(); if (game.mp) { if (!mpJoin()) game.mp = false; } else mpLeave(); }
 function onRoundEnd() { const n = myNick(); lbSubmit(n, game.score); mpLeave(); }
 
+{ const go = ev => { if (ev) ev.preventDefault(); if (game.mode !== 'play') return; mpLeave(); showMenu(); }; const hb = $('btnHome'); hb.addEventListener('click', go); hb.addEventListener('touchstart', go, { passive: false }); }
 Object.assign(window.__dbg, { net, hunter });
 showMenu();
 
