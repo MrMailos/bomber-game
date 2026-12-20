@@ -96,7 +96,7 @@ function mkPrincess() {
   const top = box(0.6, 0.6, 0.38, pink); top.position.y = 1.9; g.add(top);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 12), skin); head.position.y = 2.5; g.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), M(0xf5d050)); hair.position.y = 2.55; g.add(hair);
-  const hairB = box(0.6, 0.7, 0.15, M(0xf5d050)); hairB.position.set(0, 2.2, 0.25); g.add(hairB);
+  const hairB = box(0.6, 0.7, 0.15, M(0xf5d050)); hairB.position.set(0, 2.2, -0.25); g.add(hairB);
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.18, 8, 1, true), M(0xffd24a, { metalness: 0.9, roughness: 0.2, side: THREE.DoubleSide })); crown.position.y = 2.88; g.add(crown);
   for (const s of [-1, 1]) { const e = box(0.06, 0.06, 0.02, M(0x222)); e.position.set(s * 0.11, 2.53, 0.3); g.add(e); }
   const arms = []; for (const s of [-1, 1]) { const a = new THREE.Group(); a.position.set(s * 0.38, 2.1, 0); const fore = box(0.16, 0.65, 0.16, skin); fore.position.y = -0.3; a.add(fore); const palm = box(0.24, 0.06, 0.24, skin); palm.position.set(0, -0.6, 0); a.add(palm); a.rotation.x = -Math.PI / 2; g.add(a); arms.push(a); }
@@ -247,7 +247,7 @@ function update(dt) {
 }
 function camUpdate(dt, idle) {
   const tz = idle && phase === 'menu' ? P.z : P.z, tx = P.x * 0.6;
-  if (winT > 0) { cam.position.lerp(new THREE.Vector3(3.2, 3.2, cellZ + 1.5), Math.min(1, dt * 3)); cam.lookAt(0, 2, cellZ - 4); return; }
+  if (winT > 0) { cam.position.lerp(new THREE.Vector3(1.4, 3.0, cellZ + 2.5), Math.min(1, dt * 3)); cam.lookAt(0, 2.2, cellZ - 4); return; }
   const want = new THREE.Vector3(tx, 7.2, tz + 9.5); cam.position.lerp(want, Math.min(1, dt * 6)); cam.lookAt(P.x * 0.8, 1.3, P.z - 5);
 }
 let last = performance.now();
