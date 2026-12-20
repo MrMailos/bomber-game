@@ -1413,9 +1413,10 @@ async function lbSubmit(n, s) {
 async function lbTop() {
   if (!FB_URL) return { online: false, rows: lbLocalGet().slice(0, 10) };
   try {
-    let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=10'); let j = r.ok ? await r.json() : null;
-    if (!j || j.error) { r = await fetch(FB_URL + '/scores.json?limitToLast=300'); j = r.ok ? await r.json() : null; }
-    if (!j || j.error) throw 0;
+    let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=10'); let j = r.ok ? await r.json() : undefined;
+    if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=300'); j = r.ok ? await r.json() : undefined; }
+    if (j === undefined || (j && j.error)) throw 0;
+    if (j === null) j = {};
     const rows = Object.values(j).filter(o => o && typeof o.s === 'number').sort((a, b) => b.s - a.s).slice(0, 10); return { online: true, rows };
   } catch (e) { return { online: false, rows: lbLocalGet().slice(0, 10) }; }
 }
