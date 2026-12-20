@@ -46,24 +46,23 @@ const vib = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) 
 
 // ---------- замовлення ----------
 const POOL = [
-  { who: 'Олена', kind: 'figure', white: true, title: 'Фігурні, м’яка заточка', lo: 0.34, hi: 0.58, need: 4, tol: 1.0, heatK: 1.0,
-    tips: ['Веди палець повільно й рівно — не поспішай.', 'Тримайся жолобка: він трохи вигнутий, як лезо.', 'Туди й назад однаково — обидві грані мають вийти рівними.'] },
-  { who: 'Артем', kind: 'hockey', white: false, title: 'Хокейні, швидка гостра заточка', lo: 0.62, hi: 0.98, need: 5, tol: 1.25, heatK: 1.0,
-    tips: ['Темп швидкий, але не різкий: після межі іскри розлітаються й лезо гріється.', 'Жолобок прямий, відхилятися можна трохи більше.', 'Не зупиняйся на місці — гаряче лезво тупиться.'] },
-  { who: 'Марія', kind: 'figure', white: true, title: 'Фігурні, глибокий жолобок', lo: 0.38, hi: 0.62, need: 5, tol: 0.8, heatK: 1.0,
+  { who: 'Олена', kind: 'figure', boot: '#f3f3f6', trim: '#9aa0b4', lace: '#555', title: 'Фігурні, м’яка заточка', lo: 0.34, hi: 0.58, need: 1.0, time: 15, tol: 1.0, heatK: 1.0, th: { top: '#2a1458', bot: '#0e0a24', bench: '#33224d', acc: '#b784ff', deco: 'bokeh', place: 'Студія' },
+    tips: ['Веди палець повільно й рівно — не поспішай.', 'Тримайся жолобка. Коли конёк перевернуть — шукай нову борозду!', 'Коли спалахне заусенець — швидко проведи по ньому.'] },
+  { who: 'Артем', kind: 'hockey', boot: '#2a2a34', trim: '#e04040', lace: '#ddd', title: 'Хокейні, швидка гостра заточка', lo: 0.62, hi: 0.98, need: 1.0, time: 15, tol: 1.25, heatK: 1.0, th: { top: '#3a2010', bot: '#120a06', bench: '#40301f', acc: '#ff9a3a', deco: 'stripes', place: 'Гараж' },
+    tips: ['Темп швидкий, але не різкий: після межі іскри розлітаються й лезо гріється.', 'Не зупиняйся на місці — гаряче лезо тупиться.', 'Після першої грані конёк перевернеться: заточи й другу.'] },
+  { who: 'Марія', kind: 'figure', boot: '#ffd6ea', trim: '#e0609f', lace: '#8a3a66', title: 'Фігурні, глибокий жолобок', lo: 0.38, hi: 0.62, need: 1.5, time: 20, tol: 0.8, heatK: 1.0, th: { top: '#4a1840', bot: '#1a0a1e', bench: '#3f2040', acc: '#ff7ac8', deco: 'snow', place: 'Салон' },
     tips: ['Дуже точно по жолобку: допуск малий.', 'Темп середній, без ривків.', 'Якщо камінь червоніє — відпусти палець, нехай лезо охолоне.'] },
-  { who: 'Тренер Іван', kind: 'hockey', white: false, title: 'Хокейні після льоду, обережно', lo: 0.48, hi: 0.78, need: 4, tol: 1.0, heatK: 1.5,
-    tips: ['Метал дуже чутливий до жару: перегрів приходить швидше.', 'Роби паузи — відпускай палець, коли шкала жару росте.', 'Темп середній, рівний.'] },
-  { who: 'Софійка', kind: 'figure', white: true, title: 'Перші ковзани', lo: 0.28, hi: 0.5, need: 3, tol: 1.35, heatK: 0.8,
+  { who: 'Тренер Іван', kind: 'hockey', boot: '#2a3f7a', trim: '#9ab4ff', lace: '#eef', title: 'Хокейні після льоду, обережно', lo: 0.48, hi: 0.78, need: 1.5, time: 20, tol: 1.0, heatK: 1.5, th: { top: '#10304a', bot: '#071018', bench: '#223a50', acc: '#5ad0ff', deco: 'grid', place: 'Роздягальня' },
+    tips: ['Метал дуже чутливий до жару: перегрів приходить швидше.', 'Роби паузи — відпускай палець, коли шкала жару росте.', 'Стеж за заусенцями — вони з’являються несподівано.'] },
+  { who: 'Софійка', kind: 'figure', boot: '#dff1ff', trim: '#6fb0e8', lace: '#456', title: 'Перші ковзани', lo: 0.28, hi: 0.5, need: 1.0, time: 15, tol: 1.35, heatK: 0.8, th: { top: '#143a4a', bot: '#071822', bench: '#1f4252', acc: '#8fe8ff', deco: 'snow', place: 'Каток' },
     tips: ['Дуже повільний, спокійний темп.', 'Жолобок широкий — не хвилюйся.', 'Стеж, щоб «туди» і «назад» були поруч за довжиною.'] }
 ];
-const TIME_ORDER = 30;
 let orders = [], oi = 0, results = [], phase = 'menu';
 
 // ---------- малювання ковзана ----------
 function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function drawSkate(kind, white, s) {
-  const boot = white ? '#f3f3f6' : '#1b1b22', trim = white ? '#9aa0b4' : '#5a5a6a', lace = white ? '#555' : '#ddd', blade = '#cfd8e6', holder = white ? '#cfd3e0' : '#2e2e3a';
+function drawSkate(kind, o, s) {
+  const boot = o.boot, trim = o.trim, lace = o.lace, blade = '#cfd8e6', holder = kind === 'figure' ? '#cfd3e0' : '#2e2e3a';
   g.save(); g.scale(s, s); g.lineJoin = 'round';
   if (kind === 'figure') {
     g.fillStyle = boot; g.strokeStyle = '#000'; g.lineWidth = 2.5;
@@ -85,18 +84,22 @@ function drawSkate(kind, white, s) {
 }
 
 // ---------- стан заточки ----------
-const S = { o: null, t: 0, started: false, p: [0, 0], heat: 0, over: 0, work: 0, good: 0, groove: 0, x: 0, y: 0, down: false, v: 0, lastT: 0, ghostT: 0, flash: 0, hint: '', hintT: 0, done: false, contact: false, dir: 0, cool: 0, burn: 0 };
+const S = { o: null, t: 0, started: false, p: [0, 0], heat: 0, over: 0, work: 0, good: 0, groove: 0, x: 0, y: 0, down: false, v: 0, lastT: 0, ghostT: 0, flash: 0, hint: '', hintT: 0, done: false, contact: false, dir: 0, cool: 0, burn: 0, edge: 0, pe: [[0,0],[0,0]], flipT: 1, flipping: false, burr: null, bi: 0, burrAt: [0,0], burrHit: 0, burrMiss: 0, burrN: 0 };
 const sparks = [], marks = [], pops = [];
 function geo() {
   const o = S.o, kind = o ? o.kind : 'figure';
   const s = Math.min(W * 0.82 / 128, H * 0.3 / 100), cx = W / 2 - 8 * s, cy = H * 0.36;
   const x0 = cx - 54 * s, x1 = cx + 72 * s, gy = cy + 34 * s;
-  return { s, cx, cy, x0, x1, L: x1 - x0, gy, curve: kind === 'figure' ? 7 * s : 2 * s };
+  return { s, cx, cy, x0, x1, L: x1 - x0, gy, curve: kind === 'figure' ? 7 * s : 2 * s, gap: 64 };
 }
+const agy = (G, x, e) => grooveY(G, x) + (e == null ? S.edge : e) * G.gap;
 const grooveY = (G, x) => { const u = (x - (G.x0 + G.x1) / 2) / (G.L / 2); return G.gy - G.curve * (1 - u * u) * -1 + 0; };   // ввігнута доріжка: краї вище
 function startOrder() {
-  S.o = orders[oi]; S.t = TIME_ORDER; S.started = false; S.p = [0, 0]; S.heat = 0; S.over = 0; S.work = 0; S.good = 0; S.groove = 0; S.v = 0; S.done = false; S.contact = false; S.dir = 0; S.flash = 0; S.hint = ''; S.hintT = 0; S.cool = 0; S.burn = 0; S.down = false;
+  S.o = orders[oi]; S.t = S.o.time; S.edge = 0; S.pe = [[0, 0], [0, 0]]; S.flipT = 1; S.flipping = false; S.burr = null; S.bi = 0; S.burrHit = 0; S.burrMiss = 0; S.burrN = 0; S.burrAt = [S.o.time * (0.2 + Math.random() * 0.1), S.o.time * (0.52 + Math.random() * 0.12)]; S.started = false; S.p = S.pe[0]; S.heat = 0; S.over = 0; S.work = 0; S.good = 0; S.groove = 0; S.v = 0; S.done = false; S.contact = false; S.dir = 0; S.flash = 0; S.hint = ''; S.hintT = 0; S.cool = 0; S.burn = 0; S.down = false;
   sparks.length = 0; marks.length = 0; pops.length = 0; phase = 'work'; $('overlay').style.display = 'none'; $('home').style.display = 'block';
+}
+function spawnBurr() {
+  const G = geo(); S.bi++; S.burrN++; S.burr = { x: G.x0 + G.L * (0.18 + Math.random() * 0.64), t: 1.6, max: 1.6 }; say('Заусенець! Швидко проведи по ньому!', '#ffd24a'); S.hintT = 1.6; tone(740, 0.12, 'square', 0.1, 980); vib(25);
 }
 function say(t, c) { S.hint = t; S.hintT = 1.4; S.hintC = c || '#fff'; }
 
@@ -109,15 +112,17 @@ window.addEventListener('pointerup', () => { S.down = false; S.contact = false; 
 window.addEventListener('pointercancel', () => { S.down = false; S.contact = false; grind(false, 0, 0); }, { passive: true });
 
 function onMove(p) {
+  if (S.flipping) { S.x = p.x; S.y = p.y; S.lastT = p.t; return; }
   const o = S.o, G = geo(); const dt = Math.max(0.006, p.t - S.lastT), dxPx = p.x - S.x; S.lastT = p.t; S.x = p.x;
   const lx = p.x, ly = p.y; S.y = ly;
   const inSpan = lx > G.x0 - 12 && lx < G.x1 + 12;
-  const dy = Math.abs(ly - grooveY(G, lx)), tol = 0.055 * G.L * o.tol + 6;
+  const px = lx - dxPx, dy = Math.abs(ly - agy(G, lx)), tol = 0.055 * G.L * o.tol + 6;
   const dxn = Math.abs(dxPx) / G.L, vi = dxn / dt; S.v = S.v * 0.6 + vi * 0.4; const v = S.v;
   const near = dy < tol * 2.2, inG = dy < tol;
   S.contact = inSpan && near && dxn > 0.0015;
   if (!S.contact) { grind(false, 0, 0); return; }
   S.dir = dxPx > 0 ? 0 : 1; const side = S.dir;
+  if (S.burr && near && Math.max(px, lx) > S.burr.x - 16 && Math.min(px, lx) < S.burr.x + 16) burrHit(G);
   const band = v < o.lo ? 'slow' : v > o.hi ? 'fast' : 'good';
   S.work += dt; if (band === 'good') S.good += dt; if (inG) S.groove += dt;
   const gain = dxn * (band === 'good' ? 1 : band === 'fast' ? 0.3 : 0.6) * (inG ? 1 : 0.45);
@@ -126,7 +131,7 @@ function onMove(p) {
   if (band === 'fast') S.heat += dt * 30 * (v / o.hi) * o.heatK; else if (band === 'slow' && v < o.lo * 0.45) S.heat += dt * 18 * o.heatK; else S.heat -= dt * 7;
   // іскри
   const n = band === 'good' ? 2 : band === 'fast' ? 4 : 1;
-  for (let i = 0; i < n; i++) sparks.push({ x: lx, y: grooveY(G, lx), vx: band === 'good' ? (Math.random() - 0.5) * 30 - (dxPx > 0 ? 30 : -30) * 0.3 : (Math.random() - 0.5) * (band === 'fast' ? 520 : 70), vy: band === 'good' ? 120 + Math.random() * 90 : band === 'fast' ? 20 + Math.random() * 160 : 40 + Math.random() * 40, life: 0.55, band });
+  for (let i = 0; i < n; i++) sparks.push({ x: lx, y: agy(G, lx), vx: band === 'good' ? (Math.random() - 0.5) * 30 - (dxPx > 0 ? 30 : -30) * 0.3 : (Math.random() - 0.5) * (band === 'fast' ? 520 : 70), vy: band === 'good' ? 120 + Math.random() * 90 : band === 'fast' ? 20 + Math.random() * 160 : 40 + Math.random() * 40, life: 0.55, band });
   if (!inG && Math.random() < 0.5) marks.push({ x: lx, y: ly });
   if (marks.length > 120) marks.shift();
   grind(true, v, S.heat);
@@ -138,14 +143,25 @@ function onMove(p) {
   }
   if (S.heat >= 100) { S.over++; S.heat = 55; S.p[0] = Math.max(0, S.p[0] - 0.08); S.p[1] = Math.max(0, S.p[1] - 0.08); S.flash = 1; say('Перегрів! Лезо затупилося', '#ff5a5a'); tone(120, 0.4, 'sawtooth', 0.16, 60); vib(70); }
   S.heat = clamp(S.heat, 0, 100);
-  if (S.p[0] >= 0.98 && S.p[1] >= 0.98) finishOrder();
+  if (S.p[0] >= 0.98 && S.p[1] >= 0.98) edgeDone();
+}
+function edgeDone() {
+  if (S.edge === 0) { S.edge = 1; S.p = S.pe[1]; S.flipping = true; S.flipT = 0; S.down = false; S.contact = false; S.burr = null; grind(false, 0, 0); say('Конёк перевернули! Шукай другу борозду', '#ffd24a'); S.hintT = 2.2; tone(330, 0.3, 'triangle', 0.14, 660); vib(40); }
+  else finishOrder();
+}
+function burrHit(G) {
+  S.burrHit++; for (let i = 0; i < 26; i++) sparks.push({ x: S.burr.x, y: agy(G, S.burr.x) - 8, vx: (Math.random() - 0.5) * 420, vy: -160 + Math.random() * 120, life: 0.7, band: 'good' });
+  S.burr = null; say('Заусенець знято! ✨', '#7dffb0'); S.hintT = 1.2; tone(880, 0.18, 'triangle', 0.15, 1320); vib(30);
+}
+function burrFail() {
+  S.burrMiss++; S.burr = null; S.heat = Math.min(99, S.heat + 22); S.p[0] = Math.max(0, S.p[0] - 0.12); S.p[1] = Math.max(0, S.p[1] - 0.12); S.flash = 1; say('Заусенець затупив лезо!', '#ff6a6a'); S.hintT = 1.4; tone(140, 0.3, 'sawtooth', 0.14, 70); vib(60);
 }
 function finishOrder() {
   if (S.done) return; S.done = true; S.down = false; grind(false, 0, 0);
-  const o = S.o, comp = (S.p[0] + S.p[1]) / 2, tempo = S.work > 0 ? S.good / S.work : 0, prec = S.work > 0 ? S.groove / S.work : 0, bal = 1 - Math.abs(S.p[0] - S.p[1]);
-  let score = 100 * (0.3 * comp + 0.25 * tempo + 0.25 * prec + 0.2 * bal) - 12 * S.over; score = Math.round(clamp(score, 0, 100));
+  const o = S.o, comp = (S.pe[0][0] + S.pe[0][1] + S.pe[1][0] + S.pe[1][1]) / 4, burrRate = S.burrN ? S.burrHit / S.burrN : 1, tempo = S.work > 0 ? S.good / S.work : 0, prec = S.work > 0 ? S.groove / S.work : 0, bal = 1 - (Math.abs(S.pe[0][0] - S.pe[0][1]) + Math.abs(S.pe[1][0] - S.pe[1][1])) / 2;
+  let score = 100 * (0.27 * comp + 0.22 * tempo + 0.22 * prec + 0.14 * bal + 0.15 * burrRate) - 12 * S.over; score = Math.round(clamp(score, 0, 100));
   const stars = score >= 85 ? 3 : score >= 65 ? 2 : score >= 40 ? 1 : 0;
-  results.push({ who: o.who, title: o.title, score, stars, comp, tempo, prec, bal, over: S.over, early: S.t > 0 });
+  results.push({ who: o.who, title: o.title, score, stars, comp, tempo, prec, bal, over: S.over, burrs: S.burrHit + '/' + S.burrN, early: S.t > 0 });
   tone(660, 0.25, 'triangle', 0.14, 990); setTimeout(showOrderResult, 450);
 }
 const star = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -155,7 +171,7 @@ function showOrderResult() {
   phase = 'result'; $('home').style.display = 'none'; const r = results[oi], last = oi === orders.length - 1;
   const ov = $('overlay'); ov.style.display = 'flex';
   ov.innerHTML = `<div class="card"><h2>${esc(r.who)}: ${esc(r.title)}</h2><div class="stats" style="font-size:34px;color:#ffd24a">${star(r.stars)}</div><div class="stats">Оцінка: <b>${r.score}</b> / 100</div>
-  <div class="row"><span>Виконання</span><b>${pc(r.comp)}</b></div><div class="row"><span>Темп</span><b>${pc(r.tempo)}</b></div><div class="row"><span>Точність по жолобку</span><b>${pc(r.prec)}</b></div><div class="row"><span>Баланс «туди/назад»</span><b>${pc(r.bal)}</b></div><div class="row"><span>Перегрівів</span><b>${r.over}</b></div>
+  <div class="row"><span>Виконання</span><b>${pc(r.comp)}</b></div><div class="row"><span>Темп</span><b>${pc(r.tempo)}</b></div><div class="row"><span>Точність по жолобку</span><b>${pc(r.prec)}</b></div><div class="row"><span>Баланс «туди/назад»</span><b>${pc(r.bal)}</b></div><div class="row"><span>Заусенці зняті</span><b>${r.burrs}</b></div><div class="row"><span>Перегрівів</span><b>${r.over}</b></div>
   <div class="tip">${comment(r)}</div><button id="next">${last ? 'Підсумок' : 'Далі →'}</button></div>`;
   $('next').addEventListener('click', () => { if (last) showFinal(); else { oi++; showIntro(); } });
 }
@@ -163,7 +179,7 @@ function showIntro() {
   phase = 'intro'; $('home').style.display = 'block'; const o = orders[oi]; const ov = $('overlay'); ov.style.display = 'flex';
   ov.innerHTML = `<div class="card"><h2>Замовлення ${oi + 1} з ${orders.length}</h2><div class="stats"><b>${esc(o.who)}</b>: ${esc(o.title)}</div>
   ${o.tips.map(t => '<div class="tip">💡 ' + esc(t) + '</div>').join('')}
-  <div class="tip">⏱ ${TIME_ORDER} с · проведи палець по жолобку під лезом туди й назад</div><button id="go">До роботи</button></div>`;
+  <div class="tip">⏱ ${o.time} с · ${o.th.place} · проведи палець по жолобку, потім конёк перевернуть</div><button id="go">До роботи</button></div>`;
   $('go').addEventListener('click', () => { ac(); startOrder(); });
 }
 // ---------- рекорди ----------
@@ -195,7 +211,7 @@ function showMenu() {
   ov.innerHTML = `<div class="card"><h1>ЗАТОЧКА КОВЗАНІВ</h1>
   <div class="q">1️⃣ Проведи палець по жолобку під лезом — туди й назад</div>
   <div class="q">2️⃣ Тримай правильний темп: швидко — іскри й жар, довго на місці — перегрів</div>
-  <div class="q">3️⃣ Обидві грані мають вийти рівними. 3 замовлення, по 30 секунд</div>
+  <div class="q">3️⃣ Конёк перевертають — шукай другу борозду. Спалахнув заусенець — швидко проведи по ньому! 3 замовлення по 15–20 с</div>
   <div class="stats">Нік: <input id="nickIn" maxlength="12" value="${esc(nick)}" autocomplete="off" spellcheck="false"></div>
   <button id="start">Почати</button><button class="alt" id="recs">🏆 Рекорди</button><div id="menuLb"></div></div>`;
   const save = () => { nick = (($('nickIn').value || '').trim().slice(0, 12)) || 'Гравець'; try { localStorage.setItem('cosmo_nick', nick); } catch (e) { } };
@@ -209,6 +225,9 @@ $('home').addEventListener('click', () => { S.down = false; grind(false, 0, 0); 
 function update(dt) {
   if (phase !== 'work' || S.done) { return; }
   if (S.started) { S.t -= dt; if (S.t <= 0) { S.t = 0; finishOrder(); return; } }
+  if (S.flipping) { S.flipT += dt / 0.9; if (S.flipT >= 1) { S.flipT = 1; S.flipping = false; } }
+  if (S.burr) { S.burr.t -= dt; if (S.burr.t <= 0) burrFail(); }
+  else if (S.started && !S.flipping && S.bi < 2 && S.o.time - S.t >= S.burrAt[S.bi]) spawnBurr();
   S.ghostT += dt; S.hintT = Math.max(0, S.hintT - dt); S.flash = Math.max(0, S.flash - dt * 2.5);
   if (!S.contact) S.heat = Math.max(0, S.heat - dt * (S.down ? 14 : 30));
   S.v *= S.down ? 0.9 : 0.5;
@@ -217,21 +236,37 @@ function update(dt) {
 }
 // ---------- малювання ----------
 function bar(x, y, w, h, k, col, label) { g.fillStyle = 'rgba(255,255,255,0.12)'; rr(x, y, w, h, h / 2); g.fill(); if (k > 0) { g.fillStyle = col; rr(x, y, Math.max(h, w * k), h, h / 2); g.fill(); } if (label) { g.fillStyle = '#fff'; g.font = '13px Arial'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(label, x, y - 4); } }
+function drawBg(th) {
+  const tt = performance.now() / 1000, gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, th.top); gr.addColorStop(1, th.bot); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.save(); g.globalAlpha = 0.09; g.fillStyle = th.acc; g.strokeStyle = th.acc;
+  if (th.deco === 'bokeh') { for (let i = 0; i < 9; i++) { const x = (i * 97 + Math.sin(tt * 0.3 + i) * 20 + 40) % W, y = H * (0.08 + ((i * 53) % 50) / 100), r = 14 + (i * 7) % 26; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }
+  else if (th.deco === 'stripes') { g.lineWidth = 16; for (let i = -4; i < 14; i++) { g.beginPath(); g.moveTo(i * 90 + (tt * 8) % 90, 0); g.lineTo(i * 90 - 200 + (tt * 8) % 90, H * 0.6); g.stroke(); } }
+  else if (th.deco === 'grid') { g.lineWidth = 1; for (let x = 0; x < W; x += 44) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H * 0.62); g.stroke(); } for (let y = 0; y < H * 0.62; y += 44) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
+  else { g.globalAlpha = 0.5; g.fillStyle = '#fff'; for (let i = 0; i < 30; i++) { const x = (i * 71 + Math.sin(tt + i) * 14) % W, y = (i * 37 + tt * (14 + i % 5 * 5)) % (H * 0.62); g.beginPath(); g.arc(x, y, 1.5 + i % 3, 0, 7); g.fill(); } }
+  g.restore();
+  g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(0, H * 0.12, W, 4); g.fillStyle = th.bench; g.fillRect(0, H * 0.62, W, H * 0.38); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, H * 0.62, W, 3);
+  g.fillStyle = th.acc; g.globalAlpha = 0.5; g.font = 'bold 13px Arial'; g.textAlign = 'right'; g.fillText(th.place, W - 12, H - 14); g.globalAlpha = 1;
+}
 function draw() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1d1446'); gr.addColorStop(1, '#0a0b1a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  // майстерня: полиця й верстак
-  g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, H * 0.12, W, 4); g.fillStyle = '#2a1f3a'; g.fillRect(0, H * 0.62, W, H * 0.38); g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, H * 0.62, W, 3);
+  drawBg((S.o || POOL[0]).th);
   if (!S.o || (phase !== 'work' && phase !== 'intro' && phase !== 'result')) return;
   const o = S.o, G = geo();
-  g.save(); g.translate(G.cx, G.cy); drawSkate(o.kind, o.white, G.s); g.restore();
-  // жолобок
-  g.lineCap = 'round'; g.strokeStyle = 'rgba(150,200,255,0.18)'; g.lineWidth = 0.11 * G.L * o.tol * 0.5 + 8; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = G.x0 + G.L * i / 40, y = grooveY(G, x); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
-  g.strokeStyle = 'rgba(210,235,255,0.75)'; g.lineWidth = 2; g.setLineDash([8, 7]); g.beginPath(); for (let i = 0; i <= 40; i++) { const x = G.x0 + G.L * i / 40, y = grooveY(G, x); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+  g.save(); g.translate(G.cx, G.cy); { const fx = Math.cos(Math.PI * S.flipT); g.scale(fx, 1); } drawSkate(o.kind, o, G.s); g.restore();
+  // жолобки: активний і неактивний
+  const fl = S.flipT, sx = Math.cos(Math.PI * fl);
+  for (let e = 1; e >= 0; e--) {
+    const act = e === S.edge && !S.flipping; g.lineCap = 'round';
+    g.strokeStyle = act ? 'rgba(150,200,255,0.22)' : 'rgba(150,200,255,0.06)'; g.lineWidth = 0.11 * G.L * o.tol * 0.5 + 8; g.beginPath(); for (let i = 0; i <= 40; i++) { const x = G.x0 + G.L * i / 40, y = agy(G, x, e); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = act ? 'rgba(210,235,255,0.85)' : 'rgba(210,235,255,0.18)'; g.lineWidth = 2; g.setLineDash([8, 7]); g.beginPath(); for (let i = 0; i <= 40; i++) { const x = G.x0 + G.L * i / 40, y = agy(G, x, e); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+  }
+  g.fillStyle = o.th.acc; g.font = 'bold 13px Arial'; g.textAlign = 'left'; g.fillText('грань ' + (S.edge + 1) + ' з 2', G.x0, agy(G, G.x0) + 34);
   // прогрес граней на самому жолобку (туди — зверху, назад — знизу)
-  for (let side = 0; side < 2; side++) { g.strokeStyle = side ? 'rgba(255,150,220,0.9)' : 'rgba(120,255,190,0.9)'; g.lineWidth = 4; g.beginPath(); const k = S.p[side]; for (let i = 0; i <= 40; i++) { const f = i / 40; if (f > k) break; const x = side ? G.x1 - G.L * f : G.x0 + G.L * f, y = grooveY(G, x) + (side ? 9 : -9); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  for (let side = 0; side < 2; side++) { g.strokeStyle = side ? 'rgba(255,150,220,0.9)' : 'rgba(120,255,190,0.9)'; g.lineWidth = 4; g.beginPath(); const k = S.p[side]; for (let i = 0; i <= 40; i++) { const f = i / 40; if (f > k) break; const x = side ? G.x1 - G.L * f : G.x0 + G.L * f, y = agy(G, x) + (side ? 9 : -9); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  // заусенець
+  if (S.burr) { const b = S.burr, by = agy(G, b.x), k = b.t / b.max, pu = 1 + 0.15 * Math.sin(performance.now() / 70); g.fillStyle = 'rgba(255,90,40,0.85)'; g.beginPath(); g.moveTo(b.x - 9, by - 4); g.lineTo(b.x, by - 30 * pu); g.lineTo(b.x + 9, by - 4); g.closePath(); g.fill(); g.strokeStyle = '#ffd24a'; g.lineWidth = 4; g.beginPath(); g.arc(b.x, by - 8, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.stroke(); }
   // ритм-привид
-  if (phase === 'work' && !S.done) { const mid = (o.lo + o.hi) / 2, ph = (S.ghostT * mid) % 2, f = ph < 1 ? ph : 2 - ph, gx = G.x0 + G.L * f; g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.arc(gx, grooveY(G, gx) + 24, 6, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.4)'; g.font = '12px Arial'; g.textAlign = 'center'; g.fillText('темп', gx, grooveY(G, gx) + 46); }
+  if (phase === 'work' && !S.done) { const mid = (o.lo + o.hi) / 2, ph = (S.ghostT * mid) % 2, f = ph < 1 ? ph : 2 - ph, gx = G.x0 + G.L * f; g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.arc(gx, agy(G, gx) - 24, 6, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.4)'; g.font = '12px Arial'; g.textAlign = 'center'; g.fillText('темп', gx, agy(G, gx) - 32); }
   // подряпини
   g.strokeStyle = 'rgba(255,90,90,0.7)'; g.lineWidth = 2; for (const m of marks) { g.beginPath(); g.moveTo(m.x - 4, m.y - 3); g.lineTo(m.x + 4, m.y + 3); g.stroke(); }
   // іскри
@@ -243,16 +278,16 @@ function draw() {
   if (phase === 'work') {
     const pad = 66, bw = W - pad - 14;
     g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillText(S.o.who + ' · ' + (oi + 1) + '/' + orders.length, W - 14, 26);
-    bar(pad, 40, bw * 0.5 - 6, 10, S.t / TIME_ORDER, '#8fd0ff', '⏱ ' + Math.ceil(S.t) + ' с'); bar(pad + bw * 0.5 + 6, 40, bw * 0.5 - 6, 10, S.heat / 100, S.heat > 70 ? '#ff4a3a' : '#ffa23a', '🔥 жар');
+    bar(pad, 40, bw * 0.5 - 6, 10, S.t / S.o.time, '#8fd0ff', '⏱ ' + Math.ceil(S.t) + ' с'); bar(pad + bw * 0.5 + 6, 40, bw * 0.5 - 6, 10, S.heat / 100, S.heat > 70 ? '#ff4a3a' : '#ffa23a', '🔥 жар');
     bar(pad, 74, bw * 0.5 - 6, 10, S.p[0], '#7dffbe', 'Туди →'); bar(pad + bw * 0.5 + 6, 74, bw * 0.5 - 6, 10, S.p[1], '#ff96dc', '← Назад');
     if (!S.started) { g.fillStyle = '#ffd24a'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('Проведи палець по жолобку під лезом', W / 2, H * 0.9 - 26); g.font = '16px Arial'; g.fillStyle = '#cfe'; g.fillText('туди й назад · темп як у «привида»', W / 2, H * 0.9); }
     if (S.hintT > 0) { g.globalAlpha = Math.min(1, S.hintT * 2); g.fillStyle = S.hintC; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText(S.hint, W / 2, H * 0.9); g.globalAlpha = 1; }
     if (S.flash > 0) { g.fillStyle = `rgba(255,50,30,${0.3 * S.flash})`; g.fillRect(0, 0, W, H); }
-    if (S.done) { g.fillStyle = '#7dffb0'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.fillText(S.p[0] >= 0.98 && S.p[1] >= 0.98 ? 'Готово!' : 'Час вийшов', W / 2, H * 0.78); }
+    if (S.done) { g.fillStyle = '#7dffb0'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.fillText(S.pe[1][0] >= 0.98 && S.pe[1][1] >= 0.98 ? 'Готово!' : 'Час вийшов', W / 2, H * 0.78); }
   }
 }
 let last = performance.now();
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); }
-window.__dbg = { OFF, S, get phase() { return phase; }, get orders() { return orders; }, get results() { return results; }, geo, grooveY, newRun, showMenu, startOrder, get oi() { return oi; } };
+window.__dbg = { OFF, agy, spawnBurr, S, get phase() { return phase; }, get orders() { return orders; }, get results() { return results; }, geo, grooveY, newRun, showMenu, startOrder, get oi() { return oi; } };
 showMenu(); requestAnimationFrame(loop);
 </script></body></html>
