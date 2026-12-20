@@ -101,7 +101,8 @@ function startOrder() {
 function say(t, c) { S.hint = t; S.hintT = 1.4; S.hintC = c || '#fff'; }
 
 // ---------- ввід ----------
-function pos(ev) { return { x: ev.clientX, y: ev.clientY, t: (ev.timeStamp > 0 ? ev.timeStamp : performance.now()) / 1000 }; }
+const OFF = 85; // ~2.2 см вище пальця
+function pos(ev) { return { x: ev.clientX, y: ev.clientY - OFF, t: (ev.timeStamp > 0 ? ev.timeStamp : performance.now()) / 1000 }; }
 window.addEventListener('pointerdown', ev => { if (ev.target.closest && ev.target.closest('button,input')) return; if (phase !== 'work' || S.done) return; ac(); const p = pos(ev); S.down = true; S.x = p.x; S.y = p.y; S.lastT = p.t; S.v = 0; if (!S.started) { S.started = true; } }, { passive: true });
 window.addEventListener('pointermove', ev => { if (phase !== 'work' || !S.down || S.done) return; onMove(pos(ev)); }, { passive: true });
 window.addEventListener('pointerup', () => { S.down = false; S.contact = false; S.v = 0; grind(false, 0, 0); }, { passive: true });
@@ -237,20 +238,21 @@ function draw() {
   for (const p of sparks) { const a = Math.max(0, p.life / 0.55); g.strokeStyle = p.band === 'good' ? `rgba(255,${200 + 40 * a | 0},90,${a})` : p.band === 'fast' ? `rgba(255,${90 + 80 * a | 0},40,${a})` : `rgba(200,60,40,${a})`; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); g.stroke(); }
   // камінь під пальцем
   if (phase === 'work' && S.down) { const hot = S.heat / 100; g.fillStyle = `rgb(${120 + 135 * hot | 0},${130 - 90 * hot | 0},${150 - 110 * hot | 0})`; g.beginPath(); g.arc(S.x, S.y + 30, 20, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 3; g.stroke(); }
+  if (phase === 'work' && S.down) { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.setLineDash([4, 5]); g.beginPath(); g.moveTo(S.x, S.y + 30); g.lineTo(S.x, S.y + OFF); g.stroke(); g.setLineDash([]); g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(S.x, S.y + OFF, 26, 0, 7); g.fill(); }
   // HUD
   if (phase === 'work') {
     const pad = 66, bw = W - pad - 14;
     g.fillStyle = '#fff'; g.font = 'bold 18px Arial'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.fillText(S.o.who + ' · ' + (oi + 1) + '/' + orders.length, W - 14, 26);
     bar(pad, 40, bw * 0.5 - 6, 10, S.t / TIME_ORDER, '#8fd0ff', '⏱ ' + Math.ceil(S.t) + ' с'); bar(pad + bw * 0.5 + 6, 40, bw * 0.5 - 6, 10, S.heat / 100, S.heat > 70 ? '#ff4a3a' : '#ffa23a', '🔥 жар');
     bar(pad, 74, bw * 0.5 - 6, 10, S.p[0], '#7dffbe', 'Туди →'); bar(pad + bw * 0.5 + 6, 74, bw * 0.5 - 6, 10, S.p[1], '#ff96dc', '← Назад');
-    if (!S.started) { g.fillStyle = '#ffd24a'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('Проведи палець по жолобку під лезом', W / 2, G.gy + 90); g.font = '16px Arial'; g.fillStyle = '#cfe'; g.fillText('туди й назад · темп як у «привида»', W / 2, G.gy + 116); }
-    if (S.hintT > 0) { g.globalAlpha = Math.min(1, S.hintT * 2); g.fillStyle = S.hintC; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText(S.hint, W / 2, G.gy + 150); g.globalAlpha = 1; }
+    if (!S.started) { g.fillStyle = '#ffd24a'; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText('Проведи палець по жолобку під лезом', W / 2, H * 0.9 - 26); g.font = '16px Arial'; g.fillStyle = '#cfe'; g.fillText('туди й назад · темп як у «привида»', W / 2, H * 0.9); }
+    if (S.hintT > 0) { g.globalAlpha = Math.min(1, S.hintT * 2); g.fillStyle = S.hintC; g.font = 'bold 22px Arial'; g.textAlign = 'center'; g.fillText(S.hint, W / 2, H * 0.9); g.globalAlpha = 1; }
     if (S.flash > 0) { g.fillStyle = `rgba(255,50,30,${0.3 * S.flash})`; g.fillRect(0, 0, W, H); }
     if (S.done) { g.fillStyle = '#7dffb0'; g.font = 'bold 36px Arial'; g.textAlign = 'center'; g.fillText(S.p[0] >= 0.98 && S.p[1] >= 0.98 ? 'Готово!' : 'Час вийшов', W / 2, H * 0.78); }
   }
 }
 let last = performance.now();
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); }
-window.__dbg = { S, get phase() { return phase; }, get orders() { return orders; }, get results() { return results; }, geo, grooveY, newRun, showMenu, startOrder, get oi() { return oi; } };
+window.__dbg = { OFF, S, get phase() { return phase; }, get orders() { return orders; }, get results() { return results; }, geo, grooveY, newRun, showMenu, startOrder, get oi() { return oi; } };
 showMenu(); requestAnimationFrame(loop);
 </script></body></html>
