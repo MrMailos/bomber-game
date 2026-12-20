@@ -6,6 +6,7 @@ h1{text-align:center;margin:6px 0 4px;font-size:28px}p.s{text-align:center;margi
 .grid{max-width:520px;margin:0 auto;display:grid;gap:12px}
 a{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#3b2380,#1e1250);border:2px solid rgba(190,120,255,.5);border-radius:16px;padding:14px 16px;box-shadow:0 0 18px rgba(130,70,255,.25)}
 a:active{transform:scale(.98)}.e{font-size:34px;width:46px;text-align:center}.t{font-weight:700;font-size:20px}.d{font-size:14px;color:#cdd;margin-top:2px}
+button{display:block;margin:18px auto 0;font-size:19px;padding:12px 26px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#2f9e6a,#1b6a47);color:#fff;font-weight:700}#st{text-align:center;margin-top:10px;color:#9fe3bf;font-size:15px;min-height:20px}
 </style></head><body><h1>🎮 Мої ігри</h1><p class="s">Посилання не змінюється — ігри оновлюються самі</p>
 <div class="grid">
 <a href="cosmo2.html"><div class="e">⛸️</div><div><div class="t">Фігуристка: арена</div><div class="d">Забіг, мисливець, рекорди, гра разом</div></div></a>
@@ -16,4 +17,18 @@ a:active{transform:scale(.98)}.e{font-size:34px;width:46px;text-align:center}.t{
 <a href="horror.html"><div class="e">👻</div><div><div class="t">Хорор на катку</div><div class="d">Тікай і не озирайся</div></div></a>
 <a href="shulyavska.html"><div class="e">🏙️</div><div><div class="t">Шулявська 3D</div><div class="d">Прогулянка по моделі</div></div></a>
 <a href="gps.html"><div class="e">🧭</div><div><div class="t">GPS-навігатор</div><div class="d">Карта та маршрути</div></div></a>
-</div></body></html>
+</div>
+<button id="upd">🔄 Оновити версії</button><div id="st"></div>
+<script>
+const links=[...document.querySelectorAll('.grid a')], base=links.map(a=>a.getAttribute('href'));
+function stamp(){try{return localStorage.getItem('gv')||''}catch(e){return ''}}
+function apply(){const v=stamp();links.forEach((a,i)=>a.setAttribute('href',base[i]+(v?'?v='+v:'')))}
+apply();
+document.getElementById('upd').addEventListener('click',async()=>{
+  const st=document.getElementById('st'),v=Date.now();st.textContent='Оновлюю…';
+  try{localStorage.setItem('gv',v)}catch(e){}
+  apply();
+  let ok=0;await Promise.all(base.map(async b=>{try{const r=await fetch(b+'?v='+v,{cache:'reload'});if(r.ok)ok++}catch(e){}}));
+  st.textContent='Готово ✓ оновлено ігор: '+ok+' з '+base.length;
+});
+</script></body></html>
