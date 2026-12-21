@@ -38,8 +38,8 @@ h1{margin:0 0 8px;font-size:clamp(28px,8vw,40px);line-height:1.05}
 </style>
 <script type="importmap">
 {"imports":{
-"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-"cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+"three":"./lib/three.module.min.js",
+"cannon-es":"./lib/cannon-es.js"
 }}
 </script>
 </head>
@@ -64,6 +64,11 @@ h1{margin:0 0 8px;font-size:clamp(28px,8vw,40px);line-height:1.05}
   <p id="how"></p>
   <button id="go">Играть</button>
 </div></div>
+<script>
+// Если игра не запустилась, говорим об этом, а не оставляем пустой экран
+function failed(text){document.getElementById('title').textContent='Игра не запустилась';document.getElementById('text').textContent=text;for(const i of ['legend','how','go'])document.getElementById(i).hidden=true}
+addEventListener('error',e=>{if(!window.game&&e.target.tagName!=='LINK')failed(e.target.tagName==='SCRIPT'?'Не загрузились файлы игры. Проверьте интернет и обновите страницу.':/webgl/i.test(e.message||'')?'В этом браузере недоступна 3D-графика (WebGL). Откройте игру в Chrome или Safari.':'Обновите страницу или откройте её в другом браузере.')},true)
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
