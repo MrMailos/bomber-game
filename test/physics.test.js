@@ -65,6 +65,24 @@ test('при случайном управлении мяч не провали�
   assert.equal(lost, 0); assert.ok(vmax < 45, `vmax=${vmax}`);
 });
 
+for (const [kind, x, z, vx, vz] of [['crate', -18, 12, 0, 14], ['pin', -1, 24, -14, 0]])
+  test(`${kind}: разлетаются от удара и не покидают арену`, () => {
+    const a = new Arena(); place(a, x, 0.6, z, vx, 0, vz); let top = 0, after = null;
+    const all = a.props.filter(b => b.kind === kind);
+    run(a, 4, undefined, () => {
+      const p = a.ball.position;
+      if (after === null && (kind === 'crate' ? p.z > 20.5 : p.x < -12)) after = a.ball.velocity.length();
+      for (const b of all) {
+        top = Math.max(top, b.position.y);
+        assert.ok(Math.abs(b.position.x) < L.OUTER + 1 && Math.abs(b.position.z) < L.OUTER + 1 && b.position.y > -0.5);
+      }
+    });
+    const moved = all.filter(b => Math.hypot(b.position.x - b.home[0], b.position.z - b.home[2]) > 1.5).length;
+    assert.ok(moved >= all.length * 0.5, `сдвинуто ${moved} из ${all.length}`);
+    assert.ok(top > 1.9, `высота ${top}`);
+    assert.ok(after > 8, `мяч завяз: ${after}`);
+  });
+
 // Бот едет по точкам только через те же входы, что и игрок
 const drive = (a, pts, limit = 14) => {
   for (const [x, z, speed = 8, tol = 1.2] of pts) {
