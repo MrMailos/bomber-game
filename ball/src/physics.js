@@ -35,9 +35,9 @@ export class Arena {
     const pair = (a, b, friction, restitution) =>
       w.addContactMaterial(new C.ContactMaterial(a, b, { friction, restitution, contactEquationRelaxation: 3 }));
     pair(mBall, mGround, 0.9, 0.5);
-    pair(mBall, mProp, 0.3, 0.3);
-    pair(mProp, mGround, 0.45, 0.15);
-    pair(mProp, mProp, 0.4, 0.1);
+    pair(mBall, mProp, 0.2, 0.6);
+    pair(mProp, mGround, 0.3, 0.45);
+    pair(mProp, mProp, 0.25, 0.35);
 
     const fixed = (opts = {}) => {
       const b = new C.Body({ mass: 0, material: mGround, collisionFilterGroup: STATIC, ...opts });
@@ -75,12 +75,13 @@ export class Arena {
       const shape = p.kind === 'crate' ? new C.Box(new C.Vec3(0.6, 0.6, 0.6))
         : p.kind === 'pin' ? new C.Cylinder(0.22, 0.34, 1.6, 10) : new C.Sphere(1.5);
       const b = new C.Body({
-        mass: { crate: 0.5, pin: 0.25, beach: 0.4 }[p.kind], material: mProp, shape,
+        mass: { crate: 0.12, pin: 0.06, beach: 0.3 }[p.kind], material: mProp, shape,
         collisionFilterGroup: DYNAMIC, linearDamping: p.kind === 'beach' ? 0.3 : 0.05, angularDamping: 0.1,
         sleepSpeedLimit: 0.25, sleepTimeLimit: 0.4,
       });
       b.kind = p.kind;
       b.home = p.at;
+      b.lift = 0;
       w.addBody(b);
       return b;
     });
@@ -92,10 +93,12 @@ export class Arena {
     w.addBody(this.ball);
     this.ball.addEventListener('collide', e => {
       const hit = Math.abs(e.contact.getImpactVelocityAlongNormal());
+      if (e.body.kind && hit > 1) this.struck.push([e.body, hit]);
       if (e.body.bumper) this.kicked = e.body.bumper;
       else if (hit > 1.5) this.emit('hit', { power: hit, soft: e.body.mass > 0 });
     });
     this.events = [];
+    this.struck = [];
     this.prev = new C.Vec3();
     this.reset();
   }
@@ -113,6 +116,7 @@ export class Arena {
       b.quaternion.set(0, 0, 0, 1);
       b.velocity.setZero();
       b.angularVelocity.setZero();
+      b.updateAABB(); // иначе у спящего тела остаются границы из начала координат и мяч проходит сквозь него
       b.sleep();
     }
     this.respawn();
@@ -163,7 +167,9 @@ export class Arena {
       this.emit('jump');
     }
 
+    const vx = v.x, vz = v.z;
     this.world.step(STEP);
+    this.plough(vx, vz);
 
     // Опора: ищем контакт, нормаль которого смотрит вверх
     this.air += STEP;
@@ -174,6 +180,24 @@ export class Arena {
         this.normal = { x: c.ni.x * k, y: c.ni.y * k, z: c.ni.z * k };
         this.air = 0;
       }
+    }
+
+    // Удар ниже центра подкидывает лёгкий предмет, а вся группа просыпается, чтобы ничего не зависло в воздухе
+    for (const [q, hit] of this.struck.splice(0)) {
+      for (const o of this.props) if (o.kind === q.kind) o.wakeUp();
+      if (q.kind === 'beach' || q.lift > 0) continue;
+      q.lift = 0.3;
+      const k = Math.min(hit, 16), dx = q.position.x - b.position.x, dz = q.position.z - b.position.z, d = Math.hypot(dx, dz) || 1;
+      q.velocity.x += dx / d * k * 0.35;
+      q.velocity.z += dz / d * k * 0.35;
+      q.velocity.y += k * (q.kind === 'pin' ? 0.9 : 0.62);
+      q.angularVelocity.x += dz / d * k * 0.8;
+      q.angularVelocity.z -= dx / d * k * 0.8;
+    }
+    for (const q of this.props) {
+      q.lift -= STEP;
+      const sp = q.velocity.length();
+      if (sp > 22) q.velocity.scale(22 / sp, q.velocity); // чтобы не пробивали стены
     }
 
     if (this.kicked) {
@@ -222,6 +246,22 @@ export class Arena {
 
     const p = b.position, lim = L.OUTER + 1;
     if (Math.abs(p.x) > lim || Math.abs(p.z) > lim || p.y < -2) { this.respawn(); this.emit('respawn'); }
+  }
+
+  // Движок теряет импульс на куче мелких тел, и мяч вязнет в ящиках, которые в десятки раз легче.
+  // Поэтому оставляем лишь малую часть их обратного толчка, если мяч не упёрся в стену или рампу.
+  plough(vx, vz) {
+    const b = this.ball;
+    let light = false;
+    for (const c of this.world.contacts) {
+      if (c.bi !== b && c.bj !== b) continue;
+      const other = c.bi === b ? c.bj : c.bi;
+      if (other.kind === 'crate' || other.kind === 'pin') light = true;
+      else if (Math.abs(c.ni.y) < 0.9) return;
+    }
+    if (!light) return;
+    b.velocity.x = vx + (b.velocity.x - vx) * 0.12;
+    b.velocity.z = vz + (b.velocity.z - vz) * 0.12;
   }
 
   // Камера не должна уходить сквозь рампы: доля отрезка до первого препятствия

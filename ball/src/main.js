@@ -117,11 +117,11 @@ addEventListener('resize', () => view.size());
 function react(e) {
   const p = arena.ball.position;
   audio.play[e.type]?.(e);
-  if (e.type === 'star') { view.burst(p.x, p.y, p.z, 26, 0xffd23f); toast(`Звезда ${e.count} из ${stars.length}`); }
+  if (e.type === 'star') { view.burst(p.x, p.y, p.z, 26, 0xd8b96f); toast(`Звезда ${e.count} из ${stars.length}`); }
   if (e.type === 'tramp') { view.tramps[e.i].userData.t = 0; view.burst(p.x, 0.2, p.z, 10, 0xffffff, 4); }
   if (e.type === 'bumper') view.bumpers.find(m => m.position.x === e.at[0] && m.position.z === e.at[2])?.scale.setScalar(1.18);
   if (e.type === 'hit' && e.power > 9) view.burst(p.x, p.y - 0.5, p.z, 8, 0xf6c9a8, 3);
-  if (e.type === 'boost') view.burst(p.x, 0.3, p.z, 10, 0x7ff0d8, 4);
+  if (e.type === 'boost') view.burst(p.x, 0.3, p.z, 10, 0xa9cfc4, 4);
   if (e.type === 'win') win();
 }
 

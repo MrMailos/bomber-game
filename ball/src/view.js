@@ -3,8 +3,8 @@ import * as T from 'three';
 import * as L from './level.js';
 import { prisms } from './physics.js';
 
-const COL = { bank: 0x2747b0, ramp: 0x2f55d4, kick: 0x2f55d4, deck: 0xf4efe2, plank: 0xf4efe2, post: 0x2747b0 };
-const SUN = 0xffd23f, TEAL = 0x19b89a, RED = 0xd83a3a;
+const COL = { bank: 0x566a8f, ramp: 0x6f86ab, kick: 0x6f86ab, deck: 0xe3dccd, plank: 0xe3dccd, post: 0x566a8f };
+const SUN = 0xd8b96f, TEAL = 0x74a698, RED = 0xb0675f;
 
 const paint = (w, h, draw) => {
   const c = document.createElement('canvas');
@@ -18,28 +18,28 @@ const paint = (w, h, draw) => {
 
 const floorTexture = () => paint(2048, 2048, (g, s) => {
   const k = s / (2 * L.OUTER), m = v => s / 2 + v * k;
-  g.fillStyle = '#e2603a'; g.fillRect(0, 0, s, s);
-  g.fillStyle = '#d65732';
+  g.fillStyle = '#b98570'; g.fillRect(0, 0, s, s);
+  g.fillStyle = '#b17d68';
   for (let i = 0; i < 17; i++) for (let j = i % 2; j < 17; j += 2) g.fillRect(i * s / 17, j * s / 17, s / 17, s / 17);
-  g.strokeStyle = '#fff4e2'; g.lineWidth = 0.22 * k;
+  g.strokeStyle = '#e9dfce'; g.lineWidth = 0.22 * k;
   const ring = (x, z, r) => { g.beginPath(); g.arc(m(x), m(z), r * k, 0, 7); g.stroke(); };
   g.strokeRect(m(-27), m(-27), 54 * k, 54 * k);
   ring(0, 0, 14.5);
   L.trampolines.forEach(t => ring(t.at[0], t.at[2], t.r + 1));
   ring(L.sweeper.at[0], L.sweeper.at[2], L.sweeper.length / 2 + 0.7);
-  g.fillStyle = '#efb43a'; g.beginPath(); g.arc(m(0), m(21), 2.2 * k, 0, 7); g.fill(); ring(0, 21, 2.2);
+  g.fillStyle = '#cfae72'; g.beginPath(); g.arc(m(0), m(21), 2.2 * k, 0, 7); g.fill(); ring(0, 21, 2.2);
 });
 
 const ballTexture = () => paint(1024, 512, (g, w, h) => {
-  const c = ['#fffaf0', '#e8402e', '#fffaf0', '#ffc928', '#fffaf0', '#1fa9c9'];
+  const c = ['#f3ede1', '#b8695e', '#f3ede1', '#d8b96f', '#f3ede1', '#6f9aa6'];
   c.forEach((f, i) => { g.fillStyle = f; g.fillRect(i * w / 6, 0, w / 6 + 1, h); });
-  g.fillStyle = '#14235c'; g.fillRect(0, h * 0.47, w, h * 0.06);
+  g.fillStyle = '#3d4a66'; g.fillRect(0, h * 0.47, w, h * 0.06);
   g.fillRect(0, 0, w, h * 0.09); g.fillRect(0, h * 0.91, w, h * 0.09);
 });
 
 const arrows = () => paint(256, 256, g => {
-  g.fillStyle = '#19b89a'; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = '#eafff8'; g.lineWidth = 26; g.lineJoin = 'round';
+  g.fillStyle = '#74a698'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#e8f0ea'; g.lineWidth = 26; g.lineJoin = 'round';
   for (const x of [40, 125, 210]) { g.beginPath(); g.moveTo(x - 25, 50); g.lineTo(x + 25, 128); g.lineTo(x - 25, 206); g.stroke(); }
 });
 
@@ -60,11 +60,11 @@ export class View {
     r.shadowMap.type = T.PCFSoftShadowMap;
     this.ratio = Math.min(devicePixelRatio, 2);
     const s = this.scene = new T.Scene();
-    s.fog = new T.Fog(0xcdeff0, 70, 190);
+    s.fog = new T.Fog(0xd3dedd, 70, 190);
     this.camera = new T.PerspectiveCamera(60, 1, 0.1, 400);
 
-    s.add(new T.HemisphereLight(0xdff6ff, 0xd9825f, 1.7));
-    const sun = this.sun = new T.DirectionalLight(0xfff0d0, 2.6);
+    s.add(new T.HemisphereLight(0xe9f0f1, 0xb59a8a, 1.7));
+    const sun = this.sun = new T.DirectionalLight(0xfff3e0, 2.6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 110 });
@@ -87,12 +87,12 @@ export class View {
       side: T.BackSide, fog: false,
       map: paint(4, 256, g => {
         const q = g.createLinearGradient(0, 0, 0, 256);
-        q.addColorStop(0, '#2f9fca'); q.addColorStop(0.42, '#9adfe8'); q.addColorStop(0.5, '#fbeed0');
+        q.addColorStop(0, '#8fb0bd'); q.addColorStop(0.42, '#c3d6d8'); q.addColorStop(0.5, '#ece3d2');
         g.fillStyle = q; g.fillRect(0, 0, 4, 256);
       }),
     }), 0, 0, 0, false);
     sky.receiveShadow = false;
-    add(new T.CircleGeometry(200, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xf0cf97, roughness: 1 }), 0, -0.3, 0, false);
+    add(new T.CircleGeometry(200, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xd6c6a8, roughness: 1 }), 0, -0.3, 0, false);
     const puff = new T.IcosahedronGeometry(1, 2), white = new T.MeshBasicMaterial({ color: 0xffffff, fog: false });
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7 + 0.3, d = 120 + i % 3 * 15;
@@ -108,7 +108,7 @@ export class View {
       new T.MeshStandardMaterial({ map: floorTexture(), roughness: 0.75 }), 0, 0, 0, false);
     floor.receiveShadow = true;
 
-    const lip = new T.MeshStandardMaterial({ color: 0xfff4e2, roughness: 0.5 });
+    const lip = new T.MeshStandardMaterial({ color: 0xefe7d8, roughness: 0.5 });
     for (const p of L.profiles) {
       const pos = [];
       for (const { verts, faces } of prisms(p))
@@ -140,7 +140,7 @@ export class View {
     // Батуты
     this.tramps = L.trampolines.map(t => {
       const [x, y, z] = t.at;
-      const rim = add(new T.TorusGeometry(t.r, 0.16, 10, 40).rotateX(Math.PI / 2), this.mat(0xfff4e2), x, y + 0.04, z);
+      const rim = add(new T.TorusGeometry(t.r, 0.16, 10, 40).rotateX(Math.PI / 2), this.mat(0xefe7d8), x, y + 0.04, z);
       rim.castShadow = false;
       const m = add(new T.CylinderGeometry(t.r, t.r, 0.08, 40), this.mat(SUN), x, y + 0.03, z, false);
       const dot = new T.Mesh(new T.RingGeometry(t.r * 0.35, t.r * 0.5, 32).rotateX(-Math.PI / 2), this.mat(RED));
@@ -166,19 +166,19 @@ export class View {
     });
 
     const [sx, , sz] = L.sweeper.at;
-    add(new T.CylinderGeometry(0.55, 0.7, 1.4, 24), this.mat(0x2747b0), sx, 0.7, sz);
+    add(new T.CylinderGeometry(0.55, 0.7, 1.4, 24), this.mat(0x566a8f), sx, 0.7, sz);
     this.sweeper = add(new T.BoxGeometry(L.sweeper.length, 0.7, 0.6), new T.MeshStandardMaterial({
-      map: paint(512, 32, g => { for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#fff4e2' : '#d83a3a'; g.fillRect(i * 51.2, 0, 52, 32); } }), roughness: 0.5,
+      map: paint(512, 32, g => { for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#e9dfce' : '#b0675f'; g.fillRect(i * 51.2, 0, 52, 32); } }), roughness: 0.5,
     }));
 
     const crateTex = paint(128, 128, g => {
-      g.fillStyle = '#e9b872'; g.fillRect(0, 0, 128, 128);
-      g.strokeStyle = '#a86a2c'; g.lineWidth = 14; g.strokeRect(7, 7, 114, 114);
+      g.fillStyle = '#c9aa80'; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = '#94724f'; g.lineWidth = 14; g.strokeRect(7, 7, 114, 114);
       g.lineWidth = 10; g.beginPath(); g.moveTo(10, 10); g.lineTo(118, 118); g.stroke();
     });
     const geo = {
       crate: [new T.BoxGeometry(1.2, 1.2, 1.2), new T.MeshStandardMaterial({ map: crateTex, roughness: 0.8 })],
-      pin: [new T.LatheGeometry([[0, -0.8], [0.26, -0.8], [0.34, -0.35], [0.16, 0.3], [0.21, 0.6], [0.13, 0.78], [0, 0.82]].map(p => new T.Vector2(...p)), 18), this.mat(0xfffaf0)],
+      pin: [new T.LatheGeometry([[0, -0.8], [0.26, -0.8], [0.34, -0.35], [0.16, 0.3], [0.21, 0.6], [0.13, 0.78], [0, 0.82]].map(p => new T.Vector2(...p)), 18), this.mat(0xf3ede1)],
       beach: [new T.SphereGeometry(1.5, 32, 20), new T.MeshStandardMaterial({ map: ballTexture(), roughness: 0.4 })],
     };
     this.props = arena.props.map(b => {
@@ -193,7 +193,7 @@ export class View {
 
     this.ball = add(new T.SphereGeometry(L.BALL_R, 48, 32), new T.MeshStandardMaterial({ map: ballTexture(), roughness: 0.32 }));
 
-    const sg = starShape(), sm = new T.MeshStandardMaterial({ color: 0xfff2b0, emissive: 0xffb300, emissiveIntensity: 0.75, roughness: 0.3 });
+    const sg = starShape(), sm = new T.MeshStandardMaterial({ color: 0xf0dfa8, emissive: 0xc99a3c, emissiveIntensity: 0.75, roughness: 0.3 });
     this.stars = L.stars.map(p => add(sg, sm, ...p));
 
     // Метка под мячом в полёте: видно, куда он упадёт
