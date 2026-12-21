@@ -129,6 +129,7 @@ export class Arena {
     this.air = 0;
     this.kicked = null;
     this.jumpBuffer = 0;
+    this.boosted = 0;
   }
 
   jump() { this.jumpBuffer = 0.12; }
@@ -194,6 +195,7 @@ export class Arena {
       }
     });
 
+    this.boosted -= STEP;
     L.boosters.forEach((t, i) => {
       const dx = b.position.x - t.at[0], dz = b.position.z - t.at[2];
       if (Math.abs(dx) < 1.7 && Math.abs(dz) < 1.7 && b.position.y < 1) {
@@ -201,7 +203,8 @@ export class Arena {
         if (along < t.v) {
           v.x = ux * t.v; v.z = uz * t.v;
           b.angularVelocity.set(uz * t.v / L.BALL_R, 0, -ux * t.v / L.BALL_R);
-          this.emit('boost', { i });
+          if (this.boosted <= 0) this.emit('boost', { i });
+          this.boosted = 0.4; // один звук на проезд, а не на каждый шаг
         }
       }
     });
