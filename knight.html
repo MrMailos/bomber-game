@@ -48,7 +48,7 @@ h1{margin:0 0 8px;font-size:30px}h2{margin:0 0 8px;font-size:24px}h3{margin:12px
 import * as THREE from 'three';
 const $ = id => document.getElementById(id);
 const R = new THREE.WebGLRenderer({ antialias: true }); R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(innerWidth, innerHeight); document.body.prepend(R.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0c1c); scene.fog = new THREE.Fog(0x0a0c1c, 22, 60);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0c1c); scene.fog = new THREE.Fog(0x0a0c1c, 30, 80);
 const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 200);
 addEventListener('resize', () => { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
 scene.add(new THREE.HemisphereLight(0x8a9cff, 0x2a1a10, 0.95));
@@ -73,11 +73,13 @@ const COST = [10, 20, 35, 55, 80];
 
 // ---------- текстури й матеріали ----------
 function cvTex(w, h, fn, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; return t; }
-const floorT = cvTex(256, 256, (g, w, h) => { g.fillStyle = '#3a3848'; g.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const s = 40 + Math.random() * 25 | 0; g.fillStyle = `rgb(${s + 10},${s + 8},${s + 22})`; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58); } }, 6, 4.5);
-const wallT = cvTex(256, 128, (g, w, h) => { g.fillStyle = '#221c2a'; g.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) { const s = 50 + Math.random() * 30 | 0; g.fillStyle = `rgb(${s + 14},${s},${s + 6})`; g.fillRect(x * 56 + (y % 2) * 28 - 20, y * 32 + 2, 52, 28); } }, 3, 1.5);
+const floorT = cvTex(256, 256, (g, w, h) => { g.fillStyle = '#3a3848'; g.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const s = 40 + Math.random() * 25 | 0; g.fillStyle = `rgb(${s + 10},${s + 8},${s + 22})`; g.fillRect(x * 64 + 3, y * 64 + 3, 58, 58); } }, 10, 7.5);
+const wallT = cvTex(256, 128, (g, w, h) => { g.fillStyle = '#221c2a'; g.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) { const s = 50 + Math.random() * 30 | 0; g.fillStyle = `rgb(${s + 14},${s},${s + 6})`; g.fillRect(x * 56 + (y % 2) * 28 - 20, y * 32 + 2, 52, 28); } }, 5, 1.5);
 const matFloor = { start: M(0xffffff, { map: floorT }), fight: M(0xffffff, { map: floorT }), chest: M(0xfff0c0, { map: floorT }), boss: M(0xffb0b8, { map: floorT }) };
 const matWall = M(0xffffff, { map: wallT }), matCol = M(0x6a6478), matPlat = M(0x4a4058), matPlatTop = M(0x8a7a9a), matBar = M(0x8a8a9a, { metalness: 0.8, roughness: 0.3 });
 const matWood = M(0x7a4a22), matGold = M(0xffc83a, { metalness: 0.8, roughness: 0.3 }), matFlame = new THREE.MeshBasicMaterial({ color: 0xffa030 });
+const crateT = cvTex(128, 128, (g, w, h) => { g.fillStyle = '#9a6a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a4e26'; for (let i = 0; i < 4; i++) g.fillRect(0, i * 32 + 14, w, 4); g.strokeStyle = '#5a3414'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); g.beginPath(); g.moveTo(8, 8); g.lineTo(w - 8, h - 8); g.stroke(); }, 1, 1);
+const matCrate = M(0xffffff, { map: crateT });
 const barGeo = new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6), flameGeo = new THREE.SphereGeometry(0.2, 8, 6);
 
 // ---------- моделі ----------
@@ -147,21 +149,24 @@ function mkClock() {
 function hpBar() { const g = new THREE.Group(); const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.14), new THREE.MeshBasicMaterial({ color: 0x220000, depthTest: false })); const fg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.14), new THREE.MeshBasicMaterial({ color: 0xff3040, depthTest: false })); fg.position.z = 0.001; g.add(bg); g.add(fg); bg.renderOrder = 9; fg.renderOrder = 10; g.userData.fg = fg; return g; }
 
 // ---------- підземелля ----------
-const RW = 24, RD = 18, WT = 0.6, WH = 5, DOOR = 4;
+const RW = 40, RD = 30, WT = 0.6, WH = 5.5, DOOR = 4;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 let world = null, D = null, OBS = [];
 const flames = [];
 const C = (x, z, r = 0.8) => ({ t: 'c', x, z, r, h: WH - 0.4 });
 const B = (x, z, hw, hd, h) => ({ t: 'b', x, z, hw, hd, h });
-const TPL = [
-  () => [C(-6, -4), C(6, -4), C(-6, 4), C(6, 4)],
-  () => [B(-6, 0, 2, 1.5, 1.2), B(6, 0, 2, 1.5, 1.2), C(0, -3.5), C(0, 3.5)],
-  () => [B(0, 0, 3, 2, 1.2), C(-7, -5), C(7, -5), C(-7, 5), C(7, 5)],
-  () => [B(-5, -3.5, 3, 0.4, 1.4), B(5, 3.5, 3, 0.4, 1.4), C(-5, 3.5), C(5, -3.5)],
-  () => { const a = []; for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2 + Math.PI / 6; a.push(C(Math.cos(t) * 6, Math.sin(t) * 4.2)); } return a; },
-  () => [B(-6.5, -4.5, 1.5, 1.5, 1.2), B(6.5, 4.5, 1.5, 1.5, 1.2), B(-6.5, 4.5, 1.5, 1.5, 2.4), B(6.5, -4.5, 1.5, 1.5, 2.4), C(0, 0, 1.1)],
-  () => [B(-3, 0, 0.5, 3, 2.0), B(3, 0, 0.5, 3, 2.0), C(-8, -5), C(8, 5), B(0, -5, 1.5, 1.2, 1.2), B(0, 5, 1.5, 1.2, 1.2)],
-];
+function genLayout(type, avoid) {
+  const out = [], hx = RW / 2 - WT - 2.2, hz = RD / 2 - WT - 2.2;
+  const lane = (x, z, m) => (Math.abs(x) < 3.5 + m && Math.abs(z) > hz - 5) || (Math.abs(z) < 3.5 + m && Math.abs(x) > hx - 5);
+  const free = (x, z, r) => { if (lane(x, z, r) || Math.hypot(x, z) < 5 + r) return false; for (const a of avoid) if (Math.hypot(x - a[0], z - a[1]) < a[2] + r) return false; for (const o of out) if (Math.hypot(x - o.x, z - o.z) < (o.br || o.r || 1) + r + 1.6) return false; return true; };
+  const tryPut = (r, mk) => { for (let i = 0; i < 40; i++) { const x = rnd(-hx + r, hx - r), z = rnd(-hz + r, hz - r); if (free(x, z, r)) { const o = mk(x, z); o.br = o.t === 'c' ? o.r : Math.hypot(o.hw, o.hd); out.push(o); return o; } } return null; };
+  const nc = type === 'start' ? 5 : 7 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < nc; i++) { const r = rnd(0.65, 1.15); tryPut(r, (x, z) => C(x, z, r)); }
+  const ncr = type === 'boss' ? 4 : 5 + Math.floor(Math.random() * 5);
+  for (let i = 0; i < ncr; i++) { const big = Math.random() < 0.35; tryPut(big ? 2.2 : 1.1, (x, z) => { if (big) { const s = Math.random() < 0.5 ? 1 : -1; out.push(Object.assign(B(x + s * 1.45, z, 0.7, 0.7, 1.4), { crate: 1, br: 1 })); return Object.assign(B(x, z, 0.7, 0.7, 2.8), { crate: 2 }); } return Object.assign(B(x, z, 0.7, 0.7, 1.4), { crate: 1 }); }); }
+  if (type !== 'boss') { const np = Math.floor(Math.random() * 3); for (let i = 0; i < np; i++) { const lw = rnd(2.5, 4.5), ld = rnd(1, 1.8), rot = Math.random() < 0.5; tryPut(Math.max(lw, ld) + 0.5, (x, z) => B(x, z, rot ? ld : lw, rot ? lw : ld, rnd(1.1, 1.6))); } }
+  return out;
+}
 function addOb(o) { o.br = o.t === 'c' ? o.r : Math.hypot(o.hw, o.hd); if (o.on === undefined) o.on = true; OBS.push(o); return o; }
 function genDungeon() {
   const N = 10 + Math.floor(Math.random() * 3), rooms = new Map(), list = [], key = (x, z) => x + ',' + z;
@@ -202,10 +207,12 @@ function buildRoom(r) {
     }
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const f = new THREE.Mesh(flameGeo, matFlame); f.position.set(cx + sx * RW / 4, 3.2, cz + sz * (RD / 2 - WT - 0.15)); g.add(f); flames.push(f); const t = box(0.15, 0.6, 0.15, matWood); t.position.set(cx + sx * RW / 4, 2.75, cz + sz * (RD / 2 - WT - 0.15)); g.add(t); }
-  const tpl = (r.type === 'start' || r.type === 'boss' || r.type === 'chest') ? TPL[0] : pick(TPL);
-  for (const o of tpl()) {
+  let avoid = [];
+  if (r.type === 'boss') { const k = Object.keys(r.nb)[0].split(',').map(Number); avoid.push([-k[0] * (RW / 2 - 3.5), -k[1] * (RD / 2 - 3.2), 4.5]); }
+  for (const o of genLayout(r.type, avoid)) {
     o.x += cx; o.z += cz; let m;
     if (o.t === 'c') { m = new THREE.Mesh(new THREE.CylinderGeometry(o.r, o.r * 1.12, o.h, 12), matCol); m.position.set(o.x, o.h / 2, o.z); }
+    else if (o.crate) { m = new THREE.Group(); for (let i = 0; i < o.crate; i++) { const c = box(1.4, 1.4, 1.4, matCrate); c.position.y = 0.7 + i * 1.4; c.rotation.y = i ? rnd(-0.25, 0.25) : 0; m.add(c); } m.position.set(o.x, 0, o.z); }
     else { m = box(o.hw * 2, o.h, o.hd * 2, matPlat); m.position.set(o.x, o.h / 2, o.z); const top = box(o.hw * 2 + 0.1, 0.12, o.hd * 2 + 0.1, matPlatTop); top.position.y = o.h / 2; m.add(top); }
     g.add(m); addOb(o);
   }
@@ -308,13 +315,13 @@ function freeSpot(r, minD) { for (let i = 0; i < 50; i++) { const x = r.cx + rnd
 function spawnEnemy(k, r, pos) {
   const d = EDEF[k], mul = k === 'boss' ? 1 : 1 + 0.18 * r.d;
   const m = k === 'scroll' ? mkScroll() : k === 'clock' ? mkClock() : mkSlender(); world.add(m); const bar = hpBar(); world.add(bar);
-  const e = { k, room: r, x: pos.x, z: pos.z, y: d.fly ? 2.4 : 0, hp: d.hp * mul, max: d.hp * mul, spd: d.spd, rad: d.rad, m, bar, atk: rnd(0.8, 1.8), cAtk: 0, hit: 0, burn: 0, burnD: 0, slow: 0, kx: 0, kz: 0, ph: rnd(0, 6), dive: 0, dvx: 0, dvz: 0, chT: 0, cvx: 0, cvz: 0, bCd: 0, sc: k === 'boss' ? 2.1 : k === 'slender' ? 0.9 : 1, dmul: 1 + 0.1 * r.d };
+  const e = { k, room: r, x: pos.x, z: pos.z, y: d.fly ? 2.4 : 0, hp: d.hp * mul, max: d.hp * mul, spd: d.spd, rad: d.rad, m, bar, atk: rnd(0.8, 1.8), cAtk: 0, hit: 0, burn: 0, burnD: 0, slow: 0, kx: 0, kz: 0, ph: rnd(0, 6), gy: 0, vy: 0, onG: true, dive: 0, dvx: 0, dvz: 0, chT: 0, cvx: 0, cvz: 0, bCd: 0, sc: k === 'boss' ? 2.1 : k === 'slender' ? 0.9 : 1, dmul: 1 + 0.1 * r.d };
   enemies.push(e); burst(e.x, 1, e.z, 0x8a5aff, 10, 4); return e;
 }
 function spawnRoom(r) {
   if (r.type === 'boss') { const p = freeSpot(r, 8); spawnEnemy('boss', r, p); $('boss').style.display = 'block'; say('СЛЕНДЕР-ВЕЛЕТЕНЬ!', '#ff4a6a'); tone(80, 1.0, 'sawtooth', 0.12, 40); return; }
-  const n = r.type === 'chest' ? 2 + Math.floor(r.d / 2) : Math.min(11, 4 + Math.round(r.d * 1.2));
-  const sl = Math.min(3, 1 + Math.floor(r.d / 2)), cl = r.d >= 1 ? Math.min(3, 1 + Math.floor(r.d / 3)) : 0;
+  const n = r.type === 'chest' ? 2 + Math.floor(r.d / 3) : Math.min(8, 3 + Math.round(r.d * 0.8));
+  const sl = Math.min(3, 1 + Math.floor(r.d / 2)), cl = r.d >= 1 ? Math.min(2, 1 + Math.floor(r.d / 4)) : 0;
   for (let i = 0; i < n; i++) spawnEnemy(i < sl ? 'slender' : i < sl + cl ? 'clock' : 'scroll', r, freeSpot(r, 6));
 }
 function hitEnemy(e, dmg, o = {}) {
@@ -427,7 +434,7 @@ function update(dt) {
   if (phase !== 'play') { camUpdate(dt); return; }
   runT += dt; PL.swCd -= dt; PL.fiCd -= dt; PL.iT -= dt; PL.slideCd -= dt; PL.wallT -= dt; PL.wjCd -= dt; PL.jumpQ -= dt; PL.slideQ -= dt;
   PL.hp = Math.min(PL.maxHp, PL.hp + S.regen * dt);
-  if (mouseL) swordAtk(); if (mouseR) fireAtk();
+  if (mouseL || keys.ControlLeft || keys.ControlRight) swordAtk(); if (mouseR || keys.AltLeft || keys.AltRight) fireAtk();
   if (keys.ArrowLeft) yaw += dt * 2.2; if (keys.ArrowRight) yaw -= dt * 2.2;
   // рух
   const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
@@ -448,7 +455,7 @@ function update(dt) {
   if (c.hit && !PL.onG) { PL.wallT = 0.2; PL.wnx = c.nx; PL.wnz = c.nz; }
   if (PL.y <= c.ground) { if (!PL.onG && PL.vy < -12) burst(PL.x, c.ground + 0.1, PL.z, 0x8a8a9a, 6, 3); PL.y = c.ground; PL.vy = 0; PL.onG = true; } else if (PL.y > c.ground + 0.05) PL.onG = false;
   if (ml > 0 && PL.slideT <= 0) { let d = Math.atan2(-mx, -mz) - PL.face; d = Math.atan2(Math.sin(d), Math.cos(d)); PL.face += d * Math.min(1, dt * 12); }
-  if (PL.swT >= 0 || mouseR) PL.face = yaw;
+  if (PL.swT >= 0 || mouseR || keys.AltLeft || keys.AltRight) PL.face = yaw;
   // кімнати
   const r = curRoom();
   if (r) { r.visited = true;
@@ -478,8 +485,10 @@ function updEnemies(dt, t) {
     if (e.burn > 0) { e.burn -= dt; e.hp -= e.burnD * dt; if (Math.random() < 0.3) burst(e.x, e.y + eh(e), e.z, 0xff7a20, 1, 2); if (e.hp <= 0) { killEnemy(e); continue; } }
     const sp = e.spd * (e.slow > 0 ? 0.5 : 1); let mx = 0, mz = 0;
     if (e.k === 'slender') {
-      if (d > 1.3) { mx = dx / d * sp; mz = dz / d * sp; } e.y = 0.3 + 0.2 * Math.sin(t * 2 + e.ph);
-      if (d < 1.9 && PL.y < 2.6 && e.atk <= 0) { e.atk = 1.1; hurt(14 * e.dmul); }
+      if (d > 1.3) { mx = dx / d * sp; mz = dz / d * sp; }
+      if (e.onG && ((PL.y > e.gy + 0.8 && d < 6) || (e.blk && Math.random() < dt * 4))) { e.vy = 9.5; e.onG = false; }
+      e.y = e.gy + 0.3 + 0.2 * Math.sin(t * 2 + e.ph);
+      if (d < 1.9 && Math.abs(PL.y - e.gy) < 1.8 && e.atk <= 0) { e.atk = 1.1; hurt(14 * e.dmul); }
       const s2 = d < 2.6 ? Math.sin(t * 10) * 0.8 : 0.2 * Math.sin(t * 2); e.m.userData.arms[0].rotation.x = -0.4 - s2; e.m.userData.arms[1].rotation.x = -0.4 + s2; e.m.rotation.y = Math.atan2(-dx, -dz) + Math.PI;
     } else if (e.k === 'scroll') {
       e.ph += dt;
@@ -506,7 +515,8 @@ function updEnemies(dt, t) {
       $('boss').querySelector('i').style.width = Math.max(0, e.hp / e.max * 100) + '%';
     }
     e.x += (mx + e.kx) * dt; e.z += (mz + e.kz) * dt; const kd = Math.exp(-6 * dt); e.kx *= kd; e.kz *= kd;
-    collide(e, e.rad, e.y + 0.1);
+    if (e.k === 'slender') { e.vy -= 25 * dt; e.gy += e.vy * dt; const cc = collide(e, e.rad, e.gy); e.blk = cc.hit; if (e.gy <= cc.ground) { e.gy = cc.ground; e.vy = 0; e.onG = true; } else if (e.gy > cc.ground + 0.05) e.onG = false; }
+    else collide(e, e.rad, e.y + 0.1);
     const r = e.room; e.x = clamp(e.x, r.cx - RW / 2 + WT + e.rad, r.cx + RW / 2 - WT - e.rad); e.z = clamp(e.z, r.cz - RD / 2 + WT + e.rad, r.cz + RD / 2 - WT - e.rad);
   }
   for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) { const a = enemies[i], b = enemies[j]; if (a.dead || b.dead) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = a.rad + b.rad; if (d < m && d > 0.001) { const k = (m - d) / d * 0.5; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; } }
@@ -607,7 +617,7 @@ function showMenu() {
   phase = 'menu'; setHUD(false); exitPL();
   show(`<div class="card"><h1>⚔️ ЛИЦАР ВОВА</h1><div class="q" style="text-align:center">Підземелля · рогалік</div>
   <div class="q">Пробийся крізь випадкове підземелля, прокачуйся, збирай лут і врятуй принцесу від Слендера-велетня.</div>
-  <div class="q">🎮 <b>WASD</b> — бігти · <b>Shift</b> — спринт · <b>C</b> — підкат · <b>Пробіл</b> — стрибок (біля стіни чи колони — відштовхування)<br>🖱 <b>Ліва</b> — меч · <b>Права</b> — фаєрбол · мишка — камера · <b>Tab</b> — персонаж</div>
+  <div class="q">🎮 <b>WASD</b> — бігти · <b>Shift</b> — спринт · <b>C</b> — підкат · <b>Пробіл</b> — стрибок (біля стіни чи колони — відштовхування)<br>⚔️ <b>Ctrl</b> — меч · 🔥 <b>Alt</b> — фаєрбол (можна й мишкою: ліва/права) · мишка — камера · <b>Tab</b> — персонаж</div>
   <div class="big">💎 Кристали: <b>${meta.cr}</b>${meta.best ? ` · Рекорд: <b>${meta.best.toFixed(0)} с</b>` : ''}</div>
   <button id="go">Грати</button><button class="alt" id="sh">💎 Майстерня</button></div>`);
   $('go').addEventListener('click', () => { ac(); newRun(); setHUD(true); resume(); say('Врятуй принцесу!', '#ffd24a'); });
@@ -631,13 +641,15 @@ function showEnd(won, nb) {
 // ---------- ввід ----------
 let mouseL = false, mouseR = false;
 addEventListener('keydown', e => {
-  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+  if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'AltLeft', 'AltRight'].includes(e.code) || e.ctrlKey || e.altKey) e.preventDefault();
+  if (e.code.startsWith('Control') || e.code.startsWith('Alt')) ac();
   if (e.repeat) { keys[e.code] = true; return; } keys[e.code] = true;
   if (e.code === 'Space') PL.jumpQ = 0.15; if (e.code === 'KeyC') PL.slideQ = 0.15;
   if (e.code === 'KeyJ') swordAtk(); if (e.code === 'KeyK') fireAtk();
   if (e.code === 'Tab') { if (phase === 'play') openInv(); else if (phase === 'inv') resume(); }
 });
-addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code.startsWith('Alt')) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (phase === 'play' || phase === 'inv' || phase === 'level') { e.preventDefault(); e.returnValue = ''; } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseL = mouseR = false; });
 R.domElement.addEventListener('mousedown', e => { if (phase !== 'play') return; ac(); if (!document.pointerLockElement) { lockPL(); return; } if (e.button === 0) { mouseL = true; swordAtk(); } if (e.button === 2) { mouseR = true; fireAtk(); } });
 addEventListener('mouseup', e => { if (e.button === 0) mouseL = false; if (e.button === 2) mouseR = false; });
