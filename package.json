@@ -1,0 +1,12 @@
+{
+  "name": "ball-arena",
+  "version": "1.0.0",
+  "description": "3D-игра: физический мяч на арене с рампами и трамплинами",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test"
+  },
+  "devDependencies": { "cannon-es": "0.20.0" }
+}

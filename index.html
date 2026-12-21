@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Мяч на арене</title>
+<meta name="claude:search" content="Трёхмерная игра про мяч с реалистичной физикой. Игрок катает мяч по терракотовой арене с синими рампами и жёлтыми батутами, прыгает и собирает 12 звёзд на время. Управление джойстиком на телефоне или клавиатурой. Похоже на Marble Blast, шарик, скейтпарк.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@500;700&family=Unbounded:wght@700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#14235c;--sun:#ffd23f;--clay:#e2603a;--paper:#fffaf0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fd6e8;color:var(--ink);font:500 16px/1.45 "Golos Text",system-ui,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+h1,.num{font-family:Unbounded,"Golos Text",sans-serif;font-weight:700}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:700 16px "Golos Text",system-ui,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:14px;min-width:48px;min-height:48px;padding:0 14px;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button svg{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:12px 12px auto;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#score{background:var(--ink);color:#fff;border-radius:14px;padding:0 16px;height:48px;display:flex;gap:16px;align-items:center;margin-right:auto;font-size:15px;font-variant-numeric:tabular-nums}
+#score b{color:var(--sun);font:inherit}
+#hud button{pointer-events:auto;padding:0 12px}
+#jump{position:fixed;right:24px;bottom:32px;width:96px;height:96px;border-radius:50%;background:var(--sun);font-size:16px;padding:0;box-shadow:0 6px 0 #c9971a}
+#jump:active{transform:translateY(4px);box-shadow:0 2px 0 #c9971a}
+#stick{position:fixed;left:28px;bottom:36px;width:116px;height:116px;border-radius:50%;border:3px solid #fff;background:#14235c4d;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#fff}
+.keys #stick,.keys #jump{display:none}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:var(--sun);border-radius:12px;padding:8px 16px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#panel{position:fixed;inset:0;display:grid;place-items:end center;padding:16px;background:linear-gradient(#14235c00 25%,#14235ccc)}
+#card{width:min(460px,100%);max-height:100%;overflow:auto;background:var(--paper);border-radius:24px;padding:24px;margin-bottom:min(6vh,48px)}
+h1{margin:0 0 8px;font-size:clamp(28px,8vw,40px);line-height:1.05}
+#card p{margin:0 0 14px}
+#card ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:6px;font-size:15px}
+#card li::before{content:"";display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--c);margin-right:10px}
+#go{width:100%;min-height:56px;background:var(--clay);background:#c9471f;color:#fff;font-size:18px}
+</style>
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+"cannon-es":"https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+}}
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="score" class="num"><span><b id="got">0</b>/<span id="all">12</span></span><span id="clock">0:00.0</span></div>
+  <button id="mute" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M17 9q2 3 0 6M20 6q4 6 0 12"/></svg></button>
+  <button id="again" aria-label="Начать заново"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M5 4v5h5"/></svg></button>
+</div>
+<div id="toast" role="status"></div>
+<div id="stick"><div id="knob"></div></div>
+<button id="jump">Прыжок</button>
+<div id="panel"><div id="card">
+  <h1 id="title">Мяч на арене</h1>
+  <p id="text">Соберите 12 звёзд как можно быстрее. Мяч набирает ход не сразу, так что разгоняйтесь заранее.</p>
+  <ul id="legend">
+    <li style="--c:#ffd23f">Жёлтые батуты подбрасывают вверх</li>
+    <li style="--c:#2f55d4">С синих рамп можно взлететь</li>
+    <li style="--c:#19b89a">Бирюзовые стрелки разгоняют</li>
+  </ul>
+  <p id="how"></p>
+  <button id="go">Играть</button>
+</div></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
