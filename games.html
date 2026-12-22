@@ -29,14 +29,14 @@ const links=[...document.querySelectorAll('.grid a')], base=links.map(a=>a.getAt
 function stamp(){try{return localStorage.getItem('gv')||''}catch(e){return ''}}
 function apply(){const v=stamp();links.forEach((a,i)=>a.setAttribute('href',base[i]+(v?'?v='+v:'')))}
 apply();
-const SEQ=['vova','horror','city','vova','vova'];let pos=0,open=false;
+const SEQ=[0,1,2,0,0];let pos=0,open=false;
 try{localStorage.removeItem('gopen')}catch(e){}
 const locked=links.filter(a=>a.dataset.lock);
 function lock(){locked.forEach(a=>a.classList.toggle('locked',!open))}
 lock();
 locked.forEach(a=>a.addEventListener('click',e=>{
   if(open)return; e.preventDefault();
-  const k=a.dataset.lock;
+  const k=locked.indexOf(a);
   if(k===SEQ[pos])pos++;else pos=(k===SEQ[0])?1:0;
   if(pos===SEQ.length){open=true;pos=0;lock()}
 }));
