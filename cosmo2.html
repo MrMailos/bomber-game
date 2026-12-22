@@ -317,14 +317,14 @@ for (const c of [0xb15cff, 0xff3fa8, 0x4f7bff]) {
   const l = new THREE.PointLight(c, 1.25, 60, 1.6); l.position.set(0, 9, 0); scene.add(l); neonLights.push(l);
 }
 // --- прожектор, що завжди світить на фигуристку ---
-const followSpot = new THREE.SpotLight(0xfff6e8, 2.2, 60, 0.32, 0.55, 0); followSpot.position.set(0, 22, 6); scene.add(followSpot); scene.add(followSpot.target);
+const followSpot = new THREE.SpotLight(0xfff6e8, 1.1, 60, 0.3, 0.6, 0); followSpot.position.set(0, 22, 6); scene.add(followSpot); scene.add(followSpot.target);
 const followBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 3.4, 22, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 followBeam.frustumCulled = false; scene.add(followBeam);
-const followPool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+const followPool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
 followPool.position.y = 0.06; followPool.renderOrder = 2; followPool.frustumCulled = false; scene.add(followPool);
 function updateFollowSpot(px, pz, show) {
   followSpot.position.set(px + 4, 22, pz + 6); followSpot.target.position.set(px, 0, pz); followSpot.target.updateMatrixWorld();
-  followBeam.visible = followPool.visible = show; followSpot.intensity = show ? 2.2 : 0;
+  followBeam.visible = followPool.visible = show; followSpot.intensity = show ? 1.1 : 0;
   followBeam.position.set(px + 2, 11, pz + 3); followBeam.lookAt(px + 4, 22, pz + 6); followBeam.rotateX(Math.PI / 2);
   followPool.position.x = px; followPool.position.z = pz;
 }
