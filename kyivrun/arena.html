@@ -21,6 +21,20 @@ canvas{display:block}
 .tag{font-size:22px!important;font-weight:800;color:#ffd24a;margin:14px 0!important}.keys{font-size:12px!important;opacity:.75}.stats{margin:8px 0;font-size:16px}.rec{color:#9bff9b}
 .quest{font-size:22px;font-weight:800;line-height:1.3;margin:14px 0;color:#fff;text-align:left}.small{font-size:13px!important;opacity:.7}.mini{background:#3b2a63;color:#fff;border:1px solid #c34bff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;margin:4px}input#codeIn{width:96px;font-size:16px;text-transform:uppercase;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:4px}
 input#nickIn{width:130px;font-size:18px;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:5px}button.big.alt{background:#4b9cff}.lbBox{margin:8px 0;font-size:14px}.lbT{font-weight:800;color:#ffd24a;margin-bottom:4px}table.lb{margin:0 auto;border-collapse:collapse;font-size:15px}table.lb td{padding:2px 9px;text-align:left}table.lb tr.me{background:rgba(255,210,74,.25);font-weight:800}.lbDel{cursor:pointer;font-size:14px;padding:0 4px;white-space:nowrap}
+#wardBtn{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:84px;padding:10px 4px;border-radius:16px;border:2px solid #ff9be0;background:linear-gradient(#b0479a,#5e1f57);color:#fff;font-weight:800;font-size:13px;line-height:1.25;cursor:pointer;box-shadow:0 0 16px rgba(255,111,207,.5);z-index:9}
+#wardBtn::first-line{font-size:30px}
+#wardrobe{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;background:#140c26}
+#wrView{position:relative;flex:1 1 48%;min-height:0;background:radial-gradient(ellipse at 50% 70%,#5a2a7a 0%,#2a1440 55%,#140c26 100%)}
+#wrCv{width:100%;height:100%;display:block;touch-action:none}
+#wrAw{position:absolute;left:10px;top:10px;font-size:13px;padding:6px 10px;border-radius:12px;border:1px solid #ffd24a;background:rgba(40,20,60,.75);color:#ffd24a;font-weight:700;cursor:pointer}#wrAw.on{background:#ffd24a;color:#2a0a24}
+#wrHint{position:absolute;right:10px;bottom:8px;font-size:11px;opacity:.55;pointer-events:none}
+#wrPanel{flex:1 1 52%;overflow:auto;padding:10px 14px 16px;background:#1f1536;border-top:2px solid #c34bff;text-align:center}
+#wrPanel h2{margin:2px 0 6px;color:#ff9be0;font-size:20px}.wrT{font-size:15px;margin:10px 0 4px;text-align:left;opacity:.95}.wrT small{opacity:.7;font-size:11px}
+.wrRow{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.wrC{background:#2f2150;color:#fff;border:2px solid rgba(195,75,255,.5);border-radius:12px;padding:8px 11px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.wrC.on{border-color:#fff;background:#6a2f9a;box-shadow:0 0 10px #c34bff}
+.wrC .sw{width:16px;height:16px;border-radius:50%;border:1px solid #888;display:inline-block}.wrC .acc{width:6px;height:16px;border-radius:3px;display:inline-block}
+.wrAwd{display:flex;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.06);border:2px solid transparent;border-radius:14px;padding:8px 10px;margin:8px 0;cursor:pointer}.wrAwd.on{border-color:#ffd24a}.wrAwd.lock{opacity:.6}
+@media (orientation:landscape){#wardrobe{flex-direction:row}#wrPanel{border-top:0;border-left:2px solid #c34bff;flex:0 0 min(46vw,430px)}}
 button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:11px 28px;font-weight:800;font-size:18px;cursor:pointer;margin-top:8px}
 #touchui{position:fixed;inset:0;pointer-events:none;z-index:4}
 #joyZone{position:absolute;left:0;top:0;width:58%;height:100%;pointer-events:auto}
@@ -215,11 +229,16 @@ function mkSkater(o) {
     body.push(Cy(0.18, o.kind === 'player' ? 0.7 : 0.5, 0.3, 14, 0, 0.82, 0, o.skirt));
     body.push(B(0.52, 0.1, 0.32, 0, 1.4, 0, o.skirt));
   } else body.push(B(0.46 * bw, 0.2, 0.3, 0, 0.85, 0, o.pants));
-  if (o.kind === 'player') { body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair)); body.push(B(0.38, 0.05, 0.38, 0, 1.38, 0, 0xffffff)); }
+  if (o.kind === 'player') { const hs = o.hs || 0;
+    if (hs === 0) body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair));
+    else if (hs === 1) body.push(B(0.38, 0.62, 0.1, 0, 1.42, -0.2, o.hair), B(0.06, 0.42, 0.3, -0.19, 1.56, -0.04, o.hair), B(0.06, 0.42, 0.3, 0.19, 1.56, -0.04, o.hair));
+    else if (hs === 2) body.push(B(0.14, 0.14, 0.12, 0, 1.78, -0.25, o.hair), B(0.12, 0.5, 0.12, 0, 1.5, -0.3, o.hair));
+    else body.push(B(0.1, 0.12, 0.12, -0.24, 1.74, -0.06, o.hair), B(0.1, 0.12, 0.12, 0.24, 1.74, -0.06, o.hair), B(0.09, 0.4, 0.09, -0.27, 1.5, -0.08, o.hair), B(0.09, 0.4, 0.09, 0.27, 1.5, -0.08, o.hair));
+    body.push(B(0.38, 0.05, 0.38, 0, 1.38, 0, o.belt || 0xffffff)); }
   if (hk) {
     body.push(B(0.42, 0.22, 0.42, 0, 1.8, 0, o.helmet), B(0.9, 0.18, 0.46, 0, 1.4, 0, o.shirt), B(0.4, 0.1, 0.44, 0, 1.15, 0, 0xf0f0f0));
   }
-  const leg = [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
+  const leg = o.boot !== undefined ? [B(0.17, 0.62, 0.2, 0, -0.31, 0, 0xf2d8c8), B(0.2, 0.26, 0.22, 0, -0.6, 0, o.boot), B(0.2, 0.12, 0.32, 0, -0.69, 0.05, o.boot), B(0.21, 0.04, 0.23, 0, -0.47, 0, o.accent), B(0.06, 0.07, 0.48, 0, -0.79, 0.05, o.blade)] : [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
   const arm = (sleeve) => [B(0.13, 0.6, 0.14, 0, -0.3, 0, hk ? sleeve : o.skin), B(0.13, 0.14, 0.14, 0, -0.62, 0, o.skin)];
   const armR = arm(o.shirt), armL = arm(o.shirt);
   if (hk) armR.push(B(0.05, 1.35, 0.06, 0.05, -0.75, 0.35, 0x8a6a3a, -0.95), B(0.05, 0.08, 0.32, 0.05, -1.3, 0.98, 0x222222));
@@ -370,7 +389,14 @@ const rr = (a, b) => a + SRR() * (b - a);
 const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
-const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418]];
+const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418], ['Бірюзовий', 0x18b6b0], ['Смарагдовий', 0x1f8a4c], ['Бордовий', 0x7a1530]];
+// --- роздягальня: ковзани (бренд × колір), фасон, зачіска ---
+const BRANDS = [{ n: 'Edea', blade: 0xd8dde6, accent: 0x1fb5c9 }, { n: 'Risport', blade: 0xe3c46a, accent: 0xd8262e }, { n: 'Jackson', blade: 0xb8c2d0, accent: 0x1b2f7a }];
+const BOOTC = [['Бежеві', 0xe3c9a3], ['Білі', 0xf7f7f9], ['Чорні', 0x18181c]];
+const HAIRS = ['Гулька', 'Розпущене', 'Хвіст', 'Хвостики'];
+const LOOK = { brand: 0, boot: 1, hair: 0, skirt: false };
+try { Object.assign(LOOK, JSON.parse(localStorage.getItem('cosmo_look') || '{}')); } catch (e) { }
+function saveLook() { try { localStorage.setItem('cosmo_look', JSON.stringify(LOOK)); } catch (e) { } }
 const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000; let goldOK = false, fireOK = false;
 const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
 let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
@@ -441,7 +467,8 @@ function updateEnergy(t) {
 function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
-  player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: dressShade(c, 0.9), skirt: c, pants: 0xffffff, scale: 1.15 });
+  const br = BRANDS[LOOK.brand] || BRANDS[0], top = LOOK.skirt && i !== GOLD && i !== FIRE ? (c === 0xf4f4f8 ? 0x1a1a1f : 0xf4f4f8) : dressShade(c, 0.9);
+  player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: LOOK.skirt ? c : 0xffffff });
   if (i === GOLD) addWings(player); if (i === FIRE) addWings(player, true);
   scene.add(player.group);
   if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
@@ -580,16 +607,15 @@ function showMenu() {
     <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
     <div class="quest">3️⃣ Тікай від червоного хокеїста й від машини</div>
     <div class="stats">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false"></div>
-    <div class="stats">Плаття: <span id="dressRow"></span><div id="goldNote"></div></div>
+    <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b> праворуч</div>
     <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
     <div class="stats small" id="mpNote">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
-    <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
+    <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="wardBtn">👗<br>Роздя&shy;гальня</button>`;
+  $('wardBtn').addEventListener('click', () => { saveNick(); openWardrobe(); });
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
   renderDressRow(); checkGold();
   nk.addEventListener('change', () => { saveNick(); checkGold(); }); nk.addEventListener('input', () => { clearTimeout(nk._t); nk._t = setTimeout(() => { saveNick(); checkGold(); }, 600); });
-  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; if (+i === FIRE && !fireOK) return;
-  if (+i === GOLD && !goldOK) { const nt = $('goldNote'); if (nt) { nt.textContent = '🔒 Нагорода за 20 000 очок'; nt.style.color = '#ff9a9a'; setTimeout(() => nt.style.color = '', 1500); } return; } wantGold = +i === GOLD; wantFire = +i === FIRE; applyDress(+i); renderDressRow(); });
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; startRound(); });
@@ -1696,5 +1722,138 @@ function onRoundEnd() { if (RUN) return; const n = myNick(); lbSubmit(n, game.sc
 { const go = ev => { if (ev) ev.preventDefault(); if (game.mode !== 'play' && game.mode !== 'sort') return; if (typeof closeSort === 'function') closeSort(0, true); mpLeave(); if (RUN) { const sc = Math.floor(game.score / 2); game.mode = 'end'; runExit(sc); return; } showMenu(); }; const hb = $('btnHome'); hb.addEventListener('click', go); hb.addEventListener('touchstart', go, { passive: false }); }
 Object.assign(window.__dbg, { net, hunter });
 showMenu();
+
+// ================= Роздягальня: детальна фігуристка на п'єдесталі =================
+const WR = { open: false, el: null, r: null, scene: null, cam: null, fig: null, rot: 0.4, drag: null, auto: true, raf: 0, aw: false };
+const REG_DRESS = [4, 0, 1, 5, 9, 10, 11, 6, 3, 2];
+function wrStd(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0 }, o || {})); }
+function wrBuildFigure() {
+  const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE;
+  const col = DRESSES[di][1], br = BRANDS[LOOK.brand] || BRANDS[0], boot = (BOOTC[LOOK.boot] || BOOTC[1])[1];
+  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(0xe0b85a, { roughness: 0.5 });
+  const dressM = wrStd(col, { roughness: award ? 0.3 : 0.45, metalness: di === GOLD ? 0.55 : 0.05, side: THREE.DoubleSide });
+  const topCol = LOOK.skirt && !award ? (col === 0xf4f4f8 ? 0x1a1a1f : 0xf4f4f8) : col;
+  const topM = wrStd(topCol, { roughness: 0.45, metalness: di === GOLD ? 0.55 : 0.05 });
+  const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o; };
+  // ноги та ковзани
+  const bootM = wrStd(boot, { roughness: 0.35 }), accM = wrStd(br.accent, { roughness: 0.4 }), bladeM = wrStd(br.blade, { roughness: 0.2, metalness: 0.9 }), laceM = wrStd(boot === 0x18181c ? 0x9a9aa6 : 0xffffff);
+  for (const s of [-1, 1]) {
+    add(new THREE.CapsuleGeometry(0.1, 0.62, 6, 14), tights, s * 0.12, 1.02, 0);
+    add(new THREE.CapsuleGeometry(0.085, 0.52, 6, 14), tights, s * 0.12, 0.55, 0);
+    add(new THREE.CylinderGeometry(0.115, 0.125, 0.36, 20), bootM, s * 0.12, 0.27, 0.0);
+    add(new THREE.CapsuleGeometry(0.1, 0.2, 6, 14), bootM, s * 0.12, 0.13, 0.08, Math.PI / 2);
+    add(new THREE.BoxGeometry(0.17, 0.05, 0.12), wrStd(0x3a2a20), s * 0.12, 0.04, -0.08);
+    add(new THREE.TorusGeometry(0.118, 0.018, 8, 24), accM, s * 0.12, 0.44, 0, Math.PI / 2);
+    for (let k = 0; k < 4; k++) add(new THREE.BoxGeometry(0.1, 0.012, 0.01), laceM, s * 0.12, 0.17 + k * 0.065, 0.12 + (k < 1 ? 0.05 : 0));
+    const sh = new THREE.Shape(); sh.moveTo(-0.24, 0.02); sh.lineTo(0.2, 0.02); sh.quadraticCurveTo(0.31, 0.0, 0.29, -0.07); sh.lineTo(0.27, -0.03); sh.quadraticCurveTo(0.22, -0.06, 0.12, -0.065); sh.lineTo(-0.2, -0.065); sh.quadraticCurveTo(-0.26, -0.06, -0.24, 0.02);
+    const bl = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: false }), bladeM); bl.rotation.y = -Math.PI / 2; bl.position.set(s * 0.12 - 0.009, 0.02, 0.0); g.add(bl);
+    add(new THREE.BoxGeometry(0.03, 0.05, 0.03), bladeM, s * 0.12, 0.03, 0.12); add(new THREE.BoxGeometry(0.03, 0.05, 0.03), bladeM, s * 0.12, 0.03, -0.12);
+  }
+  // спідниця з воланами
+  const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.27 + t * t * 0.42 + (i === 10 ? 0.02 : 0), 1.55 - t * 0.42)); }
+  const sk = add(new THREE.LatheGeometry(pts, 48), dressM, 0, 0, 0);
+  const pa = sk.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x), k = (1.55 - y) / 0.42; pa.setY(i, y + Math.sin(a * 9) * 0.035 * k); } sk.geometry.computeVertexNormals();
+  if (!award) { const pts2 = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts2.push(new THREE.Vector2(0.3 + t * 0.36, 1.47 - t * 0.33)); } add(new THREE.LatheGeometry(pts2, 40), wrStd(dressShade(col, 1.25), { transparent: true, opacity: 0.55, side: THREE.DoubleSide }), 0, 0, 0); }
+  // корпус
+  const tp = []; const prof = [[0.2, 1.5], [0.23, 1.6], [0.2, 1.75], [0.23, 1.92], [0.25, 2.02], [0.2, 2.1], [0.08, 2.14]]; for (const [r, y] of prof) tp.push(new THREE.Vector2(r, y));
+  const torso = add(new THREE.LatheGeometry(tp, 36), topM, 0, 0, 0); torso.scale.z = 0.72;
+  add(new THREE.TorusGeometry(0.205, 0.022, 8, 32), LOOK.skirt ? dressM : wrStd(0xffffff, { metalness: 0.3, roughness: 0.3 }), 0, 1.56, 0, Math.PI / 2).scale.y = 0.72;
+  // стрази
+  const gem = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbfe8ff, emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.4 }), gg = new THREE.SphereGeometry(0.014, 6, 6);
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, y = 1.62 + (i % 5) * 0.08, r = 0.205 + ((i % 5) === 2 ? 0.01 : 0); if (Math.cos(a) < -0.2 && i % 2) continue; add(gg, gem, Math.sin(a) * r, y, Math.cos(a) * r * 0.74 + 0.005); }
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; add(gg, gem, Math.sin(a) * 0.67, 1.14, Math.cos(a) * 0.67); }
+  // руки (друга позиція)
+  for (const s of [-1, 1]) {
+    const up = add(new THREE.CapsuleGeometry(0.06, 0.34, 6, 12), topM, s * 0.38, 1.9, 0, 0, 0, s * 1.15);
+    const lo = add(new THREE.CapsuleGeometry(0.05, 0.32, 6, 12), skin, s * 0.68, 1.78, 0.02, 0, 0, s * 1.3);
+    add(new THREE.SphereGeometry(0.055, 12, 10), skin, s * 0.88, 1.72, 0.03);
+  }
+  // шия й голова
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.14, 14), skin, 0, 2.2, 0);
+  const head = add(new THREE.SphereGeometry(0.2, 32, 24), skin, 0, 2.42, 0); head.scale.set(1, 1.12, 1);
+  const eyeM = wrStd(0x2a1a3a, { roughness: 0.2 }), whiteM = wrStd(0xffffff, { roughness: 0.3 });
+  for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.032, 12, 10), whiteM, s * 0.075, 2.45, 0.175).scale.z = 0.5; add(new THREE.SphereGeometry(0.02, 10, 8), eyeM, s * 0.075, 2.45, 0.19); add(new THREE.SphereGeometry(0.03, 10, 8), wrStd(0xff9aa8, { transparent: true, opacity: 0.6 }), s * 0.11, 2.37, 0.16).scale.z = 0.4;
+    add(new THREE.BoxGeometry(0.06, 0.008, 0.01), eyeM, s * 0.078, 2.5, 0.188, 0, 0, s * -0.15); }
+  add(new THREE.TorusGeometry(0.03, 0.009, 6, 12, Math.PI), wrStd(0xd04a6a), 0, 2.335, 0.185, 0, 0, Math.PI);
+  add(new THREE.SphereGeometry(0.02, 8, 8), skin, 0, 2.4, 0.2);
+  // волосся
+  const cap = add(new THREE.SphereGeometry(0.215, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 2.44, -0.015); cap.scale.set(1.02, 1.14, 1.04); cap.rotation.x = -0.25;
+  const hs = LOOK.hair | 0, band = wrStd(br.accent === 0xd8262e ? 0xff6fb5 : 0xff6fb5);
+  if (hs === 0) { add(new THREE.SphereGeometry(0.11, 20, 16), hairM, 0, 2.66, -0.12); add(new THREE.TorusGeometry(0.08, 0.018, 8, 20), band, 0, 2.6, -0.1, 1.1); }
+  else if (hs === 1) { const lh = add(new THREE.CapsuleGeometry(0.17, 0.42, 8, 20), hairM, 0, 2.12, -0.12); lh.scale.set(1.15, 1, 0.55); for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.05, 0.38, 6, 10), hairM, s * 0.19, 2.2, 0.02, 0, 0, s * 0.08); }
+  else if (hs === 2) { add(new THREE.TorusGeometry(0.04, 0.015, 8, 16), band, 0, 2.47, -0.22, 0.4); const pt = add(new THREE.CapsuleGeometry(0.065, 0.42, 8, 14), hairM, 0, 2.2, -0.27, -0.25); }
+  else { for (const s of [-1, 1]) { add(new THREE.TorusGeometry(0.035, 0.014, 8, 14), band, s * 0.21, 2.5, -0.06, 0, Math.PI / 2); add(new THREE.CapsuleGeometry(0.055, 0.3, 8, 12), hairM, s * 0.25, 2.32, -0.07, 0, 0, s * 0.18); } }
+  // нагороди
+  if (award) {
+    const dark = di === FIRE;
+    for (const s of [-1, 1]) { const w = new THREE.Mesh(wingGeo, dark ? wingMatDark : wingMat); w.scale.set(s * 0.95, 0.95, 1); w.position.set(s * 0.05, 1.95, -0.2); w.rotation.y = s * -0.5; g.add(w); }
+    if (!dark) add(new THREE.TorusGeometry(0.16, 0.022, 10, 32), new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffd24a, emissiveIntensity: 0.9 }), 0, 2.78, 0, Math.PI / 2);
+    else for (let i = 0; i < 6; i++) { const f = new THREE.Sprite(fireMat.clone()); f.position.set((i % 2 ? 1 : -1) * (0.5 + 0.25 * (i >> 1)), 2.0 + 0.15 * (i >> 1), -0.25); f.scale.setScalar(0.3); g.add(f); }
+  }
+  g.position.y = 0.36; return g;
+}
+function wrInit() {
+  if (WR.el) return;
+  const el = document.createElement('div'); el.id = 'wardrobe'; el.innerHTML = `<div id="wrView"><canvas id="wrCv"></canvas><button id="wrAw">🏅 Нагороди</button><div id="wrHint">↔ крути фігуристку пальцем</div></div><div id="wrPanel"></div>`;
+  document.body.appendChild(el); WR.el = el;
+  const cv = $('wrCv'); let r = null; try { r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { }
+  WR.r = r; if (r) { r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.outputColorSpace = THREE.SRGBColorSpace; }
+  const sc = new THREE.Scene(); WR.scene = sc; WR.cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  sc.add(new THREE.HemisphereLight(0xffeefc, 0x3a2050, 1.1));
+  const key = new THREE.SpotLight(0xffffff, 40, 20, 0.5, 0.6, 1.5); key.position.set(2.5, 6, 4); sc.add(key);
+  const rim = new THREE.PointLight(0xc89bff, 8, 10); rim.position.set(-2.5, 2.5, -2.5); sc.add(rim);
+  const fill = new THREE.PointLight(0xffd0e8, 5, 10); fill.position.set(-2, 1.5, 3); sc.add(fill);
+  const ped = new THREE.Group();
+  ped.add(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.3, 64), wrStd(0xf2eef8, { roughness: 0.25, metalness: 0.1 }))); ped.children[0].position.y = 0.15;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.03, 10, 64), wrStd(0xf2c230, { roughness: 0.25, metalness: 0.9 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.3; ped.add(ring);
+  const ring2 = ring.clone(); ring2.scale.setScalar(1.07); ring2.position.y = 0.02; ped.add(ring2);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(0.93, 64), wrStd(0xdfe9ff, { roughness: 0.08, metalness: 0.2 })); top.rotation.x = -Math.PI / 2; top.position.y = 0.301; ped.add(top);
+  sc.add(ped); WR.ped = ped;
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(1.8, 48), new THREE.MeshBasicMaterial({ color: 0xff8ad8, transparent: true, opacity: 0.16, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.005; sc.add(glow);
+  const view = $('wrView');
+  const pd = ev => { WR.drag = ev.clientX; WR.auto = false; }, pm = ev => { if (WR.drag === null) return; WR.rot += (ev.clientX - WR.drag) * 0.012; WR.drag = ev.clientX; }, pu = () => { WR.drag = null; clearTimeout(WR.at); WR.at = setTimeout(() => WR.auto = true, 2500); };
+  cv.addEventListener('pointerdown', pd); addEventListener('pointermove', pm); addEventListener('pointerup', pu); addEventListener('pointercancel', pu);
+  $('wrAw').addEventListener('click', () => { WR.aw = !WR.aw; wrPanel(); });
+  addEventListener('resize', () => WR.open && wrSize());
+}
+function wrSize() { const v = $('wrView'); if (!WR.r || !v) return; const w = v.clientWidth, h = v.clientHeight; WR.r.setSize(w, h, false); WR.cam.aspect = w / Math.max(1, h); WR.cam.updateProjectionMatrix(); const d = WR.cam.aspect < 0.8 ? 7.4 : 6.6; WR.cam.position.set(0, 2.0, d); WR.cam.lookAt(0, 1.62, 0); }
+function wrRefresh() { if (!WR.scene) return; if (WR.fig) WR.scene.remove(WR.fig); WR.fig = wrBuildFigure(); WR.scene.add(WR.fig); }
+function wrPanel() {
+  const p = $('wrPanel'); const hx = c => '#' + c.toString(16).padStart(6, '0'), di = dressIdx, award = di === GOLD || di === FIRE;
+  const chip = (on, html, attr, extra) => `<button class="wrC${on ? ' on' : ''}${extra || ''}" ${attr}>${html}</button>`;
+  $('wrAw').classList.toggle('on', WR.aw);
+  if (WR.aw) {
+    p.innerHTML = `<h2>🏅 Нагороди</h2>
+    <div class="wrAwd${goldOK ? '' : ' lock'}${di === GOLD ? ' on' : ''}" data-aw="${GOLD}"><span class="dot gold${goldOK ? '' : ' lock'}"></span><div><b>Золоте плаття з крильцями</b><br><small>${goldOK ? (di === GOLD ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒 Нагорода за 20 000 очок'}</small></div></div>
+    <div class="wrAwd${fireOK ? '' : ' lock'}${di === FIRE ? ' on' : ''}" data-aw="${FIRE}"><span class="dot fire${fireOK ? '' : ' lock'}"></span><div><b>Чорний вогонь</b><br><small>${fireOK ? (di === FIRE ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒'}</small></div></div>
+    ${award ? '<button class="wrC" id="wrTake">↩ Зняти нагороду</button>' : ''}<div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
+    p.querySelectorAll('[data-aw]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.aw; if ((i === GOLD && !goldOK) || (i === FIRE && !fireOK)) return; wantGold = i === GOLD; wantFire = i === FIRE; applyDress(i); wrRefresh(); wrPanel(); }));
+    if ($('wrTake')) $('wrTake').addEventListener('click', () => { wantGold = wantFire = false; applyDress(LOOK.lastDress ?? 4); wrRefresh(); wrPanel(); });
+  } else {
+    const br = BRANDS[LOOK.brand] || BRANDS[0];
+    p.innerHTML = `<h2>👗 Роздягальня</h2>
+    <div class="wrT">⛸ Ковзани · <b>${br.n}</b>, ${BOOTC[LOOK.boot][0].toLowerCase()}</div>
+    <div class="wrRow">${BRANDS.map((b, i) => chip(LOOK.brand === i, `<span class="acc" style="background:${hx(b.accent)}"></span>${b.n}`, `data-br="${i}"`)).join('')}</div>
+    <div class="wrRow">${BOOTC.map((b, i) => chip(LOOK.boot === i, `<span class="sw" style="background:${hx(b[1])}"></span>${b[0]}`, `data-bc="${i}"`)).join('')}</div>
+    <div class="wrT">👗 Одяг${award ? ' <small>(зараз нагорода — обери колір, щоб зняти)</small>' : ''}</div>
+    <div class="wrRow">${chip(!LOOK.skirt, 'Плаття', 'data-sk="0"')}${chip(LOOK.skirt, 'Спідничка + топ', 'data-sk="1"')}</div>
+    <div class="wrRow">${REG_DRESS.map(i => `<span class="dot${di === i ? ' on' : ''}" data-dr="${i}" title="${DRESSES[i][0]}" style="background:${hx(DRESSES[i][1])}"></span>`).join('')}</div>
+    <div class="wrT">💇 Зачіска</div>
+    <div class="wrRow">${HAIRS.map((h, i) => chip(LOOK.hair === i, h, `data-hr="${i}"`)).join('')}</div>
+    <div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
+    const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => { fn(b); saveLook(); if (dressIdx !== GOLD && dressIdx !== FIRE) LOOK.lastDress = dressIdx; saveLook(); applyDress(dressIdx); wrRefresh(); wrPanel(); }));
+    on('[data-br]', b => LOOK.brand = +b.dataset.br); on('[data-bc]', b => LOOK.boot = +b.dataset.bc); on('[data-hr]', b => LOOK.hair = +b.dataset.hr); on('[data-sk]', b => LOOK.skirt = b.dataset.sk === '1');
+    p.querySelectorAll('[data-dr]').forEach(b => b.addEventListener('click', () => { wantGold = wantFire = false; LOOK.lastDress = +b.dataset.dr; saveLook(); applyDress(+b.dataset.dr); wrRefresh(); wrPanel(); }));
+  }
+  $('wrDone').addEventListener('click', closeWardrobe);
+}
+function openWardrobe() {
+  wrInit(); WR.open = true; WR.aw = false; WR.el.style.display = 'flex'; overlayEl.style.display = 'none'; checkGold().then(() => { if (WR.open) { wrRefresh(); wrPanel(); } }).catch(() => { });
+  wrRefresh(); wrPanel(); requestAnimationFrame(() => { wrSize(); }); let last = performance.now();
+  const loop = now => { if (!WR.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (WR.auto) WR.rot += dt * 0.5; if (WR.fig) WR.fig.rotation.y = WR.rot; if (WR.ped) WR.ped.rotation.y = WR.rot * 0.3;
+    if (WR.r) WR.r.render(WR.scene, WR.cam); WR.raf = requestAnimationFrame(loop); };
+  cancelAnimationFrame(WR.raf); WR.raf = requestAnimationFrame(loop);
+}
+function closeWardrobe() { WR.open = false; cancelAnimationFrame(WR.raf); if (WR.el) WR.el.style.display = 'none'; showMenu(); }
 
 </script></body></html>
