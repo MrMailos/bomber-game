@@ -571,7 +571,7 @@ function updateHud(dt, force) {
 function showMenu() {
   game.mode = 'menu';
   if (RUN) { overlayEl.style.display = 'flex'; { const rb = $('btnRestart'); if (rb) rb.style.display = 'none'; }
-    overlayEl.innerHTML = `<div class="card"><h1>⛸ Виступ на катку</h1><div class="quest">Каток світиться — глядачі чекають!</div><div class="stats">45 секунд · стрибки, обертання, комбо<br>Кожні 12 очок = <b>1 💰</b> для ремонту міста</div><div class="stats small">Обережно: після 3 стрибків поспіль фігуристка втомлюється</div><button class="big" id="startBtn">Почати виступ</button> <button class="mini" id="runBack">↩ До міста</button></div>`;
+    overlayEl.innerHTML = `<div class="card"><h1>⛸ Виступ на катку</h1><div class="quest">Каток світиться — глядачі чекають!</div><div class="stats">45 секунд · стрибки, обертання, комбо<br>Кожні 15 очок = <b>1 💰</b> для ремонту міста</div><div class="stats small">Обережно: після 3 стрибків поспіль фігуристка втомлюється</div><button class="big" id="startBtn">Почати виступ</button> <button class="mini" id="runBack">↩ До міста</button></div>`;
     $('startBtn').addEventListener('click', () => { ac(); game.mp = false; game.free = false; startRound(); });
     $('runBack').addEventListener('click', () => runExit(0)); return; }
   overlayEl.style.display = 'flex';
@@ -601,7 +601,7 @@ function showEnd() {
   game.mode = 'end'; { const hb = $('btnHome'); if (hb) hb.style.display = 'none'; }
   game.score = Math.floor(game.score); const rec = game.score > game.best; if (rec) { game.best = game.score; saveBest(); }
   overlayEl.style.display = 'flex';
-  if (RUN) { const sc = game.score, gold = Math.floor(sc / 12);
+  if (RUN) { const sc = game.score, gold = Math.floor(sc / 15);
     overlayEl.innerHTML = `<div class="card"><h1>Браво! 👏</h1><canvas id="endCv" width="300" height="170" style="width:min(300px,80vw);display:block;margin:0 auto"></canvas><div class="stats">Рахунок: <b>${sc}</b> → <b style="color:#ffd24a">+${gold} 💰</b></div><div class="stats">Стрибків: <b>${game.jumps}</b> · Падінь: <b>${game.falls}</b></div><div class="stats small" id="runCnt">Повернення до міста через 5 с…</div><button class="big" id="runBack">↩ До міста</button></div>`;
     let left = 5; const tick = setInterval(() => { left--; const c = $('runCnt'); if (c) c.textContent = 'Повернення до міста через ' + left + ' с…'; if (left <= 0) { clearInterval(tick); runExit(sc); } }, 1000);
     $('runBack').addEventListener('click', () => { clearInterval(tick); runExit(sc); }); sfx('end'); endAnim(sc >= 400); return; }

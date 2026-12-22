@@ -19,6 +19,7 @@ canvas{position:fixed;inset:0;display:block}
 .act{font-size:16px;padding:10px 14px;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:linear-gradient(#2f9e6a,#1b6a47);color:#fff;font-weight:800;margin:8px 6px 0 0}
 .act.gen{background:linear-gradient(#d8a11a,#7a5508)}.act.gray{background:linear-gradient(#444a66,#262a40)}.act.dis{opacity:.4}
 #tip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 86px);pointer-events:none;width:min(440px,92vw);box-sizing:border-box;background:rgba(255,248,220,.97);color:#1a1530;border-radius:14px;padding:10px 14px;font-size:16px;font-weight:600;line-height:1.35;z-index:5;display:none;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+body.pOpen #tip{bottom:auto;top:calc(env(safe-area-inset-top) + 66px)}
 #tip button{pointer-events:auto;margin-top:8px;font-size:16px;padding:7px 18px;border-radius:10px;border:0;background:#1f6fe0;color:#fff;font-weight:800}
 #toast{position:fixed;left:0;right:0;top:40%;text-align:center;font-size:24px;font-weight:900;text-shadow:0 0 10px #000,0 2px 6px #000;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s;padding:0 10px}
 #overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.84);z-index:6;overflow:auto}
@@ -57,11 +58,11 @@ const DIST = [
   { n: 'Деснянський', x: 0.83, y: 0.12 }, { n: 'Дніпровський', x: 0.81, y: 0.41 }, { n: 'Дарниця', x: 0.80, y: 0.71 }];
 const RINK = 2, GOAL = 5;
 const WAVES = [
-  { len: 100, every: 12, salvo: [1, 1], drone: 0.35, rk: 9.5, dr: 14 },
-  { len: 100, every: 10, salvo: [1, 2], drone: 0.45, rk: 8.5, dr: 13 },
-  { len: 105, every: 9, salvo: [2, 3], drone: 0.5, rk: 7.5, dr: 12 },
-  { len: 110, every: 8.5, salvo: [2, 4], drone: 0.55, rk: 6.8, dr: 11 }];
-const COST = { sam: 25, rep: 3, genM: 45, genP: 3 };
+  { len: 100, every: 11, salvo: [1, 2], drone: 0.35, rk: 9, dr: 13.5 },
+  { len: 100, every: 9.5, salvo: [1, 2], drone: 0.45, rk: 8, dr: 12.5 },
+  { len: 105, every: 8, salvo: [2, 3], drone: 0.5, rk: 7, dr: 11.5 },
+  { len: 110, every: 7, salvo: [2, 4], drone: 0.55, rk: 6.2, dr: 10.5 }];
+const COST = { sam: 25, rep: 4, genM: 50, genP: 3 };
 let box = { x: 0, y: 0, w: 1, h: 1 }, R = 30;
 function layout() {
   const top = 70, bot = 92, bh = Math.max(200, H - top - bot - 6), bw = Math.min(W - 12, bh * 0.95);
@@ -81,7 +82,7 @@ const S = { phase: 'menu', wave: 0, t: 0, money: 0, parts: 0, sam: 0, brig: 2, r
 let M = [], FX = [], Q = [], selD = -1;
 function newGame() {
   mkDistricts(); M = []; FX = []; Q = []; selD = -1;
-  Object.assign(S, { phase: 'play', wave: 0, t: WAVES[0].len, money: 40, parts: 8, sam: 5, brig: 2, rinkOK: true, shopOK: true, spawnT: 3, tut: 1, slow: 1, massive: false, stats: { shot: 0, hits: 0, perf: 0, gold: 0, shop: 0, parts: 0, rep: 0 } });
+  Object.assign(S, { phase: 'play', wave: 0, t: WAVES[0].len, money: 30, parts: 6, sam: 4, brig: 2, rinkOK: true, shopOK: true, spawnT: 3, tut: 1, slow: 1, massive: false, stats: { shot: 0, hits: 0, perf: 0, gold: 0, shop: 0, parts: 0, rep: 0 } });
   $('overlay').style.display = 'none'; $('top').style.display = 'block'; $('bot').style.display = 'flex';
   tutStep(1); hud();
 }
@@ -134,7 +135,7 @@ function startRepair(d) {
   const busy = D.filter(x => x.rep > 0).length;
   if (busy >= S.brig) { toast('Усі бригади зайняті (' + S.brig + ')'); return; }
   if (S.parts < COST.rep) { toast('Мало 🔧 деталей — йди в майстерню'); $('bShop').classList.add('hl'); return; }
-  S.parts -= COST.rep; d.rep = 7; S.stats.rep++; tone(520, 0.12, 'triangle', 0.08, 780); closePanel();
+  S.parts -= COST.rep; d.rep = 9; S.stats.rep++; tone(520, 0.12, 'triangle', 0.08, 780); closePanel();
   if (S.tut === 4) setTimeout(() => tutStep(5), 500); hud();
 }
 function buyGen(d) {
@@ -148,10 +149,10 @@ function openPanel(i) {
   p.innerHTML = `<h3>${d.n}${d.rink ? ' ⛸' : ''}</h3><div class="s">${st} · підстанція ${Math.round(d.hp)}%</div>${d.rink ? '<div class="s">Тут каток і майстерня: без світла вони закриті</div>' : ''}${d.rep > 0 ? '<div class="s">👷 Ремонт іде…</div>' : ''}
   <div>${d.hp < 100 && d.rep <= 0 ? `<button class="act ${S.parts < COST.rep || busy >= S.brig ? 'dis' : ''}" id="pRep">🔧 Ремонт · 🔧${COST.rep}</button>` : ''}${!d.gen ? `<button class="act gen ${S.money < COST.genM || S.parts < COST.genP ? 'dis' : ''}" id="pGen">⚡ Генератор · 💰${COST.genM} 🔧${COST.genP}</button>` : ''}<button class="act gray" id="pX">✖</button></div>
   ${!d.gen ? '<div class="s" style="font-size:12.5px;opacity:.75">Генератор: район світиться навіть після удару</div>' : ''}`;
-  p.style.display = 'block'; $('bot').style.display = 'none';
+  p.style.display = 'block'; $('bot').style.display = 'none'; document.body.classList.add('pOpen');
   if ($('pRep')) $('pRep').onclick = () => startRepair(d); if ($('pGen')) $('pGen').onclick = () => buyGen(d); $('pX').onclick = closePanel;
 }
-function closePanel() { selD = -1; $('panel').style.display = 'none'; if (S.phase === 'play') $('bot').style.display = 'flex'; }
+function closePanel() { document.body.classList.remove('pOpen'); selD = -1; $('panel').style.display = 'none'; if (S.phase === 'play') $('bot').style.display = 'flex'; }
 // ---------- каток і майстерня ----------
 let miniKind = '', miniFrom = '';
 function canMini(kind) { return lit(D[RINK]) && (kind === 'rink' ? S.rinkOK : S.shopOK); }
@@ -175,11 +176,11 @@ function closeMini(score) {
     const m = $('mini'); m.querySelectorAll('iframe').forEach(x => x.remove()); m.style.display = 'none'; f.style.opacity = 0;
     S.phase = miniFrom; const sc = Math.max(0, score | 0);
     if (miniKind === 'rink') {
-      if (sc > 0) { const gold = Math.floor(sc / 12); S.money += gold; S.rinkOK = false; S.stats.perf++; S.stats.gold += gold; toast('⛸ Виступ: ' + sc + ' очок → +' + gold + ' 💰'); tone(660, 0.2, 'triangle', 0.1, 1320); }
+      if (sc > 0) { const gold = Math.floor(sc / 15); S.money += gold; S.rinkOK = false; S.stats.perf++; S.stats.gold += gold; toast('⛸ Виступ: ' + sc + ' очок → +' + gold + ' 💰'); tone(660, 0.2, 'triangle', 0.1, 1320); }
       else toast('Виступ скасовано');
     } else {
-      if (sc > 0) { const p = Math.max(2, Math.round(sc / 25)); S.parts += p; S.shopOK = false; S.stats.shop++; S.stats.parts += p; let extra = '';
-        if (sc >= 250 && S.brig < 4) { S.brig++; extra = ' · +1 бригада 👷'; } toast('🛠 Майстерня: +' + p + ' 🔧' + extra); tone(520, 0.2, 'triangle', 0.1, 1040); }
+      if (sc > 0) { const p = Math.max(1, Math.round(sc / 35)); S.parts += p; S.shopOK = false; S.stats.shop++; S.stats.parts += p; let extra = '';
+        if (sc >= 300 && S.brig < 3) { S.brig++; extra = ' · +1 бригада 👷'; } toast('🛠 Майстерня: +' + p + ' 🔧' + extra); tone(520, 0.2, 'triangle', 0.1, 1040); }
       else toast('Майстерню закрито без роботи');
     }
     if (S.tut === 5 || S.tut === 6) tutStep(6);
@@ -189,7 +190,7 @@ function closeMini(score) {
 addEventListener('message', e => { const d = e.data || {}; if (d.type === 'arena-exit' && miniKind === 'rink') closeMini(d.score); else if (d.type === 'konky-exit' && miniKind === 'shop') closeMini(d.score); });
 // ---------- хвилі ----------
 function endWave() {
-  const n = litCount(); const bonus = n * 3; S.money += bonus; M = []; Q = []; closePanel(); tip(null);
+  const n = litCount(); const bonus = n * 2; S.money += bonus; M = []; Q = []; closePanel(); tip(null);
   if (S.wave >= 3) return endGame(false);
   S.phase = 'break'; S.rinkOK = true; S.shopOK = true; S.breakBonus = bonus; showBreak();
 }
@@ -270,7 +271,7 @@ function update(dt) {
     if (m.type === 'drone') { m.x = bx + Math.sin(T * 3 + m.wob) * 10; m.y = by + Math.cos(T * 2.3 + m.wob) * 6; } else { m.x = bx; m.y = by; }
     if (m.p >= 1) { M.splice(i, 1); impact(m); } }
   if (S.tut) return;
-  S.money += litCount() * 0.06 * dt;
+  S.money += litCount() * 0.045 * dt;
   S.t -= dt; S.spawnT -= dt;
   for (let i = Q.length - 1; i >= 0; i--) { Q[i].t -= dt; if (Q[i].t <= 0) { spawn(Q[i].type, pickTarget()); Q.splice(i, 1); } }
   const w = WAVES[S.wave];
@@ -309,7 +310,7 @@ function draw() {
     g.font = '20px sans-serif'; if (d.rink) g.fillText(on ? '⛸' : '🔒', x, y - R * 0.15 + 7);
     if (d.gen) { g.font = '16px sans-serif'; g.fillText('⚡', x + R * 0.8, y - R * 0.7); }
     if (!on && d.rep <= 0) { g.font = 'bold 13px sans-serif'; g.fillStyle = '#ff8a8a'; g.fillText('🔧?', x - R * 0.75, y - R * 0.7); }
-    if (d.rep > 0) { g.strokeStyle = '#4aa8ff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, R + 5, -1.57, -1.57 + 6.283 * (1 - d.rep / 7)); g.stroke(); g.font = '18px sans-serif'; g.fillText('👷', x, y - R - 6); }
+    if (d.rep > 0) { g.strokeStyle = '#4aa8ff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, R + 5, -1.57, -1.57 + 6.283 * (1 - d.rep / 9)); g.stroke(); g.font = '18px sans-serif'; g.fillText('👷', x, y - R - 6); }
   }
   // ракети
   for (const m of M) {
