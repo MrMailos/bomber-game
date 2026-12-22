@@ -545,7 +545,7 @@ function showMenu() {
     <div class="quest">3️⃣ Тікай від червоного хокеїста й від машини</div>
     <div class="stats">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false"></div>
     <div class="stats">Плаття: <span id="dressRow"></span><div id="goldNote"></div></div>
-    <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button>
+    <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
     <div class="stats small" id="mpNote">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
@@ -556,6 +556,7 @@ function showMenu() {
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; startRound(); });
+  $('lbBtn').addEventListener('click', () => { const b = $('menuLb'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; $('lbBtn').textContent = open ? '✖ Сховати рекорди' : '🏆 Таблиця рекордів'; if (open) { b.textContent = 'Завантажую таблицю…'; lbRender('menuLb', game.nick, -1); } });
   $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; startRound(); });
   $('mpBtn').addEventListener('click', () => { saveNick(); ac(); game.free = false; if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
 }
