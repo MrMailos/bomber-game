@@ -20,7 +20,8 @@ canvas{display:block}
 .card h1{margin:0 0 8px;font-size:28px;color:#ff9be0;letter-spacing:1.5px}.card p{font-size:14px;line-height:1.45;margin:8px 0}
 .tag{font-size:22px!important;font-weight:800;color:#ffd24a;margin:14px 0!important}.keys{font-size:12px!important;opacity:.75}.stats{margin:8px 0;font-size:16px}.rec{color:#9bff9b}
 .quest{font-size:22px;font-weight:800;line-height:1.3;margin:14px 0;color:#fff;text-align:left}.small{font-size:13px!important;opacity:.7}.mini{background:#3b2a63;color:#fff;border:1px solid #c34bff;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;margin:4px}input#codeIn{width:96px;font-size:16px;text-transform:uppercase;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:4px}
-input#nickIn{width:130px;font-size:18px;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:5px}button.big.alt{background:#4b9cff}.lbBox{margin:8px 0;font-size:14px}.lbT{font-weight:800;color:#ffd24a;margin-bottom:4px}table.lb{margin:0 auto;border-collapse:collapse;font-size:15px}table.lb td{padding:2px 9px;text-align:left}table.lb tr.me{background:rgba(255,210,74,.25);font-weight:800}.lbTabs{display:flex;gap:6px;justify-content:center;margin:4px 0 6px}.lbTab{cursor:pointer;font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;border:1px solid rgba(255,155,224,.6);background:rgba(60,20,80,.5)}.lbTab.on{background:#ff6fcf;color:#2a0a24;border-color:#fff}
+input#nickIn{width:130px;font-size:18px;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:5px}button.big.alt{background:#4b9cff}.lbBox{margin:8px 0;font-size:14px}.lbT{font-weight:800;color:#ffd24a;margin-bottom:4px}table.lb{margin:0 auto;border-collapse:collapse;font-size:15px}table.lb td{padding:2px 9px;text-align:left}table.lb tr.me{background:rgba(255,210,74,.25);font-weight:800}.lbScroll{max-height:min(46vh,330px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;margin:0 auto;padding-right:4px}.lbScroll::-webkit-scrollbar{width:5px}.lbScroll::-webkit-scrollbar-thumb{background:#ff6fcf;border-radius:3px}
+.lbTabs{display:flex;gap:6px;justify-content:center;margin:4px 0 6px}.lbTab{cursor:pointer;font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;border:1px solid rgba(255,155,224,.6);background:rgba(60,20,80,.5)}.lbTab.on{background:#ff6fcf;color:#2a0a24;border-color:#fff}
 .lbDel{cursor:pointer;font-size:14px;padding:0 4px;white-space:nowrap}
 #wardBtn{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:84px;padding:10px 4px;border-radius:16px;border:2px solid #ff9be0;background:linear-gradient(#b0479a,#5e1f57);color:#fff;font-weight:800;font-size:13px;line-height:1.25;cursor:pointer;box-shadow:0 0 16px rgba(255,111,207,.5);z-index:9}
 #wardBtn::first-line{font-size:30px}
@@ -1610,22 +1611,23 @@ function pillarCrash() {
 // ---------- таблиця рекордів ----------
 const LB_KEY = 'cosmo_lb_v1';
 function lbLocalGet() { try { return JSON.parse(localStorage.getItem(LB_KEY) || '[]'); } catch (e) { return []; } }
-function lbLocalAdd(n, s) { const a = lbLocalGet(); a.push({ n, s, t: Date.now() }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem(LB_KEY, JSON.stringify(a.slice(0, 10))); } catch (e) { } }
+function lbLocalAdd(n, s) { const a = lbLocalGet(); a.push({ n, s, t: Date.now() }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem(LB_KEY, JSON.stringify(a.slice(0, 60))); } catch (e) { } }
 async function lbSubmit(n, s) {
   lbLocalAdd(n, s); if (!FB_URL || s <= 0) return;
   try { await fetch(FB_URL + '/scores.json', { method: 'POST', body: JSON.stringify({ n, s, t: Date.now() }) }); } catch (e) { }
 }
 // не більше 2 рекордів (найкращий і другий) від одного імені
-function top2(list) { const cnt = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').trim().toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= 2) out.push(o); if (out.length >= 10) break; } return out; }
+function top2(list) { const cnt = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').trim().toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= 2) out.push(o); if (out.length >= 30) break; } return out; }
 let LB_MODE = 'all';
-const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const lbFilt = (list, mode) => mode === 'day' ? list.filter(o => (o.t || 0) >= dayStart()) : list;
+// «Сьогодні» — за київським часом, оновлюється щодня опівночі
+const kyivDay = t => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date(t)); } catch (e) { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); } };
+const lbFilt = (list, mode) => { if (mode !== 'day') return list; const today = kyivDay(Date.now()); return list.filter(o => o.t && kyivDay(o.t) === today); };
 async function lbTop(mode) {
   mode = mode || 'all';
   if (!FB_URL) return { online: false, rows: top2(lbFilt(lbLocalGet(), mode)) };
   try {
-    let r = mode === 'day' ? null : await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=200'); let j = r && r.ok ? await r.json() : undefined;
-    if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=300'); j = r.ok ? await r.json() : undefined; }
+    let r = mode === 'day' ? null : await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=400'); let j = r && r.ok ? await r.json() : undefined;
+    if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=500'); j = r.ok ? await r.json() : undefined; }
     if (j === undefined || (j && j.error)) throw 0;
     if (j === null) j = {};
     const rows = top2(lbFilt(Object.entries(j).filter(([k, o]) => o && typeof o.s === 'number').map(([k, o]) => Object.assign({ k }, o)), mode)); return { online: true, rows };
@@ -1636,7 +1638,7 @@ async function lbRender(elId, myName, myScore) {
   const el = $(elId); if (!el) return; const mode = LB_MODE; const { online, rows } = await lbTop(mode); if (!$(elId) || mode !== LB_MODE) return;
   let mine = false;
   const myN = String(game.nick || '').trim().toLowerCase(), own = r => myN && myN !== 'гравець' && String(r.n || '').trim().toLowerCase() === myN;
-  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` + (rows.length ? '<table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table>'  : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
+  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` + (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>'  : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
   if (el.querySelectorAll) el.querySelectorAll('.lbTab').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (LB_MODE === b.dataset.m) return; LB_MODE = b.dataset.m; lbRender(elId, myName, myScore); }));
 
 }
