@@ -375,7 +375,7 @@ let dressIdx = 4, wantGold = false; try { const v = parseInt(localStorage.getIte
 let player;
 const stars = [];
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
-// --- нагорода: золоте плаття з ангельськими крильцями (нік «Настя» + 20 000 очок у таблиці) ---
+// --- нагорода: золоте плаття з ангельськими крильцями (свій нік у таблиці рекордів з 20 000+) ---
 const wingGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.25, 0.35, 0.7, 0.55, 1.05, 0.5); s.bezierCurveTo(0.95, 0.38, 0.98, 0.3, 0.9, 0.22); s.bezierCurveTo(0.82, 0.14, 0.84, 0.05, 0.74, -0.04); s.bezierCurveTo(0.64, -0.12, 0.62, -0.22, 0.5, -0.28); s.bezierCurveTo(0.32, -0.3, 0.12, -0.18, 0, 0); return new THREE.ShapeGeometry(s, 10); })();
 const wingMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xbfc8ff, emissiveIntensity: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
 function addWings(m) {
@@ -384,15 +384,16 @@ function addWings(m) {
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a })); halo.rotation.x = Math.PI / 2; halo.position.set(0, 2.12, 0); m.inner.add(halo);
   m.wings = w;
 }
-const isNastya = n => String(n || '').trim().toLowerCase().replace(/ё/g, 'е') === 'настя';
+const normNick = n => String(n || '').trim().toLowerCase().replace(/ё/g, 'е');
 async function checkGold() {
   let ok = false;
-  if (isNastya(game.nick)) {
-    try { for (const r of lbLocalGet()) if (isNastya(r.n) && r.s >= GOLD_NEED) ok = true; } catch (e) { }
+  const me = normNick(game.nick), same = n => me && me !== 'гравець' && normNick(n) === me;
+  if (me && me !== 'гравець') {
+    try { for (const r of lbLocalGet()) if (same(r.n) && r.s >= GOLD_NEED) ok = true; } catch (e) { }
     if (!ok && typeof FB_URL !== 'undefined' && FB_URL) { try {
       let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&startAt=' + GOLD_NEED), j = r.ok ? await r.json() : undefined;
       if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=1000'); j = r.ok ? await r.json() : undefined; }
-      if (j && !j.error) for (const o of Object.values(j)) if (o && isNastya(o.n) && o.s >= GOLD_NEED) ok = true;
+      if (j && !j.error) for (const o of Object.values(j)) if (o && same(o.n) && o.s >= GOLD_NEED) ok = true;
     } catch (e) { } }
   }
   goldOK = ok;
@@ -552,7 +553,7 @@ function showMenu() {
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
   renderDressRow(); checkGold();
   nk.addEventListener('change', () => { saveNick(); checkGold(); }); nk.addEventListener('input', () => { clearTimeout(nk._t); nk._t = setTimeout(() => { saveNick(); checkGold(); }, 600); });
-  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; if (+i === GOLD && !goldOK) { const nt = $('goldNote'); if (nt) { nt.textContent = '🔒 Нагорода за 20 000 очок — для гравчині з ніком «Настя», коли в таблиці рекордів є 20 000'; nt.style.color = '#ff9a9a'; setTimeout(() => nt.style.color = '', 1500); } return; } wantGold = +i === GOLD; applyDress(+i); renderDressRow(); });
+  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; if (+i === GOLD && !goldOK) { const nt = $('goldNote'); if (nt) { nt.textContent = '🔒 Нагорода за 20 000 очок'; nt.style.color = '#ff9a9a'; setTimeout(() => nt.style.color = '', 1500); } return; } wantGold = +i === GOLD; applyDress(+i); renderDressRow(); });
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; startRound(); });
