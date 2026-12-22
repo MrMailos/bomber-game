@@ -8,7 +8,7 @@ canvas{display:block}
 #hud small{opacity:.8;font-size:11px}.combo{color:#ffd24a;font-weight:700}
 #fps{position:fixed;right:10px;bottom:6px;font:11px monospace;color:#bfe;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;pointer-events:none}
 #btnHome{position:fixed;left:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(160,200,255,.8);background:rgba(30,50,120,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0;display:none}
-.dot{display:inline-block;width:34px;height:34px;border-radius:50%;margin:3px;border:3px solid rgba(255,255,255,.35);vertical-align:middle;cursor:pointer}.dot.on{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.15)}
+.dot{display:inline-block;width:34px;height:34px;border-radius:50%;margin:3px;border:3px solid rgba(255,255,255,.35);vertical-align:middle;cursor:pointer}.dot.on{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.15)}.dot.gold{background:radial-gradient(circle at 35% 35%,#fff6c0,#f2c230 45%,#a8780a)!important;position:relative}.dot.lock{opacity:.55;filter:grayscale(.4)}.dot.lock::after{content:'🔒';position:absolute;left:6px;top:3px;font-size:16px}.dot.gold:not(.lock)::after{content:'😇';position:absolute;left:5px;top:3px;font-size:16px}#goldNote{font-size:12.5px;color:#ffd24a;margin-top:2px}
 #btnRestart{position:fixed;right:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,140,210,.8);background:rgba(120,30,100,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0}
 #hint{position:fixed;left:10px;bottom:6px;font-size:11px;opacity:.6;pointer-events:none}
 #floats{position:fixed;inset:0;pointer-events:none;z-index:3}
@@ -368,16 +368,49 @@ const rr = (a, b) => a + SRR() * (b - a);
 const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
-const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d]];
+const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230]];
+const GOLD = 7, GOLD_NEED = 20000; let goldOK = false;
 const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
-let dressIdx = 4; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
+let dressIdx = 4, wantGold = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
 let player;
 const stars = [];
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+// --- нагорода: золоте плаття з ангельськими крильцями (нік «Настя» + 20 000 очок у таблиці) ---
+const wingGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.25, 0.35, 0.7, 0.55, 1.05, 0.5); s.bezierCurveTo(0.95, 0.38, 0.98, 0.3, 0.9, 0.22); s.bezierCurveTo(0.82, 0.14, 0.84, 0.05, 0.74, -0.04); s.bezierCurveTo(0.64, -0.12, 0.62, -0.22, 0.5, -0.28); s.bezierCurveTo(0.32, -0.3, 0.12, -0.18, 0, 0); return new THREE.ShapeGeometry(s, 10); })();
+const wingMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xbfc8ff, emissiveIntensity: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+function addWings(m) {
+  const w = [];
+  for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * 0.06, 1.42, -0.2); const mesh = new THREE.Mesh(wingGeo, wingMat); mesh.scale.set(s * 0.95, 0.95, 1); mesh.rotation.y = s * 0.35; piv.add(mesh); m.inner.add(piv); w.push(piv); }
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a })); halo.rotation.x = Math.PI / 2; halo.position.set(0, 2.12, 0); m.inner.add(halo);
+  m.wings = w;
+}
+const isNastya = n => String(n || '').trim().toLowerCase().replace(/ё/g, 'е') === 'настя';
+async function checkGold() {
+  let ok = false;
+  if (isNastya(game.nick)) {
+    try { for (const r of lbLocalGet()) if (isNastya(r.n) && r.s >= GOLD_NEED) ok = true; } catch (e) { }
+    if (!ok && typeof FB_URL !== 'undefined' && FB_URL) { try {
+      let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&startAt=' + GOLD_NEED), j = r.ok ? await r.json() : undefined;
+      if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=1000'); j = r.ok ? await r.json() : undefined; }
+      if (j && !j.error) for (const o of Object.values(j)) if (o && isNastya(o.n) && o.s >= GOLD_NEED) ok = true;
+    } catch (e) { } }
+  }
+  goldOK = ok;
+  if (!goldOK && dressIdx === GOLD) applyDress(4);
+  if (goldOK && wantGold && dressIdx !== GOLD) applyDress(GOLD);
+  renderDressRow();
+  return ok;
+}
+function renderDressRow() {
+  const row = $('dressRow'); if (!row) return;
+  row.innerHTML = DRESSES.map((d, i) => `<span class="dot${i === dressIdx ? ' on' : ''}${i === GOLD ? ' gold' + (goldOK ? '' : ' lock') : ''}" data-i="${i}" title="${d[0]}" style="background:#${d[1].toString(16).padStart(6, '0')}"></span>`).join('');
+  const nt = $('goldNote'); if (nt) nt.textContent = goldOK ? '😇 Нагорода за 20 000 очок відкрита: золоте плаття з крильцями!' : '🔒 Золоте плаття з крильцями — нагорода за 20 000 очок';
+}
 function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
   player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: dressShade(c, 0.9), skirt: c, pants: 0xffffff, scale: 1.15 });
+  if (i === GOLD) addWings(player);
   scene.add(player.group);
   if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
   for (const s of stars) player.group.add(s);
@@ -511,13 +544,15 @@ function showMenu() {
     <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
     <div class="quest">3️⃣ Тікай від червоного хокеїста й від машини</div>
     <div class="stats">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false"></div>
-    <div class="stats">Плаття: <span id="dressRow">${DRESSES.map((d, i) => `<span class="dot${i === dressIdx ? ' on' : ''}" data-i="${i}" title="${d[0]}" style="background:#${d[1].toString(16).padStart(6, '0')}"></span>`).join('')}</span></div>
+    <div class="stats">Плаття: <span id="dressRow"></span><div id="goldNote"></div></div>
     <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
     <div class="stats small" id="mpNote">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
-  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; applyDress(+i); for (const e of $('dressRow').children) e.classList.toggle('on', e.dataset.i === i); });
+  renderDressRow(); checkGold();
+  nk.addEventListener('change', () => { saveNick(); checkGold(); }); nk.addEventListener('input', () => { clearTimeout(nk._t); nk._t = setTimeout(() => { saveNick(); checkGold(); }, 600); });
+  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; if (+i === GOLD && !goldOK) { const nt = $('goldNote'); if (nt) { nt.textContent = '🔒 Нагорода за 20 000 очок — для гравчині з ніком «Настя», коли в таблиці рекордів є 20 000'; nt.style.color = '#ff9a9a'; setTimeout(() => nt.style.color = '', 1500); } return; } wantGold = +i === GOLD; applyDress(+i); renderDressRow(); });
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; startRound(); });
@@ -829,6 +864,7 @@ function updatePlayerModel(dt, t) {
   m.inner.rotation.x = (speed > 3 && !air ? 0.22 : 0.05) * (1 - P.pose);
   m.body.rotation.x = -0.25 * P.pose;
   m.inner.rotation.z = P.state === 'fall' ? Math.sin(t * 7) * 0.15 : 0;   // хитає від запаморочення
+  if (m.wings) { const fl = 0.25 + 0.2 * Math.sin(t * (speed > 3 || P.jumpT >= 0 ? 9 : 3)); m.wings[0].rotation.y = fl; m.wings[1].rotation.y = -fl; }
   if (P.cw > 0.01 && P.state === 'ok') {                         // лібела: корпус і вільна нога паралельно льоду, руки в сторони
     const c = P.cw, a = 1.2 * c;
     m.inner.rotation.x = a; m.legL.rotation.x = -a; m.legR.rotation.x = (1.6 - 1.2) * c + m.legR.rotation.x * (1 - c);
@@ -921,7 +957,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
