@@ -57,12 +57,40 @@ const DIST = [
   { n: 'Печерськ', x: 0.42, y: 0.50 }, { n: 'Солом\u2019янка', x: 0.15, y: 0.60 }, { n: 'Голосіїв', x: 0.34, y: 0.80 },
   { n: 'Деснянський', x: 0.83, y: 0.12 }, { n: 'Дніпровський', x: 0.81, y: 0.41 }, { n: 'Дарниця', x: 0.80, y: 0.71 }];
 const RINK = 2, GOAL = 5;
+// ---------- прокачка між забігами ----------
+const UPG = [
+  { id: 'sam', i: '🚀', n: 'ППО на старті', d: l => '+' + 3 * l + ' 🚀', max: 4, cost: [5, 8, 12, 16] },
+  { id: 'cash', i: '💰', n: 'Бюджет міста', d: l => '+' + 20 * l + ' 💰 на старті', max: 4, cost: [4, 7, 10, 14] },
+  { id: 'parts', i: '🔧', n: 'Склад деталей', d: l => '+' + 3 * l + ' 🔧 на старті', max: 4, cost: [4, 7, 10, 14] },
+  { id: 'armor', i: '🧱', n: 'Міцні підстанції', d: l => '−' + 12 * l + '% шкоди', max: 3, cost: [8, 14, 20] },
+  { id: 'crew', i: '👷', n: 'Швидкі бригади', d: l => 'ремонт швидший на ' + 15 * l + '%', max: 3, cost: [6, 10, 15] },
+  { id: 'fame', i: '⛸', n: 'Слава фігуристки', d: l => '+' + 15 * l + '% 💰 за каток', max: 3, cost: [6, 10, 15] },
+  { id: 'auto', i: '🛡', n: 'Автоматична ППО', d: l => 'сама збиває ракету раз на ' + (l >= 2 ? 8 : 12) + ' с', max: 2, cost: [12, 20] }];
+let META = { stars: 0, lv: {}, streak: 0, bestStreak: 0, runs: 0 };
+try { const j = JSON.parse(localStorage.getItem('kyivrun_meta') || 'null'); if (j) META = Object.assign(META, j); } catch (e) { }
+function saveMeta() { try { localStorage.setItem('kyivrun_meta', JSON.stringify(META)); } catch (e) { } }
+const LV = id => META.lv[id] || 0;
+// ---------- таблиця рекордів ----------
+const FB = 'https://sonion-1d829-default-rtdb.europe-west1.firebasedatabase.app';
+const cleanNick = s => String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12);
+let NICK = ''; try { NICK = localStorage.getItem('cosmo_nick') || ''; } catch (e) { }
+const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function lbLocal() { try { return JSON.parse(localStorage.getItem('kyivrun_lb') || '[]'); } catch (e) { return []; } }
+function lbSubmit(n, sc, st) { const a = lbLocal(); a.push({ n, s: sc, st, t: Date.now() }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem('kyivrun_lb', JSON.stringify(a.slice(0, 30))); } catch (e) { }
+  if (sc > 0) try { fetch(FB + '/kyivrun_scores.json', { method: 'POST', body: JSON.stringify({ n, s: sc, st, t: Date.now() }) }).catch(() => { }); } catch (e) { } }
+function top2(list) { const c = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').toLowerCase(); c[k] = (c[k] || 0) + 1; if (c[k] <= 2) out.push(o); if (out.length >= 10) break; } return out; }
+async function lbShow(elId, mine) {
+  const el = $(elId); if (!el) return; el.textContent = 'Завантажую таблицю…'; let rows, online = true;
+  try { const r = await fetch(FB + '/kyivrun_scores.json?orderBy=%22%24key%22&limitToLast=300'); const j = r.ok ? await r.json() : null; if (j && j.error) throw 0; rows = top2(Object.values(j || {}).filter(o => o && typeof o.s === 'number')); } catch (e) { online = false; rows = top2(lbLocal()); }
+  if (!$(elId)) return; let hit = false;
+  el.innerHTML = `<div style="font-weight:800;color:#ffd24a">🏆 Рекорди${online ? ' (усі гравці)' : ' (цей пристрій)'}</div>` + (rows.length ? '<table style="margin:4px auto;font-size:15px;border-collapse:collapse">' + rows.map((r, i) => { const me = !hit && mine && r.n === mine.n && r.s === mine.s; if (me) hit = true; return `<tr style="${me ? 'background:rgba(255,210,74,.25);font-weight:800' : ''}"><td style="padding:2px 8px">${i + 1}</td><td style="padding:2px 8px;text-align:left">${escH(r.n)}</td><td style="padding:2px 8px">${r.s}</td><td>${'★'.repeat(r.st || 0)}</td></tr>`; }).join('') + '</table>' : '<div style="font-size:13px;opacity:.7">Поки що порожньо</div>');
+}
 const WAVES = [
-  { len: 45, every: 6, salvo: [1, 2], drone: 0.35, rk: 8.5, dr: 12.5, cruise: 0 },
-  { len: 50, every: 5, salvo: [1, 2], drone: 0.45, rk: 7.5, dr: 11.5, cruise: 0.2 },
-  { len: 50, every: 4.5, salvo: [1, 3], drone: 0.5, rk: 6.8, dr: 10.5, cruise: 0.3 },
-  { len: 55, every: 4, salvo: [2, 3], drone: 0.5, rk: 6, dr: 10, cruise: 0.35 }];
-const COST = { sam: 25, rep: 4, genM: 50, genP: 3 };
+  { len: 45, every: 5.5, salvo: [1, 2], drone: 0.35, rk: 8.5, dr: 12.5, cruise: 0 },
+  { len: 50, every: 4.6, salvo: [1, 2], drone: 0.45, rk: 7.5, dr: 11.5, cruise: 0.2 },
+  { len: 50, every: 4.2, salvo: [1, 3], drone: 0.5, rk: 6.8, dr: 10.5, cruise: 0.3 },
+  { len: 55, every: 3.8, salvo: [2, 3], drone: 0.5, rk: 6, dr: 10, cruise: 0.35 }];
+const COST = { sam: 25, rep: 5, genM: 50, genP: 4 };
 let box = { x: 0, y: 0, w: 1, h: 1 }, R = 30;
 function layout() {
   const top = 70, bot = 92, bh = Math.max(200, H - top - bot - 6), bw = Math.min(W - 12, bh * 0.95);
@@ -82,9 +110,10 @@ const S = { phase: 'menu', wave: 0, t: 0, money: 0, parts: 0, sam: 0, brig: 2, r
 let M = [], FX = [], Q = [], selD = -1;
 function newGame() {
   mkDistricts(); M = []; FX = []; Q = []; selD = -1;
-  Object.assign(S, { phase: 'play', wave: 0, t: WAVES[0].len, money: 25, parts: 5, sam: 4, brig: 2, rinkOK: true, shopOK: true, spawnT: 3, tut: 1, slow: 1, massive: false, stats: { shot: 0, hits: 0, perf: 0, gold: 0, shop: 0, parts: 0, rep: 0 } });
+  Object.assign(S, { phase: 'play', wave: 0, t: WAVES[0].len, money: 10 + 20 * LV('cash'), parts: 2 + 3 * LV('parts'), sam: 2 + 3 * LV('sam'), brig: 2, autoT: 6, rinkOK: true, shopOK: true, spawnT: 3, tut: 1, slow: 1, massive: false, stats: { shot: 0, hits: 0, perf: 0, gold: 0, shop: 0, parts: 0, rep: 0 } });
   $('overlay').style.display = 'none'; $('top').style.display = 'block'; $('bot').style.display = 'flex';
-  tutStep(1); hud();
+  if (META.runs === 0 || S.wantTut) { S.wantTut = false; tutStep(1); } else { tutStep(0); toast('🚨 Повітряна тривога!'); siren(); S.spawnT = 2; }
+  hud();
 }
 // ---------- навчання ----------
 function tip(html, btn, cb) { const t = $('tip'); if (!html) { t.style.display = 'none'; return; } t.innerHTML = html + (btn ? `<br><button id="tipB">${btn}</button>` : ''); t.style.display = 'block'; if (btn) $('tipB').onclick = ev => { ev.stopPropagation(); ac(); cb && cb(); }; }
@@ -122,7 +151,7 @@ function shoot(m) {
   hud();
 }
 function impact(m) {
-  const d = D[m.tg]; const was = lit(d); d.hp = Math.max(0, d.hp - (m.type === 'rocket' ? 65 : 40)); d.flash = 1; if (d.hp <= 0) d.rep = 0;
+  const d = D[m.tg]; const was = lit(d); d.hp = Math.max(0, d.hp - (m.type === 'rocket' ? 95 : 55) * (1 - 0.12 * LV('armor'))); d.flash = 1; if (d.hp <= 0) d.rep = 0;
   S.stats.hits++; FX.push({ x: d.px + rnd(-8, 8), y: d.py + rnd(-8, 8), t: 0, big: true }); boom(); vib(90);
   if (was && !lit(d)) toast('💡 ' + d.n + ' без світла!'); else if (d.gen && d.hp <= 0) toast('⚡ ' + d.n + ' на генераторі');
   if (d.i === RINK && !lit(d)) setTimeout(() => toast('⛸ Каток закрито — немає світла!'), 900);
@@ -135,7 +164,7 @@ function startRepair(d) {
   const busy = D.filter(x => x.rep > 0).length;
   if (busy >= S.brig) { toast('Усі бригади зайняті (' + S.brig + ')'); return; }
   if (S.parts < COST.rep) { toast('Мало 🔧 деталей — йди в майстерню'); $('bShop').classList.add('hl'); return; }
-  S.parts -= COST.rep; d.rep = 9; S.stats.rep++; tone(520, 0.12, 'triangle', 0.08, 780); closePanel();
+  S.parts -= COST.rep; d.rep = 9 * (1 - 0.15 * LV('crew')); d.repMax = d.rep; S.stats.rep++; tone(520, 0.12, 'triangle', 0.08, 780); closePanel();
   if (S.tut === 4) setTimeout(() => tutStep(5), 500); hud();
 }
 function buyGen(d) {
@@ -176,7 +205,7 @@ function closeMini(score) {
     const m = $('mini'); m.querySelectorAll('iframe').forEach(x => x.remove()); m.style.display = 'none'; f.style.opacity = 0;
     S.phase = miniFrom; const sc = Math.max(0, score | 0);
     if (miniKind === 'rink') {
-      if (sc > 0) { const gold = Math.floor(sc / 12); S.money += gold; S.rinkOK = false; S.stats.perf++; S.stats.gold += gold; toast('⛸ Виступ: ' + sc + ' очок → +' + gold + ' 💰'); tone(660, 0.2, 'triangle', 0.1, 1320); }
+      if (sc > 0) { const gold = Math.floor(sc / 12 * (1 + 0.15 * LV('fame'))); S.money += gold; S.rinkOK = false; S.stats.perf++; S.stats.gold += gold; toast('⛸ Виступ: ' + sc + ' очок → +' + gold + ' 💰'); tone(660, 0.2, 'triangle', 0.1, 1320); }
       else toast('Виступ скасовано');
     } else {
       if (sc > 0) { const p = Math.max(1, Math.round(sc / 18)); S.parts += p; S.shopOK = false; S.stats.shop++; S.stats.parts += p; let extra = '';
@@ -209,14 +238,21 @@ function endGame(dark) {
   S.phase = 'end'; closePanel(); tip(null); $('bot').style.display = 'none';
   const n = litCount(), win = !dark && n >= GOAL, stars = win ? (n >= 9 ? 3 : n >= 7 ? 2 : 1) : 0;
   let best = 0; try { best = +localStorage.getItem('kyivrun_best') || 0; } catch (e) { }
-  const score = n * 100 + S.stats.shot * 10 + S.money; const rec = score > best; if (rec) try { localStorage.setItem('kyivrun_best', score); } catch (e) { }
+  const score = Math.floor(n * 100 + S.stats.shot * 10 + S.wave * 150 + S.money); const rec = score > best; if (rec) try { localStorage.setItem('kyivrun_best', score); } catch (e) { }
+  const wavesDone = dark ? S.wave : 4, earn = wavesDone * 2 + (dark ? 0 : n) + Math.floor(S.stats.shot / 8) + (win ? 6 : 0);
+  META.stars += earn; META.runs++; const prevStreak = META.streak; if (win) { META.streak++; META.bestStreak = Math.max(META.bestStreak, META.streak); } else META.streak = 0; saveMeta();
+  const me = { n: cleanNick(NICK) || 'Гравець', s: score }; lbSubmit(me.n, score, stars);
   const o = $('overlay');
   o.innerHTML = `<div class="card"><h1>${win ? 'Київ світиться! 💡' : dark ? 'Місто в темряві…' : 'Світла замало…'}</h1><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
   <div class="st">💡 Світло у <b>${n}/9</b> районах${win ? '' : ' (треба ' + GOAL + ')'}</div>
   <div class="st">🚀 Збито: <b>${S.stats.shot}</b> · 💥 Влучань: <b>${S.stats.hits}</b> · 🔧 Ремонтів: <b>${S.stats.rep}</b></div>
   <div class="st">⛸ Виступів: <b>${S.stats.perf}</b> (+${S.stats.gold} 💰) · 🛠 Майстерня: <b>${S.stats.shop}</b> (+${S.stats.parts} 🔧)</div>
   <div class="st">Рахунок: <b>${score}</b>${rec ? ' <span style="color:#9bff9b">· рекорд!</span>' : ' · рекорд ' + best}</div>
-  <button id="eA">Ще раз</button><button class="alt" id="eM">↩ Меню ігор</button></div>`;
+  <div class="st">🌙 Серія ночей без тьми: <b>${META.streak}</b>${!win && prevStreak > 0 ? ' <span style="color:#ff8a8a">(серія ' + prevStreak + ' згоріла)</span>' : ''} · найкраща ${META.bestStreak}</div>
+  <div class="st" style="color:#ffd24a">+${earn} ⭐ досвіду · усього ⭐ ${META.stars}</div>
+  <div id="eLb" style="margin:6px 0"></div>
+  <button class="gr" id="eU">🏗 Покращення</button><br><button id="eA">Ще раз</button><button class="alt" id="eM">↩ Меню ігор</button></div>`;
+  lbShow('eLb', me); $('eU').onclick = () => showUpg('end');
   o.style.display = 'flex'; $('eA').onclick = () => { ac(); newGame(); }; $('eM').onclick = () => location.href = '../games.html';
   if (win) { tone(523, 0.2, 'triangle', 0.1); setTimeout(() => tone(659, 0.2, 'triangle', 0.1), 200); setTimeout(() => tone(784, 0.4, 'triangle', 0.1), 400); }
 }
@@ -224,14 +260,26 @@ function showMenu() {
   S.phase = 'menu'; let best = 0; try { best = +localStorage.getItem('kyivrun_best') || 0; } catch (e) { }
   const o = $('overlay');
   o.innerHTML = `<div class="card"><h1>💡 Світло і лід: Київ</h1>
-  <div class="q">🚀 Збивай ракети й шахеди, щоб у районах було світло.</div>
-  <div class="q">🔧 Ремонтуй підстанції. На це потрібні деталі з <b>майстерні</b> (сортування ковзанів).</div>
-  <div class="q">⛸ Поки є світло, працює <b>каток</b>: фігуристка виступає і заробляє 💰 на ППО та генератори.</div>
-  <div class="q">⚠️ Рожеве кільце з «?» — крилата ракета: на півдорозі міняє ціль.</div>
-  <div class="q">🎯 4 хвилі. Збережи світло хоча б у 5 районах із 9. Поки ти на катку, місто чекає на паузі.</div>
-  <div class="st">Рекорд: <b>${best}</b> · гра на 5–6 хвилин</div>
-  <button id="mGo">Почати</button><button class="alt" id="mBack">↩ Меню ігор</button></div>`;
-  o.style.display = 'flex'; $('mGo').onclick = () => { ac(); newGame(); }; $('mBack').onclick = () => location.href = '../games.html';
+  <div class="q">🚀 Збивай ракети й шахеди, щоб у районах було світло. ⚠️ Рожеве кільце з «?» — крилата ракета: на півдорозі міняє ціль.</div>
+  <div class="q">🔧 Ремонт — деталями з <b>майстерні</b>. ⛸ <b>Каток</b> дає 💰 на ППО й генератори.</div>
+  <div class="q">🎯 4 хвилі, світло хоча б у 5 районах із 9. Перша ніч майже неможлива: заробляй ⭐ і купуй <b>покращення</b>.</div>
+  <div class="st">Нік: <input id="nkIn" value="${escH(NICK)}" maxlength="12" placeholder="Гравець" style="width:130px;font-size:17px;text-align:center;border-radius:8px;border:1px solid #ffd24a;background:#0b1430;color:#fff;padding:4px"></div>
+  <div class="st">⭐ ${META.stars} · 🌙 серія ${META.streak} (найкраща ${META.bestStreak}) · рекорд ${best}</div>
+  <button id="mGo">Почати ніч</button><br><button class="gr" id="mUp">🏗 Покращення</button><button class="alt" id="mLb">🏆 Рекорди</button><br><button class="alt" id="mTut">📖 Навчання</button><button class="alt" id="mBack">↩ Меню ігор</button><div id="mLbBox"></div></div>`;
+  o.style.display = 'flex';
+  const nk = $('nkIn'); nk.oninput = () => { NICK = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', NICK); } catch (e) { } };
+  nk.addEventListener('pointerdown', e => e.stopPropagation());
+  $('mGo').onclick = () => { ac(); newGame(); }; $('mBack').onclick = () => location.href = '../games.html';
+  $('mTut').onclick = () => { ac(); S.wantTut = true; newGame(); }; $('mUp').onclick = () => showUpg('menu'); $('mLb').onclick = () => lbShow('mLbBox');
+}
+function showUpg(from) {
+  const o = $('overlay');
+  o.innerHTML = `<div class="card"><h1>🏗 Покращення</h1><div class="st" style="color:#ffd24a">⭐ ${META.stars}</div>` + UPG.map(u => { const l = LV(u.id), mx = l >= u.max, c = u.cost[l];
+    return `<div style="display:flex;align-items:center;gap:8px;text-align:left;margin:7px 0;background:rgba(255,255,255,.06);border-radius:12px;padding:6px 8px"><div style="font-size:26px">${u.i}</div><div style="flex:1"><div style="font-weight:800">${u.n} <span style="color:#9bd">${'●'.repeat(l)}${'○'.repeat(u.max - l)}</span></div><div style="font-size:13px;opacity:.85">${l ? u.d(l) : 'ще немає'}${mx ? '' : ' → ' + u.d(l + 1)}</div></div>${mx ? '<b style="color:#9bff9b">MAX</b>' : `<button data-u="${u.id}" style="margin:0;font-size:15px;padding:7px 10px" class="${META.stars >= c ? 'gr' : 'alt dis'}">⭐${c}</button>`}</div>`; }).join('') +
+    `<button id="uB">${from === 'end' ? '▶ Нова ніч' : '↩ Назад'}</button></div>`;
+  o.style.display = 'flex';
+  o.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const u = UPG.find(x => x.id === b.dataset.u), l = LV(u.id), c = u.cost[l]; if (l >= u.max || META.stars < c) { tone(160, 0.15, 'square', 0.05); return; } META.stars -= c; META.lv[u.id] = l + 1; saveMeta(); tone(660, 0.15, 'triangle', 0.1, 1320); showUpg(from); });
+  $('uB').onclick = () => { ac(); from === 'end' ? newGame() : showMenu(); };
 }
 function pauseMenu() {
   if (S.phase !== 'play') return; S.phase = 'pause'; const o = $('overlay');
@@ -274,6 +322,7 @@ function update(dt) {
     if (m.p >= 1) { M.splice(i, 1); impact(m); } }
   if (S.tut) return;
   S.money += litCount() * 0.045 * dt;
+  if (LV('auto')) { S.autoT -= dt; if (S.autoT <= 0) { const tg = M.filter(m => m.type === 'rocket' && m.p > 0.35).sort((a, b) => b.p - a.p)[0]; if (tg) { S.autoT = LV('auto') >= 2 ? 8 : 12; S.sam++; shoot(tg); FX.push({ x: tg.x, y: tg.y, t: 0, line: [W - 30, H - 90] }); } } }
   S.t -= dt; S.spawnT -= dt;
   for (let i = Q.length - 1; i >= 0; i--) { Q[i].t -= dt; if (Q[i].t <= 0) { spawn(Q[i].type, pickTarget()); Q.splice(i, 1); } }
   const w = WAVES[S.wave];
@@ -312,7 +361,7 @@ function draw() {
     g.font = '20px sans-serif'; if (d.rink) g.fillText(on ? '⛸' : '🔒', x, y - R * 0.15 + 7);
     if (d.gen) { g.font = '16px sans-serif'; g.fillText('⚡', x + R * 0.8, y - R * 0.7); }
     if (!on && d.rep <= 0) { g.font = 'bold 13px sans-serif'; g.fillStyle = '#ff8a8a'; g.fillText('🔧?', x - R * 0.75, y - R * 0.7); }
-    if (d.rep > 0) { g.strokeStyle = '#4aa8ff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, R + 5, -1.57, -1.57 + 6.283 * (1 - d.rep / 9)); g.stroke(); g.font = '18px sans-serif'; g.fillText('👷', x, y - R - 6); }
+    if (d.rep > 0) { g.strokeStyle = '#4aa8ff'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, R + 5, -1.57, -1.57 + 6.283 * (1 - d.rep / (d.repMax || 9))); g.stroke(); g.font = '18px sans-serif'; g.fillText('👷', x, y - R - 6); }
   }
   // ракети
   for (const m of M) {
