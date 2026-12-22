@@ -13,6 +13,9 @@ button{font-size:24px;padding:14px 34px;border-radius:14px;border:2px solid rgba
 <canvas id="c"></canvas>
 <div id="overlay"></div>
 <script>
+const EMBED = /[?&]embed=1/.test(location.search);
+function backToArena() { try { parent.postMessage({ type: 'konky-exit', score: typeof score === 'number' ? score : 0 }, '*'); } catch (e) { } }
+
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
@@ -89,14 +92,17 @@ function end() { mode = 'end'; if (score > best) { best = score; try { localStor
 function showEnd() {
   const rec = score >= best && score > 0; const ov = $('overlay'); ov.style.display = 'flex';
   ov.innerHTML = `<div class="card"><h1>${score >= 250 ? 'Чемпіон сортування! 🏆' : 'Час вийшов!'}</h1><div class="stats">Рахунок: <b>${score}</b>${rec ? ' · новий рекорд!' : ''}</div>
-  <div class="stats">Правильно: <b>${sorted}</b> · Пропущено: <b>${missed}</b> · Не туди: <b>${wrong}</b></div><div class="stats">Рекорд: <b>${best}</b></div><button id="again">Ще раз</button></div>`;
-  $('again').addEventListener('click', startGame);
+  <div class="stats">Правильно: <b>${sorted}</b> · Пропущено: <b>${missed}</b> · Не туди: <b>${wrong}</b></div><div class="stats">Рекорд: <b>${best}</b></div>${EMBED ? '<div class="stats" style="font-size:14px">Повернення на арену через 5 с…</div>' : ''}<button id="again">Ще раз</button>${EMBED ? '<button id="backA" style="background:linear-gradient(#2f9e6a,#1b6a47)">↩ На арену</button>' : ''}</div>`;
+  let autoB = EMBED ? setTimeout(backToArena, 5000) : null;
+  if (EMBED) { const b = $('backA'); if (b) b.addEventListener('click', () => { clearTimeout(autoB); backToArena(); }); }
+  $('again').addEventListener('click', () => { clearTimeout(autoB); startGame(); });
 }
 function showMenu() {
   const ov = $('overlay'); ov.style.display = 'flex';
   ov.innerHTML = `<div class="card"><h1>КОВЗАНИ: СОРТУВАННЯ</h1>
   <div class="q">⬅ 🏒 Хокейні — свайп вліво</div><div class="q">Фігурні ⛸ — свайп вправо ➡</div>
-  <div class="q">Пропуск −5 · не туди −15</div><div class="q">На половині часу кошики міняються місцями!</div><div class="stats">Рекорд: <b>${best}</b></div><button id="go">Почати</button></div>`;
+  <div class="q">Пропуск −5 · не туди −15</div><div class="q">На половині часу кошики міняються місцями!</div><div class="stats">Рекорд: <b>${best}</b></div><button id="go">Почати</button>${EMBED ? '<button id="backM" style="background:linear-gradient(#444a66,#262a40)">↩ На арену</button>' : ''}</div>`;
+  if (EMBED) { const b = $('backM'); if (b) b.addEventListener('click', () => backToArena()); }
   $('go').addEventListener('click', startGame);
 }
 
