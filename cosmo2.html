@@ -8,7 +8,7 @@ canvas{display:block}
 #hud small{opacity:.8;font-size:11px}.combo{color:#ffd24a;font-weight:700}
 #fps{position:fixed;right:10px;bottom:6px;font:11px monospace;color:#bfe;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;pointer-events:none}
 #btnHome{position:fixed;left:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(160,200,255,.8);background:rgba(30,50,120,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0;display:none}
-.dot{display:inline-block;width:34px;height:34px;border-radius:50%;margin:3px;border:3px solid rgba(255,255,255,.35);vertical-align:middle;cursor:pointer}.dot.on{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.15)}.dot.gold{background:radial-gradient(circle at 35% 35%,#fff6c0,#f2c230 45%,#a8780a)!important;position:relative}.dot.lock{opacity:.55;filter:grayscale(.4)}.dot.lock::after{content:'🔒';position:absolute;left:6px;top:3px;font-size:16px}.dot.gold:not(.lock)::after{content:'😇';position:absolute;left:5px;top:3px;font-size:16px}#goldNote{font-size:12.5px;color:#ffd24a;margin-top:2px}
+.dot{display:inline-block;width:34px;height:34px;border-radius:50%;margin:3px;border:3px solid rgba(255,255,255,.35);vertical-align:middle;cursor:pointer}.dot.on{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.15)}.dot.gold{background:radial-gradient(circle at 35% 35%,#fff6c0,#f2c230 45%,#a8780a)!important;position:relative}.dot.lock{opacity:.55;filter:grayscale(.4)}.dot.lock::after{content:'🔒';position:absolute;left:6px;top:3px;font-size:16px}.dot.gold:not(.lock)::after{content:'😇';position:absolute;left:5px;top:3px;font-size:16px}.dot.fire{background:radial-gradient(circle at 40% 60%,#ff8a2a,#3a0a0a 55%,#0a0608)!important;position:relative}.dot.fire:not(.lock)::after{content:'🔥';position:absolute;left:6px;top:3px;font-size:16px}#goldNote{font-size:12.5px;color:#ffd24a;margin-top:2px}
 #btnRestart{position:fixed;right:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,140,210,.8);background:rgba(120,30,100,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0}
 #hint{position:fixed;left:10px;bottom:6px;font-size:11px;opacity:.6;pointer-events:none}
 #floats{position:fixed;inset:0;pointer-events:none;z-index:3}
@@ -368,50 +368,63 @@ const rr = (a, b) => a + SRR() * (b - a);
 const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
-const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230]];
-const GOLD = 7, GOLD_NEED = 20000; let goldOK = false;
+const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418]];
+const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000; let goldOK = false, fireOK = false;
 const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
-let dressIdx = 4, wantGold = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
+let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
 let player;
 const stars = [];
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
 // --- нагорода: золоте плаття з ангельськими крильцями (свій нік у таблиці рекордів з 20 000+) ---
 const wingGeo = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(0.25, 0.35, 0.7, 0.55, 1.05, 0.5); s.bezierCurveTo(0.95, 0.38, 0.98, 0.3, 0.9, 0.22); s.bezierCurveTo(0.82, 0.14, 0.84, 0.05, 0.74, -0.04); s.bezierCurveTo(0.64, -0.12, 0.62, -0.22, 0.5, -0.28); s.bezierCurveTo(0.32, -0.3, 0.12, -0.18, 0, 0); return new THREE.ShapeGeometry(s, 10); })();
 const wingMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xbfc8ff, emissiveIntensity: 0.55, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
-function addWings(m) {
-  const w = [];
-  for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * 0.06, 1.42, -0.2); const mesh = new THREE.Mesh(wingGeo, wingMat); mesh.scale.set(s * 0.95, 0.95, 1); mesh.rotation.y = s * 0.35; piv.add(mesh); m.inner.add(piv); w.push(piv); }
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a })); halo.rotation.x = Math.PI / 2; halo.position.set(0, 2.12, 0); m.inner.add(halo);
-  m.wings = w;
+const wingMatDark = new THREE.MeshLambertMaterial({ color: 0x141018, emissive: 0x2a0606, emissiveIntensity: 0.6, side: THREE.DoubleSide });
+const fireTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 36, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(0.35, 'rgba(255,150,40,0.9)'); gr.addColorStop(0.7, 'rgba(220,40,10,0.45)'); gr.addColorStop(1, 'rgba(120,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const fireMat = new THREE.SpriteMaterial({ map: fireTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+function addWings(m, dark) {
+  const w = [], fl = [];
+  for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * 0.06, 1.42, -0.2); const mesh = new THREE.Mesh(wingGeo, dark ? wingMatDark : wingMat);
+    if (dark) for (const [fx, fy] of [[1.0, 0.48], [0.9, 0.24], [0.76, -0.02], [0.5, -0.26], [0.6, 0.45]]) { const f = new THREE.Sprite(fireMat.clone()); f.position.set(fx, fy, 0.02); f.scale.setScalar(0.22); mesh.add(f); fl.push(f); } mesh.scale.set(s * 0.95, 0.95, 1); mesh.rotation.y = s * 0.35; piv.add(mesh); m.inner.add(piv); w.push(piv); }
+  if (!dark) { const halo = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a })); halo.rotation.x = Math.PI / 2; halo.position.set(0, 2.12, 0); m.inner.add(halo); }
+  m.wings = w; m.flames = fl; m.fire = !!dark;
 }
 const normNick = n => String(n || '').trim().toLowerCase().replace(/ё/g, 'е');
 async function checkGold() {
-  let ok = false;
+  let ok = false, best = 0;
   const me = normNick(game.nick), same = n => me && me !== 'гравець' && normNick(n) === me;
   if (me && me !== 'гравець') {
-    try { for (const r of lbLocalGet()) if (same(r.n) && r.s >= GOLD_NEED) ok = true; } catch (e) { }
-    if (!ok && typeof FB_URL !== 'undefined' && FB_URL) { try {
+    try { for (const r of lbLocalGet()) if (same(r.n)) best = Math.max(best, r.s); } catch (e) { }
+    if (best < FIRE_NEED && typeof FB_URL !== 'undefined' && FB_URL) { try {
       let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&startAt=' + GOLD_NEED), j = r.ok ? await r.json() : undefined;
       if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=1000'); j = r.ok ? await r.json() : undefined; }
-      if (j && !j.error) for (const o of Object.values(j)) if (o && same(o.n) && o.s >= GOLD_NEED) ok = true;
+      if (j && !j.error) for (const o of Object.values(j)) if (o && same(o.n) && typeof o.s === 'number') best = Math.max(best, o.s);
     } catch (e) { } }
   }
-  goldOK = ok;
-  if (!goldOK && dressIdx === GOLD) applyDress(4);
+  goldOK = best >= GOLD_NEED; fireOK = best >= FIRE_NEED; ok = goldOK;
+  if ((!goldOK && dressIdx === GOLD) || (!fireOK && dressIdx === FIRE)) applyDress(4);
   if (goldOK && wantGold && dressIdx !== GOLD) applyDress(GOLD);
+  if (fireOK && wantFire && dressIdx !== FIRE) applyDress(FIRE);
   renderDressRow();
   return ok;
 }
 function renderDressRow() {
   const row = $('dressRow'); if (!row) return;
-  row.innerHTML = DRESSES.map((d, i) => `<span class="dot${i === dressIdx ? ' on' : ''}${i === GOLD ? ' gold' + (goldOK ? '' : ' lock') : ''}" data-i="${i}" title="${d[0]}" style="background:#${d[1].toString(16).padStart(6, '0')}"></span>`).join('');
+  row.innerHTML = DRESSES.map((d, i) => `<span class="dot${i === dressIdx ? ' on' : ''}${i === GOLD ? ' gold' + (goldOK ? '' : ' lock') : ''}${i === FIRE ? ' fire' + (fireOK ? '' : ' lock') : ''}" data-i="${i}" title="${d[0]}" style="background:#${d[1].toString(16).padStart(6, '0')}"></span>`).join('');
   const nt = $('goldNote'); if (nt) nt.textContent = goldOK ? '😇 Нагорода за 20 000 очок відкрита: золоте плаття з крильцями!' : '🔒 Золоте плаття з крильцями — нагорода за 20 000 очок';
+}
+// --- вогняний слід (скін за 30 000) ---
+const trail = []; let trailAcc = 0;
+function fireTrail(dt, speed) {
+  if (speed > 1.5 && P.state === 'ok') { trailAcc += dt * Math.min(60, 10 + speed * 3); while (trailAcc > 1) { trailAcc--; let f = trail.find(q => q.life <= 0);
+    if (!f) { if (trail.length > 120) break; f = { s: new THREE.Sprite(fireMat.clone()), life: 0 }; f.s.renderOrder = 3; scene.add(f.s); trail.push(f); }
+    f.life = 1; f.s.visible = true; f.s.position.set(P.x + rnd(-0.25, 0.25), 0.25 + P.y, P.z + rnd(-0.25, 0.25)); f.sz = rnd(0.7, 1.1); } }
+  for (const f of trail) { if (f.life <= 0) continue; f.life -= dt; if (f.life <= 0) { f.s.visible = false; continue; } const k = f.life; f.s.scale.set(f.sz * (0.4 + 0.6 * k), f.sz * (0.6 + 0.9 * k), 1); f.s.position.y += dt * 0.6; f.s.material.opacity = k; }
 }
 function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
   player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: dressShade(c, 0.9), skirt: c, pants: 0xffffff, scale: 1.15 });
-  if (i === GOLD) addWings(player);
+  if (i === GOLD) addWings(player); if (i === FIRE) addWings(player, true);
   scene.add(player.group);
   if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
   for (const s of stars) player.group.add(s);
@@ -553,7 +566,8 @@ function showMenu() {
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
   renderDressRow(); checkGold();
   nk.addEventListener('change', () => { saveNick(); checkGold(); }); nk.addEventListener('input', () => { clearTimeout(nk._t); nk._t = setTimeout(() => { saveNick(); checkGold(); }, 600); });
-  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; if (+i === GOLD && !goldOK) { const nt = $('goldNote'); if (nt) { nt.textContent = '🔒 Нагорода за 20 000 очок'; nt.style.color = '#ff9a9a'; setTimeout(() => nt.style.color = '', 1500); } return; } wantGold = +i === GOLD; applyDress(+i); renderDressRow(); });
+  $('dressRow').addEventListener('click', ev => { const i = ev.target.dataset && ev.target.dataset.i; if (i === undefined) return; if (+i === FIRE && !fireOK) return;
+  if (+i === GOLD && !goldOK) { const nt = $('goldNote'); if (nt) { nt.textContent = '🔒 Нагорода за 20 000 очок'; nt.style.color = '#ff9a9a'; setTimeout(() => nt.style.color = '', 1500); } return; } wantGold = +i === GOLD; wantFire = +i === FIRE; applyDress(+i); renderDressRow(); });
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; startRound(); });
@@ -867,6 +881,8 @@ function updatePlayerModel(dt, t) {
   m.body.rotation.x = -0.25 * P.pose;
   m.inner.rotation.z = P.state === 'fall' ? Math.sin(t * 7) * 0.15 : 0;   // хитає від запаморочення
   if (m.wings) { const fl = 0.25 + 0.2 * Math.sin(t * (speed > 3 || P.jumpT >= 0 ? 9 : 3)); m.wings[0].rotation.y = fl; m.wings[1].rotation.y = -fl; }
+  if (m.flames) for (let i = 0; i < m.flames.length; i++) { const f = m.flames[i], k = 0.7 + 0.3 * Math.sin(t * 17 + i * 2.1) + Math.random() * 0.15; f.scale.set(0.2 * k, 0.28 * k, 1); f.material.opacity = 0.75 + 0.25 * Math.sin(t * 23 + i); }
+  if (m.fire) fireTrail(dt, speed);
   if (P.cw > 0.01 && P.state === 'ok') {                         // лібела: корпус і вільна нога паралельно льоду, руки в сторони
     const c = P.cw, a = 1.2 * c;
     m.inner.rotation.x = a; m.legL.rotation.x = -a; m.legR.rotation.x = (1.6 - 1.2) * c + m.legR.rotation.x * (1 - c);
