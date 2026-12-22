@@ -599,6 +599,7 @@ function doJump() {
   if (game.zone !== 'arena') { ringJump(); return; }
   if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0) return;
   const j = pick(JUMPS);
+  P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
   P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = 0.7 + 0.12 * j[1]; sfx('jump');
 }
 function fallPlayer(speed) {
@@ -668,6 +669,7 @@ function updatePlayer(dt) {
     P.idleT = speed < 0.8 ? P.idleT + dt : 0;
     if (mag <= 0.06) P.hdAcc *= Math.exp(-3 * dt);
     if (P.scratchT > 0) { const k2 = Math.exp(-2.5 * dt); P.vx *= k2; P.vz *= k2; }
+    if (P.camelT > 0) { P.camelT -= dt; const k3 = Math.exp(-1.8 * dt); P.vx *= k3; P.vz *= k3; if (mag > 0.5) P.camelT = 0; }
   } else {
     const k = Math.exp(-(P.state === 'fall' ? 2.6 : 5) * dt); P.vx *= k; P.vz *= k;
     P.t += dt;
@@ -683,6 +685,7 @@ function updatePlayer(dt) {
       P.jumpT = -1; P.y = 0; P.cd = 0.35; game.jumps++; sfx('land');
       addScore(P.jumpPts, P.x, P.z, P.jumpName + '!');
       spray(P.x, P.z, 0, 0, 8, 3);
+      if (P.fromScratch) { P.fromScratch = false; if (mag < 0.35) { P.camelT = 2.6; addScore(80, P.x, P.z, 'Лібела!'); } }
     }
   }
   // рух і зіткнення
@@ -804,7 +807,9 @@ function updatePlayerModel(dt, t) {
   P.pose += (f - P.pose) * Math.min(1, dt * 14);
   if (P.scratchT > 0) { P.scratchT -= dt; P.spin += dt * 17; if (Math.random() < 0.25) spray(P.x, P.z, rnd(-2, 2), rnd(-2, 2), 1, 1.5); }
   if (speed > 0.7 && P.state === 'ok' && P.jumpT < 0) P.walk += dt * (4 + speed * 0.55);
-  if (P.state === 'ok' && P.jumpT < 0 && P.scratchT <= 0) {
+  P.cw = (P.cw || 0) + (((P.camelT > 0 && P.state === 'ok' && P.jumpT < 0) ? 1 : 0) - (P.cw || 0)) * Math.min(1, dt * 7);
+  if (P.camelT > 0 && P.state === 'ok') { P.spin += dt * 10 * Math.min(1, P.camelT); if (Math.random() < 0.2) spray(P.x, P.z, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 1, 1.2); }
+  if (P.state === 'ok' && P.jumpT < 0 && P.scratchT <= 0 && !(P.camelT > 0)) {
     if (speed > 0.8) { let d = wrapA(P.hd - P.spin); P.spin += d * Math.min(1, dt * 10); }
     else if (P.idleT > 1) P.spin += dt * 2.2;                   // красива піруетка на місці
   }
@@ -824,6 +829,12 @@ function updatePlayerModel(dt, t) {
   m.inner.rotation.x = (speed > 3 && !air ? 0.22 : 0.05) * (1 - P.pose);
   m.body.rotation.x = -0.25 * P.pose;
   m.inner.rotation.z = P.state === 'fall' ? Math.sin(t * 7) * 0.15 : 0;   // хитає від запаморочення
+  if (P.cw > 0.01 && P.state === 'ok') {                         // лібела: корпус і вільна нога паралельно льоду, руки в сторони
+    const c = P.cw, a = 1.2 * c;
+    m.inner.rotation.x = a; m.legL.rotation.x = -a; m.legR.rotation.x = (1.6 - 1.2) * c + m.legR.rotation.x * (1 - c);
+    m.armL.rotation.z = -1.5 * c + m.armL.rotation.z * (1 - c); m.armR.rotation.z = 1.5 * c + m.armR.rotation.z * (1 - c);
+    m.group.position.y += 0.8 * (1 - Math.cos(a)) * m.sc;
+  }
   const dz = P.state === 'fall';
   for (let i = 0; i < stars.length; i++) {
     stars[i].visible = dz;
