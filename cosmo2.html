@@ -420,6 +420,20 @@ function fireTrail(dt, speed) {
     f.life = 1; f.s.visible = true; f.s.position.set(P.x + rnd(-0.25, 0.25), 0.25 + P.y, P.z + rnd(-0.25, 0.25)); f.sz = rnd(0.7, 1.1); } }
   for (const f of trail) { if (f.life <= 0) continue; f.life -= dt; if (f.life <= 0) { f.s.visible = false; continue; } const k = f.life; f.s.scale.set(f.sz * (0.4 + 0.6 * k), f.sz * (0.6 + 0.9 * k), 1); f.s.position.y += dt * 0.6; f.s.material.opacity = k; }
 }
+// --- втома: маленька шкала енергії над фігуристкою ---
+const energyEl = (() => { const c = document.createElement('canvas'); c.width = 96; c.height = 40; const tx = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, depthTest: false })); s.scale.set(0.9, 0.375, 1); s.renderOrder = 10; s.visible = false; scene.add(s); return { c, g: c.getContext('2d'), tx, s, last: -1 }; })();
+function updateEnergy(t) {
+  const f = P.fat || 0, E = energyEl; E.s.visible = f > 0 && game.mode === 'play' && game.zone === 'arena';
+  if (!E.s.visible) return;
+  E.s.position.set(P.x, P.y + 2.95, P.z);
+  const blink = f >= 3 && Math.sin(t * 10) > 0, key = f * 2 + (blink ? 1 : 0); if (key === E.last) return; E.last = key;
+  const g = E.g; g.clearRect(0, 0, 96, 40); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(2, 6, 80, 28); g.fillRect(82, 14, 8, 12);
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(2, 6, 80, 28);
+  const left = Math.max(0, 3 - f), col = f >= 3 ? (blink ? '#ff2a2a' : '#7a1010') : f === 2 ? '#ffb02a' : '#4adf7a';
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < left ? col : 'rgba(255,255,255,0.12)'; g.fillRect(7 + i * 25, 11, 21, 18); }
+  if (f >= 3) { g.fillStyle = blink ? '#ff2a2a' : '#ffffff'; g.font = '900 22px sans-serif'; g.textAlign = 'center'; g.fillText('!', 44, 28); }
+  E.tx.needsUpdate = true;
+}
 function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
@@ -629,7 +643,7 @@ const JUMPS = [['Тулуп', 1, 25], ['Сальхов', 1, 25], ['Рітбер�
 function startRound() {
   overlayEl.style.display = 'none'; { const hb = $('btnHome'); if (hb) hb.style.display = 'block'; }
   Object.assign(game, { mode: 'play', time: game.free ? 1e9 : 90, score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0, slow: 0, huntDone: false });
-  Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0 });
+  Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0, fat: 0, fatRest: 0, tiredJump: false });
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
   resetSkaters(SRA);
   setDizzy(false); resetRing(); updateHud(0, true); onRoundStart();
@@ -639,7 +653,7 @@ function addScore(base, x, z, label) {
   game.combo = game.comboT > 0 ? Math.min(8, game.combo + 1) : 1;
   game.comboT = 4;
   if (game.combo >= 3) comboPop(game.combo);
-  const pts = base * game.combo; game.score += pts;
+  const pts = Math.round(base * 0.9) * game.combo; game.score += pts;
   floatText((label ? label + ' ' : '') + '+' + pts + (game.combo > 1 ? ' ×' + game.combo : ''), x, z, game.combo > 2 ? '#ffd24a' : '#fff');
 }
 const comboEl = document.createElement('div');
@@ -651,6 +665,7 @@ function doJump() {
   if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0) return;
   const j = pick(JUMPS);
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
+  P.tiredJump = (P.fat || 0) >= 3; P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0;
   P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = 0.7 + 0.12 * j[1]; sfx('jump');
 }
 function fallPlayer(speed) {
@@ -734,6 +749,7 @@ function updatePlayer(dt) {
     P.y = 4 * 1.5 * t * (1 - t);
     if (t >= 1) {
       P.jumpT = -1; P.y = 0; P.cd = 0.35; game.jumps++; sfx('land');
+      if (P.tiredJump) { P.tiredJump = false; P.fromScratch = false; fallPlayer(speed); game.score = Math.max(0, game.score - 50); if (!game.free) game.time = Math.max(1, game.time - 5); floatText('Втомилася! −50 · −5 с', P.x, P.z, '#ff6a6a', 2.5); return; }
       addScore(P.jumpPts, P.x, P.z, P.jumpName + '!');
       spray(P.x, P.z, 0, 0, 8, 3);
       if (P.fromScratch) { P.fromScratch = false; if (mag < 0.35) { P.camelT = 2.6; addScore(80, P.x, P.z, 'Лібела!'); } }
@@ -854,6 +870,8 @@ function updateSkaters(dt, t) {
 // ================= Поза фігуристки =================
 function updatePlayerModel(dt, t) {
   const m = player, speed = Math.hypot(P.vx, P.vz);
+  if (P.jumpT < 0 && (P.fat || 0) > 0) { P.fatRest = (P.fatRest || 0) + dt; if (P.fatRest > 1.7) { P.fatRest = 0; P.fat--; } }
+  updateEnergy(t);
   const f = P.state === 'fall' ? Math.min(1, P.t * 6) : P.state === 'rise' ? Math.max(0, 1 - P.t / 0.8) : 0;
   P.pose += (f - P.pose) * Math.min(1, dt * 14);
   if (P.scratchT > 0) { P.scratchT -= dt; P.spin += dt * 17; if (Math.random() < 0.25) spray(P.x, P.z, rnd(-2, 2), rnd(-2, 2), 1, 1.5); }
@@ -1547,7 +1565,7 @@ function updateHunter(dt, t) {
 
 function pillarCrash() {
   hunter.charge = 0; hunter.down = 3; hunter.v = 0; game.slow = 1.0; addShake(0.9); sfx('fall'); spray(hunter.x, hunter.z, 0, 0, 30, 4);
-  game.score += 500; floatText('💥 ВРІЗАВСЯ В КОЛОНУ! +500', hunter.x, hunter.z, '#ffd24a', 3.5); try { comboPop(Math.max(3, game.combo + 1)); game.combo = Math.min(8, game.combo + 1); game.comboT = 4; } catch (e) { }
+  game.score += 450; floatText('💥 ВРІЗАВСЯ В КОЛОНУ! +450', hunter.x, hunter.z, '#ffd24a', 3.5); try { comboPop(Math.max(3, game.combo + 1)); game.combo = Math.min(8, game.combo + 1); game.comboT = 4; } catch (e) { }
   huntEl.textContent = '💥 Червоний вибув!'; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; huntEl.textContent = '🔴 ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!'; }, 2200);
 }
 // ---------- таблиця рекордів ----------
