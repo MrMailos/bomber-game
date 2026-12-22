@@ -1,0 +1,342 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Чайка на роликах</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#101820;font-family:"Segoe UI",Arial,sans-serif;color:#eef6ff;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 8px);font-size:19px;font-weight:800;text-shadow:0 2px 4px #000;pointer-events:none;z-index:3;line-height:1.35}
+#hud .c{color:#ffb020}
+#tmr{position:fixed;right:58px;top:calc(env(safe-area-inset-top) + 8px);font-size:22px;font-weight:900;text-shadow:0 2px 4px #000;z-index:3;pointer-events:none}
+#btnHome{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 6px);width:40px;height:36px;border-radius:10px;border:2px solid rgba(255,255,255,.5);background:rgba(20,40,60,.7);color:#fff;font-size:18px;z-index:4;display:none}
+#floats{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.fl{position:absolute;font-weight:900;font-size:22px;color:#ffd23a;text-shadow:0 2px 5px #000;transform:translate(-50%,-50%);white-space:nowrap;transition:transform 1s,opacity 1s}
+#joy{position:fixed;left:0;bottom:0;width:50%;height:60%;z-index:2;display:none}
+#joyB{position:absolute;width:130px;height:130px;border-radius:50%;border:3px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);opacity:0;pointer-events:none}
+#joyK{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.5)}
+.pb{position:fixed;z-index:3;border-radius:50%;border:3px solid rgba(255,255,255,.6);color:#fff;font-weight:900;display:none;align-items:center;justify-content:center;text-shadow:0 1px 3px #000}
+#bJump{right:16px;bottom:120px;width:96px;height:96px;font-size:30px;background:rgba(255,150,30,.55)}
+#bDuck{right:26px;bottom:26px;width:74px;height:74px;font-size:24px;background:rgba(40,160,200,.55)}
+.pb.on{filter:brightness(1.5)}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,14,22,.8);z-index:6;overflow:auto}
+.card{background:linear-gradient(#1e3448,#122030);border:2px solid #ffb020;border-radius:18px;padding:18px 20px;width:min(460px,92vw);box-sizing:border-box;text-align:center;margin:10px}
+h1{margin:0 0 6px;font-size:30px}.q{font-size:15px;text-align:left;margin:6px 0;line-height:1.4}.st{font-size:16px;margin:6px 0}
+.card button{font-size:19px;padding:11px 22px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#ff9a1f,#c25a06);color:#fff;font-weight:800;margin:10px 4px 0;cursor:pointer}
+.card button.alt{background:linear-gradient(#3a4a60,#223044);font-size:16px}
+input{font-size:17px;text-align:center;border-radius:8px;border:1px solid #ffb020;background:#0b1824;color:#fff;padding:5px;width:150px}
+.lbTabs{display:flex;gap:6px;justify-content:center;margin:6px 0}.lbTab{cursor:pointer;font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;border:1px solid rgba(255,176,32,.6)}.lbTab.on{background:#ffb020;color:#1a1000}
+.lbScroll{max-height:min(40vh,300px);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+table.lb{margin:0 auto;border-collapse:collapse;font-size:15px}table.lb td{padding:2px 8px}table.lb tr.me{background:rgba(255,176,32,.3);font-weight:800}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8;transition:opacity .35s}
+#banner{position:fixed;left:0;right:0;top:28%;text-align:center;font-size:34px;font-weight:900;color:#fff;text-shadow:0 0 12px #000,0 3px 6px #000;pointer-events:none;z-index:5;opacity:0;transition:opacity .3s}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8px);text-align:center;font-size:14px;opacity:.8;pointer-events:none;z-index:3;text-shadow:0 1px 3px #000}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head><body>
+<div id="hud"></div><div id="tmr"></div><button id="btnHome">🏠</button><div id="floats"></div>
+<div id="joy"><div id="joyB"><div id="joyK"></div></div></div>
+<div class="pb" id="bJump">⤒</div><div class="pb" id="bDuck">⤓</div>
+<div id="overlay"></div><div id="fade"></div><div id="banner"></div><div id="hint"></div>
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+const ROUND = 90, FB = 'https://sonion-1d829-default-rtdb.europe-west1.firebasedatabase.app';
+// ---------- рендер ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8ec9f0); scene.fog = new THREE.Fog(0x8ec9f0, 70, 190);
+const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.15));
+const sun = new THREE.DirectionalLight(0xfff2dd, 1.4); sun.position.set(30, 50, 20); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 }); scene.add(sun); scene.add(sun.target);
+function resize() { renderer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 72 : 58; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 });
+const box = (w, h, d, c, x = 0, y = 0, z = 0, par) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === 'number' ? M(c) : c); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; (par || scene).add(m); return m; };
+// ---------- звук ----------
+let AC = null; const ac = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } };
+function tone(f, d, t = 'sine', v = 0.08, f2) { try { if (!AC) return; const o = AC.createOscillator(), g = AC.createGain(); o.type = t; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, AC.currentTime + d); g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) { } }
+const squawk = () => { tone(900, 0.12, 'sawtooth', 0.05, 1300); setTimeout(() => tone(1100, 0.15, 'sawtooth', 0.05, 700), 120); };
+// ---------- чайка ----------
+function mkGull() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const white = M(0xf6f8fa), gray = M(0x8a96a6), dark = M(0x2a2f38), yel = M(0xffc21a), org = M(0xff8a1a);
+  const tor = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), white); tor.scale.set(0.85, 1.1, 1.15); tor.position.y = 1.15; tor.castShadow = true; body.add(tor);
+  const head = new THREE.Group(); head.position.set(0, 1.85, 0.12); body.add(head);
+  const hm = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), white); hm.castShadow = true; head.add(hm);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.38, 10), yel); beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.04, 0.42); head.add(beak);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), M(0xd8261a)); dot.position.set(0, -0.08, 0.5); head.add(dot);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), dark); e.position.set(s * 0.15, 0.07, 0.24); head.add(e); }
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.5), M(0xff7a1a)); cap.position.set(0, 0.24, 0.04); cap.rotation.x = -0.15; head.add(cap); // кепка
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.22), M(0xff7a1a)); visor.position.set(0, 0.21, 0.35); head.add(visor);
+  const wings = [];
+  for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.4, 1.4, 0); body.add(w); const wm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.1, 0.55), gray); wm.position.set(s * 0.32, 0, -0.05); wm.castShadow = true; w.add(wm);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.4), dark); tip.position.set(s * 0.78, 0, -0.1); w.add(tip); w.rotation.z = s * -1.1; wings.push(w); }
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.35), gray); tail.position.set(0, 0.95, -0.6); tail.rotation.x = 0.4; body.add(tail);
+  const legs = [];
+  for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * 0.2, 0.75, 0); body.add(l);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 8), org); sh.position.y = -0.25; l.add(sh);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.4), M(0x20262e)); boot.position.set(0, -0.5, 0.05); boot.castShadow = true; l.add(boot);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.5), M(0x9aa6b4)); frame.position.set(0, -0.65, 0.05); l.add(frame);
+    for (let k = 0; k < 4; k++) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12), M(k % 2 ? 0x18c0e0 : 0x18c0e0)); wh.rotation.z = Math.PI / 2; wh.position.set(0, -0.7, -0.15 + k * 0.13); l.add(wh); }
+    legs.push(l); }
+  g.userData = { body, head, wings, legs }; return g;
+}
+// ---------- люди на роликах ----------
+const SHIRTS = [0x2a7de1, 0x2fb36b, 0xe0a21a, 0x7a4ad8, 0xd8452a, 0x14a7a0, 0x444c5a, 0xf2f2f2];
+function mkPerson(c) {
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); const skin = M([0xf1c9a5, 0xd9a47a, 0x8d5a3a][Math.random() * 3 | 0]);
+  box(0.5, 0.7, 0.3, c, 0, 1.25, 0, b); box(0.3, 0.3, 0.3, skin, 0, 1.78, 0, b); box(0.34, 0.12, 0.34, [0x1a1a1a, 0x5a3a20, 0xe0c060][Math.random() * 3 | 0], 0, 1.95, 0, b);
+  box(0.36, 0.2, 0.36, 0xffffff, 0, 2.0, 0, b).material = M(SHIRTS[(Math.random() * 8) | 0]); // шолом
+  for (const s of [-1, 1]) { box(0.16, 0.6, 0.18, 0x2a3040, s * 0.13, 0.6, 0, b); box(0.2, 0.18, 0.34, 0x111111, s * 0.13, 0.22, 0.04, b); box(0.12, 0.08, 0.4, 0xff5a2a, s * 0.13, 0.08, 0.04, b); box(0.14, 0.55, 0.16, c, s * 0.36, 1.25, 0, b).rotation.z = s * 0.3; }
+  return g;
+}
+// ---------- фонові спрайти тексту ----------
+function textSprite(t, bg, fg, w = 8, h = 1.6) { const c = document.createElement('canvas'); c.width = 512; c.height = 102; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 512, 102); x.fillStyle = fg; x.font = 'bold 64px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 256, 54);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })); return m; }
+// =================== РОЛЛЕРДРОМ ===================
+const DW = 64, DH = 44; // половини
+const dromo = new THREE.Group(); scene.add(dromo);
+{ const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#5d6672'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? 255 : 0},${Math.random() < .5 ? 255 : 0},${Math.random() < .5 ? 255 : 0},.06)`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(24, 16); tx.colorSpace = THREE.SRGBColorSpace;
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(DW * 2, DH * 2), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; dromo.add(fl);
+  const gr = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), M(0x5f9a4a)); gr.rotation.x = -Math.PI / 2; gr.position.y = -0.02; dromo.add(gr);
+  // розмітка: овальна доріжка
+  const ring = new THREE.Mesh(new THREE.RingGeometry(26, 27, 64), new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.scale.set(1.7, 1, 1); dromo.add(ring);
+  const ring2 = ring.clone(); ring2.material = new THREE.MeshBasicMaterial({ color: 0xffb020 }); ring2.scale.set(1.25, 0.65, 1); dromo.add(ring2);
+  const lc = new THREE.Mesh(new THREE.CircleGeometry(5, 40), new THREE.MeshBasicMaterial({ color: 0x18a0c0 })); lc.rotation.x = -Math.PI / 2; lc.position.y = 0.02; dromo.add(lc);
+  // бортики
+  const wallM = M(0x1d5f8a), topM = M(0xffb020);
+  for (const [w, d, x, z] of [[DW * 2, 0.4, 0, -DH], [DW * 2, 0.4, 0, DH], [0.4, DH * 2, -DW, 0], [0.4, DH * 2, DW, 0]]) { if (z === -DH) { box(DW - 6, 1, 0.4, wallM, -DW / 2 - 3, 0.5, -DH, dromo); box(DW - 6, 1, 0.4, wallM, DW / 2 + 3, 0.5, -DH, dromo); continue; } box(w, 1, d, wallM, x, 0.5, z, dromo); box(w + 0.1, 0.12, d + 0.1, topM, x, 1.05, z, dromo); }
+  // трибуни
+  for (const z of [DH + 6, -DH - 7]) for (let r = 0; r < 4; r++) box(DW * 1.6, 0.8, 2, M(r % 2 ? 0x3b4a5c : 0x2f3c4c), 0, 0.4 + r * 0.8, z + Math.sign(z) * r * 2, dromo);
+  // ворота на окружну
+  for (const s of [-1, 1]) box(0.8, 6, 0.8, 0x2d3440, s * 6, 3, -DH, dromo);
+  box(13, 1, 0.8, 0x2d3440, 0, 6.2, -DH, dromo);
+  const sg = textSprite('ОКРУЖНА ↑', '#1d7a3a', '#ffffff', 11, 1.8); sg.position.set(0, 6.2, -DH + 0.45); dromo.add(sg);
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.4, 3), new THREE.MeshBasicMaterial({ color: 0x2ee06a })); arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.1, -DH + 5); dromo.add(arrow); dromo.userData.arrow = arrow;
+  // кікери (рампи-трамплін)
+  dromo.userData.kick = [];
+  for (const [x, z, r] of [[-30, 10, 0.4], [30, -12, -2.6], [0, 22, Math.PI], [-38, -24, 1.2], [40, 18, -1.6]]) {
+    const k = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 4), M(0xe07a1a)); k.position.set(x, 0.3, z); k.rotation.set(-0.3, r, 0, 'YXZ'); k.castShadow = k.receiveShadow = true; dromo.add(k); dromo.userData.kick.push({ x, z }); }
+  // конуси
+  for (let i = 0; i < 14; i++) { const cn = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 12), M(0xff6a1a)); cn.position.set((Math.random() - 0.5) * DW * 1.6, 0.4, (Math.random() - 0.5) * DH * 1.6); cn.castShadow = true; dromo.add(cn); }
+  // дерева й місто довкола
+  for (let i = 0; i < 40; i++) { const a = Math.random() * 6.28, r = 85 + Math.random() * 60; const t = new THREE.Group(); box(0.6, 3, 0.6, 0x6a4a2a, 0, 1.5, 0, t); const cr = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), M(0x3f8a3a)); cr.position.y = 4.2; t.add(cr); t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); dromo.add(t); }
+  for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.28, r = 160; box(14, 20 + Math.random() * 30, 14, [0xd8d2c4, 0xb8c4d0, 0xe0c8a0][i % 3], Math.cos(a) * r, 18, Math.sin(a) * r, dromo); }
+}
+// =================== ОКРУЖНА (раннер) ===================
+const LANES = [-3.2, 0, 3.2];
+const road = new THREE.Group(); scene.add(road); road.visible = false;
+const roadTiles = [];
+{ const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#4a525c'; x.fillRect(0, 0, 256, 512);
+  x.fillStyle = '#fff'; for (const lx of [85, 171]) for (let y = 0; y < 512; y += 128) x.fillRect(lx - 3, y, 6, 64); x.fillStyle = '#ffd23a'; x.fillRect(6, 0, 8, 512); x.fillRect(242, 0, 8, 512);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  for (let i = 0; i < 8; i++) { const t = new THREE.Group(); const p = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 30), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 })); p.rotation.x = -Math.PI / 2; p.receiveShadow = true; t.add(p);
+    for (const s of [-1, 1]) { box(0.3, 1, 30, 0xb0b8c0, s * 5.6, 0.5, 0, t); const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), M(0x5f9a4a)); g.rotation.x = -Math.PI / 2; g.position.set(s * 25.5, -0.01, 0); t.add(g);
+      if (i % 2) { box(0.4, 6, 0.4, 0x7a8590, s * 6.5, 3, 0, t); box(1.6, 0.25, 0.4, 0x7a8590, s * 5.9, 6, 0, t); }
+      const tr = new THREE.Group(); box(0.5, 2.6, 0.5, 0x6a4a2a, 0, 1.3, 0, tr); const cr = new THREE.Mesh(new THREE.SphereGeometry(1.8, 8, 6), M(0x3f8a3a)); cr.position.y = 3.6; tr.add(cr); tr.position.set(s * (12 + Math.random() * 8), 0, (Math.random() - 0.5) * 20); t.add(tr); }
+    t.position.z = -i * 30; road.add(t); roadTiles.push(t); }
+}
+let OBJ = [];
+function clearObj() { for (const o of OBJ) road.remove(o.m); OBJ = []; }
+function spawnRow(z) {
+  const r = Math.random(); const lane = Math.random() * 3 | 0;
+  const mk = (type, ln) => {
+    let m;
+    if (type === 'stand') { m = mkPerson(SHIRTS[Math.random() * 8 | 0]); m.rotation.y = Math.random() < 0.5 ? 0 : Math.PI; }
+    else if (type === 'lie') { m = mkPerson(SHIRTS[Math.random() * 8 | 0]); m.children[0].rotation.x = -Math.PI / 2; m.children[0].position.set(0, 0.25, 0.9); m.rotation.y = Math.PI / 2 * (Math.random() < .5 ? 1 : -1); }
+    else if (type === 'bar') { m = new THREE.Group(); for (const s of [-1, 1]) box(0.25, 1.4, 0.25, 0x333a44, s * 1.45, 0.7, 0, m); const bar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 0.18), new THREE.MeshStandardMaterial({ color: 0xffffff })); bar.position.y = 1.2; m.add(bar);
+      for (let k = 0; k < 4; k++) box(0.4, 0.23, 0.2, 0xe0261a, -1.2 + k * 0.8, 1.2, 0, m); }
+    else if (type === 'rail') { m = new THREE.Group(); const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 3.2), M(0xe07a1a)); ramp.rotation.x = 0.32; ramp.position.set(0, 0.5, 1.5); ramp.castShadow = true; m.add(ramp);
+      box(0.18, 0.12, 14, 0xd8dde4, 0, 1.0, -7, m).material = new THREE.MeshStandardMaterial({ color: 0xdde4ec, metalness: 0.9, roughness: 0.25 }); for (let k = 0; k < 4; k++) box(0.12, 1.0, 0.12, 0x5a6470, 0, 0.5, -1 - k * 4, m); }
+    else if (type === 'fish') { m = new THREE.Group(); const f = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: 0x8fd0ff, emissive: 0x2a6aa0, metalness: 0.5, roughness: 0.3 })); f.scale.set(0.5, 0.8, 1.4); m.add(f); const t = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.4, 3), f.material); t.rotation.x = -Math.PI / 2; t.position.z = -0.5; m.add(t); m.position.y = 1.0; }
+    m.position.x = LANES[ln]; m.position.z = z + (type === 'fish' ? 0 : 0); if (type === 'fish') m.position.y = 1.0; road.add(m);
+    const o = { type, lane: ln, z, m, done: false, len: type === 'rail' ? 15 : 0 }; OBJ.push(o); return o; };
+  if (r < 0.22) mk('rail', lane), [0, 1, 2].filter(l => l !== lane).forEach(l => Math.random() < 0.35 && mk('fish', l));
+  else if (r < 0.42) { mk('bar', lane); if (Math.random() < 0.5) mk('bar', (lane + 1) % 3); }
+  else if (r < 0.62) { mk('stand', lane); if (Math.random() < 0.45) mk('lie', (lane + 1 + (Math.random() * 2 | 0)) % 3); }
+  else if (r < 0.8) { mk('lie', lane); if (Math.random() < 0.4) mk('stand', (lane + 2) % 3); }
+  else for (let k = 0; k < 5; k++) mk('fish', lane).z = z - k * 2.2, OBJ[OBJ.length - 1].m.position.z = z - k * 2.2;
+}
+// =================== СТАН ===================
+const gull = mkGull(); scene.add(gull);
+const P = { x: 0, z: 10, y: 0, vy: 0, h: Math.PI, sp: 0, air: 0, ground: true, duck: 0, fall: 0, grind: 0, lane: 1, lx: 0, inv: 0 };
+const game = { mode: 'menu', zone: 'drome', time: ROUND, score: 0, combo: 1, comboT: 0, hits: 0, fish: 0, grinds: 0, runT: 0, runZ: 0, nextRow: 0, speed: 18, nick: '' };
+try { game.nick = localStorage.getItem('cosmo_nick') || ''; } catch (e) { }
+let PEOPLE = [];
+function spawnPeople() { for (const p of PEOPLE) dromo.remove(p.m); PEOPLE = [];
+  for (let i = 0; i < 16; i++) { const m = mkPerson(SHIRTS[i % 8]); const p = { m, x: (Math.random() - 0.5) * DW * 1.6, z: (Math.random() - 0.5) * DH * 1.6, h: Math.random() * 6.28, sp: 3 + Math.random() * 3, turn: (Math.random() - 0.5) * 0.6, down: 0 }; if (Math.hypot(p.x, p.z - 10) < 8) p.x += 15; dromo.add(m); PEOPLE.push(p); } }
+// ---------- вхід ----------
+const keys = {}; const joy = { x: 0, y: 0, id: null };
+addEventListener('keydown', e => { keys[e.code] = true; if (game.mode === 'play') { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code) && (game.zone === 'drome' ? e.code === 'Space' : true)) doJump(); if (game.zone === 'road') { if (e.code === 'ArrowLeft' || e.code === 'KeyA') laneMove(-1); if (e.code === 'ArrowRight' || e.code === 'KeyD') laneMove(1); if (e.code === 'ArrowDown' || e.code === 'KeyS') doDuck(); } } if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => keys[e.code] = false);
+{ const z = $('joy'), b = $('joyB'), k = $('joyK'); let cx = 0, cy = 0;
+  z.addEventListener('touchstart', e => { ac(); const t = e.changedTouches[0]; joy.id = t.identifier; cx = t.clientX; cy = t.clientY; b.style.left = (cx - 65) + 'px'; b.style.top = (cy - 65) + 'px'; b.style.opacity = 1; e.preventDefault(); }, { passive: false });
+  z.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { let dx = t.clientX - cx, dy = t.clientY - cy; const d = Math.hypot(dx, dy), m = 55; if (d > m) { dx *= m / d; dy *= m / d; } joy.x = dx / m; joy.y = dy / m; k.style.left = (40 + dx) + 'px'; k.style.top = (40 + dy) + 'px'; } e.preventDefault(); }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; b.style.opacity = 0; k.style.left = k.style.top = '40px'; } };
+  z.addEventListener('touchend', end); z.addEventListener('touchcancel', end); }
+for (const [id, fn] of [['bJump', () => doJump()], ['bDuck', () => doDuck()]]) { const el = $(id); el.addEventListener('touchstart', e => { ac(); e.preventDefault(); el.classList.add('on'); fn(); }, { passive: false }); el.addEventListener('touchend', () => el.classList.remove('on')); el.addEventListener('mousedown', () => { ac(); fn(); }); }
+// свайпи на окружній
+{ let sx = 0, sy = 0, st = 0, id = null;
+  renderer.domElement.addEventListener('touchstart', e => { ac(); const t = e.changedTouches[0]; id = t.identifier; sx = t.clientX; sy = t.clientY; st = performance.now(); }, { passive: true });
+  renderer.domElement.addEventListener('touchend', e => { if (game.zone !== 'road' || game.mode !== 'play') return; for (const t of e.changedTouches) if (t.identifier === id) { const dx = t.clientX - sx, dy = t.clientY - sy; if (Math.max(Math.abs(dx), Math.abs(dy)) < 25) return;
+    if (Math.abs(dx) > Math.abs(dy)) laneMove(dx > 0 ? 1 : -1); else if (dy < 0) doJump(); else doDuck(); } }, { passive: true }); }
+function doJump() { if (game.mode !== 'play' || P.fall > 0) return; if (P.ground || P.grind > 0) { P.vy = game.zone === 'road' ? 10.5 : 9; P.ground = false; P.air = 0; P.duck = 0; if (P.grind > 0) endGrind(true); tone(500, 0.12, 'triangle', 0.06, 800); } }
+function doDuck() { if (game.mode !== 'play' || P.fall > 0) return; if (!P.ground) P.vy = Math.min(P.vy, -12); P.duck = 0.8; tone(300, 0.1, 'triangle', 0.05, 200); }
+function laneMove(d) { if (P.fall > 0) return; const n = Math.max(0, Math.min(2, P.lane + d)); if (n !== P.lane) { P.lane = n; if (P.grind > 0) endGrind(false); tone(700, 0.05, 'square', 0.03); } }
+// ---------- очки ----------
+function float(txt, col) { const d = document.createElement('div'); d.className = 'fl'; d.textContent = txt; if (col) d.style.color = col; d.style.left = '50%'; d.style.top = '42%'; $('floats').appendChild(d); requestAnimationFrame(() => { d.style.transform = 'translate(-50%,-160%)'; d.style.opacity = 0; }); setTimeout(() => d.remove(), 1000); }
+function addScore(n, txt, col) { const v = Math.round(n * game.combo); game.score += v; float(`${txt} +${v}${game.combo > 1 ? ' ×' + game.combo : ''}`, col); game.combo = Math.min(6, game.combo + 1); game.comboT = 3.5; }
+function banner(t, ms = 1400) { const b = $('banner'); b.textContent = t; b.style.opacity = 1; clearTimeout(banner.t); banner.t = setTimeout(() => b.style.opacity = 0, ms); }
+// ---------- перемикання зон ----------
+function fadeTo(fn) { const f = $('fade'); f.style.opacity = 1; setTimeout(() => { fn(); f.style.opacity = 0; }, 380); }
+function toRoad() {
+  game.zone = 'road'; dromo.visible = false; road.visible = true; clearObj(); P.lane = 1; P.lx = 0; P.y = 0; P.vy = 0; P.ground = true; P.grind = 0; P.duck = 0; game.runZ = 0; game.runT = 30; game.speed = 17; game.nextRow = -30;
+  for (let z = -30; z > -170; z -= 20) spawnRow(z); game.nextRow = -170;
+  $('joy').style.display = 'none'; if (TOUCH) $('bDuck').style.display = 'flex'; scene.fog.near = 50; scene.fog.far = 160;
+  banner('🛣 ОКРУЖНА!'); $('hint').textContent = TOUCH ? 'Свайп ← → смуга · ↑ стрибок · ↓ присісти' : '← → смуга · ↑ стрибок · ↓ присісти'; squawk();
+}
+function toDrome() {
+  game.zone = 'drome'; dromo.visible = true; road.visible = false; clearObj(); P.x = 0; P.z = -DH + 6; P.h = Math.PI; P.sp = 6; P.y = 0; P.vy = 0; P.ground = true; P.grind = 0;
+  if (TOUCH) { $('joy').style.display = 'block'; $('bDuck').style.display = 'none'; } scene.fog.near = 70; scene.fog.far = 190;
+  banner('🛼 Роллердром'); $('hint').textContent = TOUCH ? 'Джойстик — їхати · ⤒ стрибок · збивай роллерів · ворота «ОКРУЖНА»' : 'WASD/стрілки — їхати · Пробіл — стрибок · ворота «ОКРУЖНА»';
+}
+// ---------- раунд ----------
+function startRound() {
+  ac(); $('overlay').style.display = 'none'; $('btnHome').style.display = 'block'; if (TOUCH) $('bJump').style.display = 'flex';
+  Object.assign(game, { mode: 'play', time: ROUND, score: 0, combo: 1, comboT: 0, hits: 0, fish: 0, grinds: 0 });
+  spawnPeople(); Object.assign(P, { x: 0, z: 10, y: 0, vy: 0, h: Math.PI, sp: 0, ground: true, duck: 0, fall: 0, grind: 0, inv: 0 }); toDrome(); P.z = 10; P.sp = 0; P.h = Math.PI;
+}
+function endRound() {
+  game.mode = 'end'; $('btnHome').style.display = 'none'; $('joy').style.display = 'none'; $('bJump').style.display = 'none'; $('bDuck').style.display = 'none'; $('hint').textContent = '';
+  const sc = Math.floor(game.score), n = cleanNick(game.nick) || 'Гравець'; lbSubmit(n, sc);
+  $('overlay').innerHTML = `<div class="card"><h1>Час вийшов! 🕊</h1><div class="st">Рахунок: <b style="font-size:26px;color:#ffb020">${sc}</b></div>
+  <div class="st">💥 Збито роллерів: <b>${game.hits}</b> · 🐟 Рибок: <b>${game.fish}</b> · ✨ Слайдів: <b>${game.grinds}</b></div><div id="lbBox"></div>
+  <button id="again">Ще раз</button><button class="alt" id="toMenu">Меню</button></div>`;
+  $('overlay').style.display = 'flex'; $('again').onclick = startRound; $('toMenu').onclick = showMenu; LB_MODE = 'all'; lbRender('lbBox', { n, s: sc }); squawk();
+}
+function showMenu() {
+  game.mode = 'menu'; $('btnHome').style.display = 'none'; $('joy').style.display = 'none'; $('bJump').style.display = 'none'; $('bDuck').style.display = 'none'; $('hint').textContent = '';
+  dromo.visible = true; road.visible = false; if (!PEOPLE.length) spawnPeople();
+  $('overlay').innerHTML = `<div class="card"><h1>🕊 Чайка на роликах</h1>
+  <div class="q">🛼 Катайся роллердромом, <b>збивай роллерів</b> і стрибай з трамплінів.</div>
+  <div class="q">🛣 Заїдь у ворота <b>«ОКРУЖНА»</b>: там три смуги, перестрибуй роллерів, присідай під шлагбаумами й ковзай по рейках з іскрами.</div>
+  <div class="st">Нік: <input id="nk" maxlength="12" placeholder="Гравець" value="${esc(game.nick)}"></div>
+  <button id="go">Грати · ${ROUND} с</button><br><button class="alt" id="lbB">🏆 Рекорди</button><button class="alt" id="back">↩ Меню ігор</button><div id="lbBox"></div></div>`;
+  $('overlay').style.display = 'flex';
+  const nk = $('nk'); nk.oninput = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } }; nk.addEventListener('touchstart', e => e.stopPropagation());
+  $('go').onclick = startRound; $('back').onclick = () => location.href = 'games.html'; $('lbB').onclick = () => lbRender('lbBox');
+}
+$('btnHome').onclick = () => { if (game.mode === 'play') showMenu(); };
+// ---------- таблиця рекордів ----------
+const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cleanNick = s => String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12);
+const LBK = 'chaika_lb';
+const lbLocal = () => { try { return JSON.parse(localStorage.getItem(LBK) || '[]'); } catch (e) { return []; } };
+function lbSubmit(n, s) { const a = lbLocal(); a.push({ n, s, t: Date.now() }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem(LBK, JSON.stringify(a.slice(0, 60))); } catch (e) { }
+  if (s > 0) fetch(FB + '/chaika_scores.json', { method: 'POST', body: JSON.stringify({ n, s, t: Date.now() }) }).catch(() => { }); }
+const kyivDay = t => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date(t)); } catch (e) { return new Date(t).toDateString(); } };
+let LB_MODE = 'all';
+function top2(list) { const c = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').toLowerCase(); c[k] = (c[k] || 0) + 1; if (c[k] <= 2) out.push(o); if (out.length >= 30) break; } return out; }
+async function lbRender(id, mine) {
+  const el = $(id); if (!el) return; const mode = LB_MODE; el.innerHTML = '<div class="st">Завантажую…</div>'; let list, online = true;
+  try { const r = await fetch(FB + '/chaika_scores.json?orderBy=%22%24key%22&limitToLast=500'); const j = r.ok ? await r.json() : null; if (j && j.error) throw 0; list = Object.values(j || {}).filter(o => o && typeof o.s === 'number'); } catch (e) { online = false; list = lbLocal(); }
+  if (mode === 'day') { const d = kyivDay(Date.now()); list = list.filter(o => o.t && kyivDay(o.t) === d); }
+  const rows = top2(list); if (!$(id) || mode !== LB_MODE) return; let hit = false;
+  el.innerHTML = `<div class="st" style="color:#ffb020;font-weight:800">🏆 Рекорди${online ? ' (усі гравці)' : ' (цей пристрій)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` +
+    (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !hit && mine && r.n === mine.n && r.s === mine.s; if (me) hit = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td style="text-align:left">${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>' : `<div class="st" style="font-size:13px;opacity:.7">${mode === 'day' ? 'Сьогодні ще ніхто не грав' : 'Поки що порожньо'}</div>`);
+  el.querySelectorAll('.lbTab').forEach(b => b.onclick = e => { e.stopPropagation(); LB_MODE = b.dataset.m; lbRender(id, mine); });
+}
+// ---------- іскри ----------
+const sparks = []; const spGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06), spMat = new THREE.MeshBasicMaterial({ color: 0xffd040 });
+function spark(x, y, z) { const m = new THREE.Mesh(spGeo, spMat); m.position.set(x, y, z); scene.add(m); sparks.push({ m, vx: (Math.random() - 0.5) * 4, vy: 2 + Math.random() * 3, vz: 3 + Math.random() * 4, l: 0.4 + Math.random() * 0.3 }); }
+// ---------- оновлення ----------
+function endGrind(jumped) { const t = P.grindT || 0; P.grind = 0; if (t > 0.3) { addScore(Math.round(40 + t * 80), jumped ? '✨ Слайд + зліт' : '✨ Слайд', '#ffe46a'); game.grinds++; } }
+function crash(txt) { if (P.inv > 0) return; P.fall = 1.1; P.inv = 2.2; game.score = Math.max(0, game.score - 50); game.time = Math.max(0, game.time - 3); game.combo = 1; float(txt + ' −50 · −3 с', '#ff6a5a'); tone(150, 0.4, 'sawtooth', 0.08, 60); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } }
+function updateDrome(dt) {
+  // керування відносно камери
+  let ix = joy.x, iz = joy.y; if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.KeyW || keys.ArrowUp) iz -= 1; if (keys.KeyS || keys.ArrowDown) iz += 1;
+  const mag = Math.min(1, Math.hypot(ix, iz));
+  if (P.fall <= 0 && mag > 0.15) { const ca = camYaw; const dx = ix * Math.cos(ca) + iz * Math.sin(ca), dz = -ix * Math.sin(ca) + iz * Math.cos(ca); const want = Math.atan2(dx, dz); let d = want - P.h; d = Math.atan2(Math.sin(d), Math.cos(d)); P.h += d * Math.min(1, dt * (P.ground ? 5 : 2)); P.sp = Math.min(15, P.sp + dt * 14 * mag); }
+  else P.sp = Math.max(0, P.sp - dt * (P.fall > 0 ? 20 : 4));
+  P.x += Math.sin(P.h) * P.sp * dt; P.z += Math.cos(P.h) * P.sp * dt;
+  // ворота
+  if (P.z < -DH + 0.8 && Math.abs(P.x) < 5.5 && P.fall <= 0) { fadeTo(toRoad); P.z = -DH + 2; P.sp = 0; return; }
+  if (Math.abs(P.x) > DW - 0.8) { P.x = Math.sign(P.x) * (DW - 0.8); P.sp *= 0.4; P.h = -P.h; }
+  if (Math.abs(P.z) > DH - 0.8) { P.z = Math.sign(P.z) * (DH - 0.8); P.sp *= 0.4; P.h = Math.PI - P.h; }
+  // кікери
+  for (const k of dromo.userData.kick) if (P.ground && Math.hypot(P.x - k.x, P.z - k.z) < 2.2 && P.sp > 5) { P.vy = 12; P.ground = false; P.air = 0; tone(400, 0.2, 'triangle', 0.06, 900); }
+  // люди
+  for (const p of PEOPLE) {
+    if (p.down > 0) { p.down -= dt; p.m.children[0].rotation.x = -Math.PI / 2 * Math.min(1, (p.down > 3 ? (4 - p.down) * 3 : p.down / 0.6)); p.m.children[0].position.y = 0.2 * (1 - Math.abs(Math.cos(p.m.children[0].rotation.x))); if (p.down <= 0) { p.m.children[0].rotation.x = 0; p.m.children[0].position.y = 0; } }
+    else { p.h += p.turn * dt; p.x += Math.sin(p.h) * p.sp * dt; p.z += Math.cos(p.h) * p.sp * dt; if (Math.abs(p.x) > DW - 3 || Math.abs(p.z) > DH - 3) { p.h += Math.PI * 0.8; p.x = Math.max(-DW + 3, Math.min(DW - 3, p.x)); p.z = Math.max(-DH + 3, Math.min(DH - 3, p.z)); } if (Math.random() < dt * 0.3) p.turn = (Math.random() - 0.5) * 0.8;
+      p.m.children[0].rotation.z = Math.sin(performance.now() / 250 + p.x) * 0.08;
+      if (P.fall <= 0 && P.y < 1.2 && Math.hypot(P.x - p.x, P.z - p.z) < 1.3) { if (P.sp > 6) { p.down = 4; game.hits++; addScore(60, '💥 Збила!', '#ffb020'); P.sp *= 0.75; squawk(); } else { P.sp = 0; const a = Math.atan2(P.x - p.x, P.z - p.z); P.x = p.x + Math.sin(a) * 1.35; P.z = p.z + Math.cos(a) * 1.35; } } }
+    p.m.position.set(p.x, 0, p.z); p.m.rotation.y = p.h;
+  }
+  gull.position.set(P.x, P.y, P.z); gull.rotation.y = P.h;
+}
+function updateRoad(dt) {
+  game.speed = Math.min(27, game.speed + dt * 0.35); const sp = P.fall > 0 ? game.speed * 0.3 : game.speed;
+  game.runZ -= sp * dt; game.runT -= dt;
+  P.lx += (LANES[P.lane] - P.lx) * Math.min(1, dt * 12);
+  // плитки дороги
+  for (const t of roadTiles) if (t.position.z > game.runZ + 30) t.position.z -= 240;
+  while (game.nextRow > game.runZ - 170) { spawnRow(game.nextRow); game.nextRow -= 15 + Math.random() * 9; }
+  // зіткнення
+  const pz = game.runZ;
+  for (const o of OBJ) {
+    if (o.done) continue; if (o.m.position.z > pz + 8) { road.remove(o.m); o.done = true; continue; }
+    if (o.type === 'fish') { o.m.rotation.y += dt * 4; if (o.lane === P.lane && Math.abs(o.m.position.z - pz) < 1 && P.y < 2.4) { o.done = true; road.remove(o.m); game.fish++; game.score += 15; tone(1200, 0.08, 'sine', 0.06, 1600); } continue; }
+    if (o.type === 'rail') { const rz0 = o.z + 2.8, rz1 = o.z - 14; if (P.lane === o.lane && pz < rz0 && pz > rz1 && P.grind <= 0 && P.fall <= 0 && P.y >= -0.1 && P.y < 1.6 && P.vy <= 3) { P.grind = 1; P.grindT = 0; P.y = 1.1; P.vy = 0; P.ground = false; P.grindEnd = rz1; tone(220, 0.3, 'sawtooth', 0.04, 260); } continue; }
+    if (o.lane !== P.lane || P.fall > 0) continue;
+    const dz = Math.abs(o.m.position.z - pz);
+    if (o.type === 'stand' && dz < 0.7 && P.y < 1.6) { o.done = true; crash('💥 Роллер!'); }
+    else if (o.type === 'lie' && dz < 0.9 && P.y < 0.55) { o.done = true; crash('💥 Перечепилась!'); }
+    else if (o.type === 'bar' && dz < 0.5) { if (P.duck > 0 && P.y < 0.3) { o.done = true; addScore(25, '🙇 Під шлагбаумом', '#7ad8ff'); } else { o.done = true; crash('💥 Шлагбаум!'); } }
+    else if ((o.type === 'stand' || o.type === 'lie') && dz < 0.3 && P.y >= (o.type === 'stand' ? 1.6 : 0.55)) { o.done = true; addScore(o.type === 'stand' ? 30 : 15, '🦘 Перестрибнула', '#9bff9b'); }
+  }
+  if (P.grind > 0) { P.grindT += dt; P.y = 1.1; if (Math.random() < dt * 40) spark(P.lx + (Math.random() - 0.5) * 0.3, 1.05, pz + 0.3); if (pz < P.grindEnd) { endGrind(false); P.vy = 7; } }
+  gull.position.set(P.lx, P.y, pz); gull.rotation.y = Math.PI + (LANES[P.lane] - P.lx) * -0.12;
+  if (game.runT <= 0 && P.grind <= 0 && P.ground) { banner('↩ З\u2019їзд на роллердром'); fadeTo(toDrome); game.runT = 99; }
+}
+let camYaw = Math.PI, last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; requestAnimationFrame(frame);
+  const t = now / 1000;
+  if (game.mode === 'play') {
+    game.time -= dt; if (game.comboT > 0) { game.comboT -= dt; if (game.comboT <= 0) game.combo = 1; }
+    if (P.fall > 0) P.fall -= dt; if (P.inv > 0) P.inv -= dt; if (P.duck > 0 && P.ground) P.duck -= dt;
+    // вертикаль
+    if (!P.ground && P.grind <= 0) { P.vy -= 26 * dt; P.y += P.vy * dt; P.air += dt; if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; if (game.zone === 'drome' && P.air > 0.75) addScore(Math.round(P.air * 40), '🕊 Політ!', '#bfe8ff'); } }
+    if (game.zone === 'drome') updateDrome(dt); else updateRoad(dt);
+    if (game.time <= 0) endRound();
+    $('hud').innerHTML = `⭐ ${Math.floor(game.score)}${game.combo > 1 ? ` <span class="c">×${game.combo}</span>` : ''}<br><span style="font-size:14px">💥 ${game.hits} · 🐟 ${game.fish}</span>`;
+    $('tmr').textContent = '⏱ ' + Math.max(0, Math.ceil(game.time)); $('tmr').style.color = game.time < 10 ? '#ff6a5a' : '#fff';
+  } else { $('hud').innerHTML = ''; $('tmr').textContent = ''; for (const p of PEOPLE) { p.h += p.turn * dt; p.x += Math.sin(p.h) * p.sp * dt; p.z += Math.cos(p.h) * p.sp * dt; if (Math.abs(p.x) > DW - 3 || Math.abs(p.z) > DH - 3) { p.h += Math.PI * 0.8; p.x = Math.max(-DW + 3, Math.min(DW - 3, p.x)); p.z = Math.max(-DH + 3, Math.min(DH - 3, p.z)); } p.m.position.set(p.x, 0, p.z); p.m.rotation.y = p.h; } }
+  // анімація чайки
+  const U = gull.userData, moving = game.zone === 'road' ? 1 : Math.min(1, P.sp / 10), duck = P.duck > 0 && P.ground ? 1 : 0;
+  U.body.position.y = -duck * 0.55; U.body.scale.y = 1 - duck * 0.25;
+  for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; U.legs[i].rotation.x = Math.sin(t * 9) * 0.5 * moving * s * (P.ground ? 1 : 0); U.wings[i].rotation.z = s * (P.ground ? -1.1 + Math.sin(t * 6) * 0.1 * moving : -0.2 + Math.sin(t * 18) * 0.6); }
+  U.body.rotation.x = P.grind > 0 ? 0 : (P.ground ? 0.12 * moving : -0.1); U.body.rotation.z = P.grind > 0 ? Math.sin(t * 30) * 0.05 : 0;
+  if (P.grind > 0) { U.body.rotation.y = Math.PI / 2 * 0.8; } else U.body.rotation.y = 0;
+  if (P.fall > 0) { U.body.rotation.x = -1.3 * Math.min(1, (1.1 - P.fall) * 5); U.body.position.y = -0.6; }
+  gull.visible = !(P.inv > 0 && P.fall <= 0 && Math.floor(t * 12) % 2);
+  // іскри
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.l -= dt; s.vy -= 12 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; if (s.l <= 0) { scene.remove(s.m); sparks.splice(i, 1); } }
+  if (dromo.userData.arrow) dromo.userData.arrow.position.y = 0.3 + Math.sin(t * 4) * 0.2;
+  // камера
+  if (game.zone === 'drome') {
+    if (game.mode === 'play') { let d = P.h + Math.PI - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * Math.min(1, dt * (P.sp > 2 ? 2.2 : 0.6)); } else camYaw += dt * 0.15;
+    const dist = game.mode === 'play' ? 9 : 34, hgt = game.mode === 'play' ? 5 : 18, cx = game.mode === 'play' ? P.x : 0, cz = game.mode === 'play' ? P.z : 0;
+    cam.position.set(cx + Math.sin(camYaw) * dist, hgt + P.y * 0.5, cz + Math.cos(camYaw) * dist); cam.lookAt(cx, 1.4 + P.y * 0.6, cz);
+    sun.position.set(cx + 30, 50, cz + 20); sun.target.position.set(cx, 0, cz);
+  } else {
+    cam.position.set(P.lx * 0.5, 4.6 + P.y * 0.3, game.runZ + 8.5); cam.lookAt(P.lx * 0.7, 1.5, game.runZ - 6);
+    sun.position.set(30, 50, game.runZ + 20); sun.target.position.set(0, 0, game.runZ);
+  }
+  renderer.render(scene, cam);
+}
+showMenu(); requestAnimationFrame(frame);
+window.__dbg = { game, P, toRoad, toDrome, get OBJ() { return OBJ; }, doJump, doDuck, laneMove };
+</script></body></html>
