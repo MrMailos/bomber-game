@@ -1,0 +1,294 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Енергофронт: Київ</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f1a;font-family:"Segoe UI",Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;display:block}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:linear-gradient(rgba(5,8,20,.92),rgba(5,8,20,.6));z-index:3;display:none;font-size:14px;font-weight:700}
+#top .r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#top .r span{white-space:nowrap}
+.pill{background:rgba(255,255,255,.1);border-radius:10px;padding:3px 8px}
+#comf{height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:5px}#comf i{display:block;height:100%;width:50%;background:linear-gradient(90deg,#ff4a4a,#ffd24a,#4aff8a)}
+#tools{position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 74px);z-index:3;display:none;flex-direction:column;gap:6px}
+#tools button,#tools2 button{width:46px;height:46px;border-radius:12px;border:2px solid rgba(255,255,255,.4);background:rgba(20,30,60,.8);color:#fff;font-size:20px;padding:0}
+#tools button.on{border-color:#ffd24a;background:rgba(120,90,10,.85)}
+#tools2{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 74px);z-index:3;display:none;flex-direction:column;gap:6px}
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:4;background:rgba(8,12,28,.95);border-top:2px solid rgba(255,210,74,.5);padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);display:none;max-height:52vh;overflow:auto}
+#panel h3{margin:0 0 4px;font-size:17px}#panel .s{font-size:13px;color:#bcd;margin:2px 0}
+.bl{display:flex;gap:8px;overflow-x:auto;padding:6px 0 2px}
+.bt{flex:0 0 auto;width:104px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.25);border-radius:12px;padding:6px;text-align:center;font-size:12px;color:#fff}
+.bt .i{font-size:24px}.bt .n{font-weight:800;font-size:13px}.bt .c{color:#ffd24a;font-size:11px}.bt.dis{opacity:.4}
+.act{font-size:16px;padding:9px 16px;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:linear-gradient(#2f9e6a,#1b6a47);color:#fff;font-weight:700;margin:6px 6px 0 0}
+.act.red{background:linear-gradient(#c0392b,#7a1a12)}.act.gray{background:linear-gradient(#444a66,#262a40)}
+#msg{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:24px;font-weight:900;text-shadow:0 0 10px #000,0 2px 6px #000;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s;padding:0 10px}
+#alert{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 70px);text-align:center;z-index:3;pointer-events:none;display:none}
+#alert div{display:inline-block;background:rgba(200,20,20,.9);border:2px solid #fff;border-radius:12px;padding:5px 14px;font-weight:900;font-size:15px;animation:bl .6s infinite alternate}
+@keyframes bl{from{opacity:1}to{opacity:.55}}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.82);z-index:6;overflow:auto}
+.card{background:linear-gradient(#1b2a55,#0e1533);border:2px solid rgba(255,210,74,.7);border-radius:18px;padding:18px 20px;width:min(460px,92vw);box-sizing:border-box;text-align:center;margin:10px}
+h1{margin:0 0 6px;font-size:28px}.q{font-size:14.5px;text-align:left;margin:6px 0;line-height:1.4}
+.card button{font-size:20px;padding:11px 26px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#e0861f,#a24a0a);color:#fff;font-weight:700;margin:10px 4px 0}
+.card button.alt{background:linear-gradient(#444a66,#262a40);font-size:16px}
+.big{font-size:17px;margin:5px 0}.big b{color:#ffd24a}
+table.d{width:100%;font-size:12.5px;border-collapse:collapse;margin-top:6px}table.d td{padding:2px 4px;border-bottom:1px solid rgba(255,255,255,.1)}table.d td:not(:first-child){text-align:right}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="top"><div class="r"><span class="pill" id="gold"></span><span class="pill" id="wood"></span><span class="pill" id="stone"></span><span class="pill" id="day"></span><span class="pill" id="temp"></span></div><div class="r" style="margin-top:4px;font-size:12.5px"><span id="cinfo"></span></div><div id="comf"><i></i></div></div>
+<div id="tools"><button id="mP" title="Світло">💡</button><button id="mW" title="Вода">💧</button><button id="mH" title="Тепло">🔥</button><button id="mD" title="Райони">🗺</button></div>
+<div id="tools2"><button id="bPause">⏸</button><button id="bSpd">1×</button><button id="bCrew">👷</button></div>
+<div id="alert"><div id="altx">🚨 ПОВІТРЯНА ТРИВОГА</div></div>
+<div id="panel"></div><div id="msg"></div><div id="overlay"></div>
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+addEventListener('resize', resize); resize();
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
+// ---------- звук ----------
+let AC = null; function ac() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } }
+function tone(f, d, t = 'sine', v = 0.1, f2) { try { if (!AC) return; const o = AC.createOscillator(), gn = AC.createGain(); o.type = t; o.frequency.value = f; if (f2) o.frequency.exponentialRampToValueAtTime(f2, AC.currentTime + d); gn.gain.value = v; gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.connect(gn); gn.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); } catch (e) { } }
+function siren() { tone(520, 1.2, 'sawtooth', 0.05, 820); setTimeout(() => tone(820, 1.2, 'sawtooth', 0.05, 520), 1200); }
+const vib = n => { try { navigator.vibrate && navigator.vibrate(n); } catch (e) { } };
+// ---------- райони (Київ, 10 адміністративних районів) ----------
+const DIST = [
+  { n: 'Оболонський', x: 0.40, y: 0.12, pop: 320, bank: 0, c: '#5a8adf' }, { n: 'Подільський', x: 0.47, y: 0.31, pop: 200, bank: 0, c: '#d07ad8' },
+  { n: 'Шевченківський', x: 0.40, y: 0.45, pop: 220, bank: 0, c: '#e0a03a' }, { n: 'Печерський', x: 0.53, y: 0.54, pop: 150, bank: 0, c: '#e05a5a' },
+  { n: 'Голосіївський', x: 0.45, y: 0.80, pop: 248, bank: 0, c: '#5ac08a' }, { n: 'Солом’янський', x: 0.27, y: 0.60, pop: 380, bank: 0, c: '#c0c05a' },
+  { n: 'Святошинський', x: 0.14, y: 0.38, pop: 340, bank: 0, c: '#7ad0d0' }, { n: 'Деснянський', x: 0.80, y: 0.17, pop: 358, bank: 1, c: '#8a7aff' },
+  { n: 'Дніпровський', x: 0.78, y: 0.45, pop: 350, bank: 1, c: '#ff8a5a' }, { n: 'Дарницький', x: 0.80, y: 0.76, pop: 315, bank: 1, c: '#5ad0ff' }];
+const COLS = 15, ROWS = 21, S3 = Math.sqrt(3);
+const riverX = ny => 0.6 + 0.05 * Math.sin(ny * 4.2 + 0.5);
+const BT = {
+  tec: { n: 'ТЕЦ', i: '🏭', cost: [150, 40, 90], hp: 3, d: 'Світло й тепло в радіусі 3, живить підстанції' },
+  sub: { n: 'Підстанція', i: '⚡', cost: [35, 10, 15], hp: 1, d: 'Світло в радіусі 3, передає далі (до 6 клітин від живленої)' },
+  chg: { n: 'Пункт незламності', i: '🔋', cost: [30, 15, 5], hp: 1, d: 'Світло і тепло поруч, без мережі' },
+  pump: { n: 'Насосна', i: '💧', cost: [45, 10, 30], hp: 1, d: 'Вода в радіусі 4 (потрібне світло)' },
+  boil: { n: 'Котельня', i: '♨️', cost: [55, 25, 35], hp: 1, d: 'Тепло в радіусі 3 (потрібне світло)' },
+  pvo: { n: 'ППО', i: '🛡️', cost: [90, 0, 45], hp: 2, d: 'Збиває ракети й шахеди в радіусі 3' },
+  saw: { n: 'Лісопилка', i: '🪵', cost: [20, 0, 10], hp: 1, d: '+1.4 дерева/с, лише на лісі' },
+  quar: { n: 'Кар’єр', i: '🪨', cost: [25, 20, 0], hp: 1, d: '+1.4 каменю/с, лише на камені' },
+};
+let hexes = [], hmap = {}, cam = { x: 0, y: 0, z: 1 }, HS = 30;
+function hexXY(c, r) { return { x: HS * S3 * (c + 0.5 * (r & 1)), y: HS * 1.5 * r }; }
+function cube(c, r) { const q = c - (r - (r & 1)) / 2; return { q, r }; }
+function hdist(a, b) { const A = cube(a.c, a.r), B = cube(b.c, b.r), dq = A.q - B.q, dr = A.r - B.r; return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; }
+function genMap() {
+  hexes = []; hmap = {}; const mx = HS * S3 * (COLS - 0.5), my = HS * 1.5 * (ROWS - 1);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const p = hexXY(c, r), nx = p.x / mx, ny = p.y / my, h = { c, r, x: p.x, y: p.y, nx, ny, t: 'land', d: -1, b: null, pop: 0, dmg: false, rep: 0, P: 0, Wt: 0, Ht: 0 };
+    const rx = riverX(ny);
+    if (Math.abs(nx - rx) < 0.04) h.t = 'river';
+    else { const city = ((nx - 0.48) / 0.47) ** 2 + ((ny - 0.47) / 0.47) ** 2 < 1;
+      if (city) { const bank = nx < rx ? 0 : 1; let bd = 1e9; DIST.forEach((d, i) => { if (d.bank !== bank) return; const dd = (d.x - nx) ** 2 + (d.y - ny) ** 2; if (dd < bd) { bd = dd; h.d = i; } }); h.t = Math.random() < 0.62 ? 'res' : 'land'; }
+      else h.t = (ny < 0.22 || ny > 0.82) && Math.random() < 0.65 ? 'forest' : Math.random() < 0.25 ? 'stone' : Math.random() < 0.4 ? 'forest' : 'field'; }
+    if (h.t === 'river' && [4, 9, 12, 16].includes(r)) h.bridge = true;
+    hexes.push(h); hmap[c + ',' + r] = h;
+  }
+  DIST.forEach((d, i) => { const rs = hexes.filter(h => h.d === i && h.t === 'res'); if (!rs.length) { const any = hexes.filter(h => h.d === i); if (any[0]) { any[0].t = 'res'; rs.push(any[0]); } } rs.forEach(h => h.pop = d.pop / rs.length); d.hx = rs; });
+  // стартова інфраструктура
+  const place = (t, fn) => { const c = hexes.filter(h => (h.t === 'land' || h.t === 'field') && !h.b && fn(h)); if (c.length) { const h = pick(c); h.b = { t, hp: BT[t].hp, max: BT[t].hp }; return h; } };
+  place('tec', h => h.nx > riverX(h.ny) + 0.06 && h.ny > 0.12 && h.ny < 0.3);
+  place('tec', h => h.nx > riverX(h.ny) + 0.06 && h.ny > 0.6 && h.ny < 0.8);
+  const near = (c, t) => { let best = null, bd = 1e9; for (const h of hexes) { if (h.b || !(h.t === 'land' || h.t === 'field')) continue; const d = hdist(c, h) + Math.random() * 0.3; if (d < bd) { bd = d; best = h; } } if (best) best.b = { t, hp: BT[t].hp, max: BT[t].hp }; return best; };
+  DIST.forEach(d => { if (!d.hx.length) return; const ax = d.hx.reduce((a, h) => a + h.x, 0) / d.hx.length, ay = d.hx.reduce((a, h) => a + h.y, 0) / d.hx.length; let c = d.hx[0], bd = 1e9; for (const h of d.hx) { const dd = Math.hypot(h.x - ax, h.y - ay); if (dd < bd) { bd = dd; c = h; } } d.cen = c; near(c, 'sub'); near(c, 'boil'); });
+  for (const i of [2, 5, 8, 9]) near(DIST[i].cen, 'pump');
+  near(DIST[3].cen, 'pvo'); near(DIST[7].cen, 'pvo');
+}
+// ---------- стан ----------
+const DAYLEN = 180, DAYS = 3;
+let res = { g: 300, w: 150, s: 150 }, T = 0, phase = 'menu', speed = 1, crews = 3, mode = 'D', sel = null, waveT = 25, missiles = [], fx = [], lowT = 0, stats = { shot: 0, hit: 0, sum: 0, n: 0 }, comfort = 0, supplyT = 0, alertOn = 0;
+const day = () => Math.min(DAYS, Math.floor(T / DAYLEN) + 1), dayFrac = () => (T % DAYLEN) / DAYLEN, isNight = () => dayFrac() > 0.6;
+function say(t, c) { const m = $('msg'); m.textContent = t; m.style.color = c || '#fff'; m.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => m.style.opacity = 0, 1700); }
+// ---------- постачання ----------
+function working(h) { return h.b && !h.b.broken && !(h.b.rep > 0) && !h.b.building; }
+function supply() {
+  for (const h of hexes) { h.P = 0; h.Wt = 0; h.Ht = 0; }
+  const live = hexes.filter(h => h.b && working(h));
+  const tecs = live.filter(h => h.b.t === 'tec'), subs = live.filter(h => h.b.t === 'sub');
+  const powered = new Set(tecs); let frontier = [...tecs];
+  while (frontier.length) { const nf = []; for (const s of subs) if (!powered.has(s) && frontier.some(f => hdist(f, s) <= 6)) { powered.add(s); nf.push(s); } frontier = nf; }
+  for (const h of hexes) h.pw = false;
+  for (const p of powered) p.pw = true;
+  const cover = (srcs, R, key) => { for (const s of srcs) for (const h of hexes) if (hdist(s, h) <= R) h[key] = 1; };
+  cover(tecs, 3, 'P'); cover(tecs, 3, 'Ht'); cover([...powered].filter(h => h.b.t === 'sub'), 3, 'P');
+  const chg = live.filter(h => h.b.t === 'chg'); for (const s of chg) for (const h of hexes) if (hdist(s, h) <= 1) { h.P = Math.max(h.P, 0.7); h.Ht = Math.max(h.Ht, 0.5); }
+  const hasPow = h => h.P >= 0.7 || powered.has(h);
+  cover(live.filter(h => h.b.t === 'pump' && hasPow(h)), 4, 'Wt');
+  cover(live.filter(h => h.b.t === 'boil' && hasPow(h)), 3, 'Ht');
+  for (const h of live) h.b.on = !['pump', 'boil'].includes(h.b.t) || hasPow(h);
+  // по районах
+  let tot = 0, ok = 0;
+  DIST.forEach(d => { d.p = d.w = d.h = d.all = 0; let pp = 0; for (const h of d.hx) { pp += h.pop; if (h.dmg) continue; const P = h.P, Wv = h.Wt, Hv = h.Ht; d.p += h.pop * P; d.w += h.pop * Wv; d.h += h.pop * Hv; d.all += h.pop * Math.min(P, Wv, Hv); }
+    d.tp = pp; d.p /= pp || 1; d.w /= pp || 1; d.h /= pp || 1; d.all /= pp || 1; tot += pp; ok += d.all * pp; });
+  comfort = ok / (tot || 1);
+}
+// ---------- ракети ----------
+function wave() {
+  const dd = day(), n = 1 + dd + Math.floor(Math.random() * dd) + (isNight() ? 1 : 0), alertTime = 7 - dd * 0.8;
+  const targets = hexes.filter(h => h.b && !h.b.broken && h.b.t !== 'saw' && h.b.t !== 'quar'), resT = hexes.filter(h => h.t === 'res' && !h.dmg);
+  for (let i = 0; i < n; i++) {
+    const sh = Math.random() < 0.45, tgt = (Math.random() < 0.75 && targets.length) ? pick(targets) : pick(resT); if (!tgt) continue;
+    const side = pick(['n', 'e', 's', 'ne', 'se']), mx = HS * S3 * COLS, my = HS * 1.5 * ROWS;
+    const sx = side === 'n' ? rnd(0, mx) : side === 's' ? rnd(0, mx) : mx + 80, sy = side === 'n' ? -80 : side === 's' ? my + 80 : side === 'ne' ? rnd(-80, my * 0.3) : side === 'se' ? rnd(my * 0.7, my + 80) : rnd(0, my);
+    const dur = (sh ? alertTime * 1.8 : alertTime) + rnd(0, 2) + i * 0.4;
+    missiles.push({ sx, sy, tx: tgt.x, ty: tgt.y, tgt, t: 0, dur, sh, tried: new Set(), dead: false });
+  }
+  alertOn = alertTime + 6; siren(); vib([200, 100, 200]); say('🚨 Повітряна тривога! Ціль — ' + (n) + ' обʼєктів', '#ff6a6a');
+}
+function updMissiles(dt) {
+  for (const m of missiles) { if (m.dead) continue; m.t += dt; const k = Math.min(1, m.t / m.dur); m.x = m.sx + (m.tx - m.sx) * k; m.y = m.sy + (m.ty - m.sy) * k;
+    for (const h of hexes) { if (!h.b || h.b.t !== 'pvo' || !working(h) || m.tried.has(h) || h.b.cd > 0) continue; const dx = m.x - h.x, dy = m.y - h.y; if (Math.hypot(dx, dy) < HS * S3 * 3) { m.tried.add(h); h.b.cd = 1.6; fx.push({ k: 'line', x1: h.x, y1: h.y, x2: m.x, y2: m.y, t: 0.25 }); if (Math.random() < (m.sh ? 0.75 : 0.55)) { m.dead = true; stats.shot++; fx.push({ k: 'boom', x: m.x, y: m.y, t: 0.6, c: '#ffd24a', r: 14 }); tone(900, 0.15, 'square', 0.05, 300); break; } } }
+    if (!m.dead && k >= 1) { m.dead = true; stats.hit++; impact(m); } }
+  missiles = missiles.filter(m => !m.dead);
+  if (alertOn > 0) { alertOn -= dt; if (alertOn <= 0 && !missiles.length) say('✅ Відбій тривоги', '#7dffb0'); }
+  for (const h of hexes) if (h.b && h.b.cd > 0) h.b.cd -= dt;
+}
+function impact(m) {
+  const t = m.tgt; fx.push({ k: 'boom', x: t.x, y: t.y, t: 1.0, c: '#ff5a2a', r: m.sh ? 22 : 34 }); tone(70, 0.6, 'sawtooth', 0.14, 35); vib(120);
+  if (t.b && !t.b.broken) { t.b.hp -= m.sh ? 1 : 2; if (t.b.hp <= 0) { t.b.hp = 0; t.b.broken = true; say(`💥 Влучання: ${BT[t.b.t].n} пошкоджено!`, '#ff8a5a'); } }
+  for (const h of hexes) if (h.t === 'res' && hdist(h, t) <= (m.sh ? 0 : 1) && Math.random() < (h === t ? 0.9 : 0.35)) h.dmg = true;
+}
+// ---------- дії гравця ----------
+const can = c => res.g >= c[0] && res.w >= c[1] && res.s >= c[2];
+const pay = c => { res.g -= c[0]; res.w -= c[1]; res.s -= c[2]; };
+const busy = () => hexes.filter(h => (h.b && h.b.rep > 0) || h.rep > 0).length;
+function build(h, t) { const c = BT[t].cost; if (!can(c)) return say('Не вистачає ресурсів', '#ff8a8a'); pay(c); h.b = { t, hp: BT[t].hp, max: BT[t].hp, building: true, bt: 4 }; tone(440, 0.15, 'triangle', 0.08, 660); openPanel(h); }
+function repairCost(h) { if (h.b) return BT[h.b.t].cost.map(v => Math.ceil(v * 0.25)); return [10, 3, 3]; }
+function repair(h) { if (busy() >= crews) return say('Усі бригади зайняті 👷', '#ffb04a'); const c = repairCost(h); if (!can(c)) return say('Не вистачає ресурсів', '#ff8a8a'); pay(c); if (h.b) h.b.rep = 6; else h.rep = 3; tone(520, 0.15, 'triangle', 0.08, 780); openPanel(h); }
+function demolish(h) { h.b = null; openPanel(h); }
+// ---------- панель ----------
+const pct = v => Math.round(v * 100) + '%', ic = v => v >= 0.99 ? '✅' : v > 0 ? '🟡' : '❌';
+const costS = c => `💰${c[0]} 🪵${c[1]} 🪨${c[2]}`;
+function openPanel(h) {
+  sel = h; const p = $('panel'); p.style.display = 'block'; const d = h.d >= 0 ? DIST[h.d] : null;
+  let html = `<h3>${h.b ? BT[h.b.t].i + ' ' + BT[h.b.t].n : h.t === 'res' ? '🏢 Житлові квартали' : h.t === 'river' ? (h.bridge ? '🌉 Міст через Дніпро' : '🌊 Дніпро') : h.t === 'forest' ? '🌲 Ліс' : h.t === 'stone' ? '🪨 Камінь' : '🟫 Вільна ділянка'}</h3><div class="s">${d ? d.n + ' район' : 'За межами міста'}</div>`;
+  if (h.t === 'res') { html += `<div class="s">Мешканців: ~${Math.round(h.pop)} тис. · 💡${ic(h.P)} 💧${ic(h.Wt)} 🔥${ic(h.Ht)}</div>`; if (h.dmg) html += h.rep > 0 ? `<div class="s">🔧 Ремонт… ${Math.ceil(h.rep)} с</div>` : `<div class="s" style="color:#ff8a8a">Будинки пошкоджені — люди без ресурсів</div><button class="act" data-a="rep">🔧 Відремонтувати (${costS(repairCost(h))})</button>`; }
+  else if (h.b) { const b = h.b; html += `<div class="s">${BT[b.t].d}</div>`;
+    if (b.building) html += `<div class="s">🏗 Будується… ${Math.ceil(b.bt)} с</div>`;
+    else if (b.rep > 0) html += `<div class="s">🔧 Ремонт… ${Math.ceil(b.rep)} с</div>`;
+    else if (b.broken) html += `<div class="s" style="color:#ff8a8a">💥 Пошкоджено — не працює</div><button class="act" data-a="rep">🔧 Відремонтувати (${costS(repairCost(h))})</button>`;
+    else html += `<div class="s">Міцність: ${'■'.repeat(b.hp)}${'□'.repeat(b.max - b.hp)} · ${b.on === false ? '⚠️ немає світла — не працює' : '✅ працює'}${b.t === 'sub' || b.t === 'tec' ? (h.pw ? ' · у мережі' : ' · ⚠️ поза мережею') : ''}</div>${b.hp < b.max ? `<button class="act" data-a="rep">🔧 Зміцнити (${costS(repairCost(h))})</button>` : ''}`;
+    html += `<button class="act red" data-a="del">Знести</button>`; }
+  else if (h.t !== 'river') { html += `<div class="s">Що побудувати?</div><div class="bl">` + Object.keys(BT).filter(k => (k === 'saw' ? h.t === 'forest' : k === 'quar' ? h.t === 'stone' : h.t !== 'forest' && h.t !== 'stone')).map(k => `<div class="bt ${can(BT[k].cost) ? '' : 'dis'}" data-b="${k}"><div class="i">${BT[k].i}</div><div class="n">${BT[k].n}</div><div class="c">${costS(BT[k].cost)}</div><div style="font-size:10.5px;color:#bcd">${BT[k].d}</div></div>`).join('') + `</div>`; }
+  html += `<button class="act gray" data-a="close">Закрити</button>`;
+  p.innerHTML = html;
+  p.querySelectorAll('[data-b]').forEach(e => e.onclick = () => build(h, e.dataset.b));
+  p.querySelectorAll('[data-a]').forEach(e => e.onclick = () => { const a = e.dataset.a; if (a === 'rep') { if (h.b && !h.b.broken && h.b.hp < h.b.max) { const c = repairCost(h); if (!can(c)) return say('Не вистачає ресурсів', '#ff8a8a'); pay(c); h.b.hp = h.b.max; openPanel(h); } else repair(h); } else if (a === 'del') demolish(h); else closePanel(); });
+}
+function closePanel() { sel = null; $('panel').style.display = 'none'; }
+// ---------- цикл ----------
+function update(dt) {
+  if (phase !== 'play') return; dt *= speed; T += dt;
+  for (const h of hexes) { if (h.b) { if (h.b.building) { h.b.bt -= dt; if (h.b.bt <= 0) { h.b.building = false; say(`${BT[h.b.t].i} ${BT[h.b.t].n} збудовано`, '#7dffb0'); } } if (h.b.rep > 0) { h.b.rep -= dt; if (h.b.rep <= 0) { h.b.rep = 0; h.b.broken = false; h.b.hp = h.b.max; say(`🔧 ${BT[h.b.t].n} відновлено`, '#7dffb0'); } } } if (h.rep > 0) { h.rep -= dt; if (h.rep <= 0) { h.rep = 0; h.dmg = false; } } }
+  supplyT -= dt; if (supplyT <= 0) { supplyT = 0.4; supply(); stats.sum += comfort; stats.n++; }
+  // доходи
+  const popOk = DIST.reduce((a, d) => a + d.all * d.tp, 0);
+  res.g += dt * (1.5 + popOk * 0.003); res.w += dt * 0.8; res.s += dt * 0.8;
+  for (const h of hexes) if (h.b && working(h)) { if (h.b.t === 'saw') res.w += dt * 1.4; if (h.b.t === 'quar') res.s += dt * 1.4; }
+  waveT -= dt; if (waveT <= 0) { wave(); waveT = rnd(20, 32) / (1 + 0.3 * (day() - 1)) * (isNight() ? 0.8 : 1); }
+  updMissiles(dt);
+  for (const f of fx) f.t -= dt; fx = fx.filter(f => f.t > 0);
+  if (comfort < 0.2) { lowT += dt; if (lowT > 45) return end(false); } else lowT = Math.max(0, lowT - dt);
+  if (T >= DAYLEN * DAYS) end(comfort >= 0.4);
+  if (sel && Math.random() < dt * 3) openPanel(sel);
+}
+// ---------- малювання ----------
+function hexPath(x, y, s) { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); const px = x + s * Math.cos(a), py = y + s * Math.sin(a); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
+function draw() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#0b0f1a'; g.fillRect(0, 0, W, H);
+  g.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W / 2 - cam.x * cam.z), DPR * (H / 2 - cam.y * cam.z));
+  const night = phase === 'play' || phase === 'end' ? isNight() : false, tt = performance.now() / 1000;
+  for (const h of hexes) {
+    let col = { river: '#1d4a8a', forest: '#1f5a32', stone: '#6a6a72', field: '#4a5a32', land: '#3a3f4a', res: '#565c6c' }[h.t];
+    if (h.d >= 0 && mode === 'D') col = mix(col, DIST[h.d].c, h.t === 'res' ? 0.45 : 0.25);
+    if (mode !== 'D' && h.t === 'res') { const v = mode === 'P' ? h.P : mode === 'W' ? h.Wt : h.Ht; col = h.dmg ? '#5a1a1a' : v >= 0.99 ? '#2a9a5a' : v > 0 ? '#9a8a2a' : '#8a2a2a'; }
+    hexPath(h.x, h.y, HS - 1); g.fillStyle = col; g.fill();
+    if (h.bridge) { g.fillStyle = '#8a7a6a'; g.fillRect(h.x - HS, h.y - 3, HS * 2, 6); }
+    if (h.t === 'forest') { g.fillStyle = '#2f7a44'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(h.x - 8 + i * 8, h.y + (i % 2) * 5 - 2, 6, 0, 7); g.fill(); } }
+    if (h.t === 'res') { for (let i = 0; i < 4; i++) { const bx = h.x - 12 + (i % 2) * 13, by = h.y - 11 + Math.floor(i / 2) * 12; g.fillStyle = h.dmg ? '#3a2a2a' : '#8a90a2'; g.fillRect(bx, by, 10, 9);
+        if (!h.dmg) { const lit = h.P > 0; g.fillStyle = night ? (lit ? '#ffd86a' : '#1a1a22') : (lit ? '#cfe6ff' : '#5a6070'); g.fillRect(bx + 2, by + 2, 2, 2); g.fillRect(bx + 6, by + 2, 2, 2); g.fillRect(bx + 2, by + 5, 2, 2); g.fillRect(bx + 6, by + 5, 2, 2); } }
+      if (h.dmg) { g.fillStyle = 'rgba(255,90,40,' + (0.5 + 0.3 * Math.sin(tt * 6 + h.c)) + ')'; g.beginPath(); g.arc(h.x, h.y - 4, 4, 0, 7); g.fill(); }
+      if (h.rep > 0) ring(h, 1 - h.rep / 3, '#7dffb0'); }
+  }
+  // кордони районів
+  g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1.2;
+  for (const h of hexes) { if (h.d < 0) continue; for (const [dc, dr] of nbr(h)) { const o = hmap[(h.c + dc) + ',' + (h.r + dr)]; if (o && o.d !== h.d && o.d >= 0 && o.d > h.d) { g.beginPath(); g.moveTo(h.x, h.y); const mx = (h.x + o.x) / 2, my = (h.y + o.y) / 2, ang = Math.atan2(o.y - h.y, o.x - h.x) + Math.PI / 2, L = HS * 0.55; g.moveTo(mx + Math.cos(ang) * L, my + Math.sin(ang) * L); g.lineTo(mx - Math.cos(ang) * L, my - Math.sin(ang) * L); g.stroke(); } } }
+  // мережа підстанцій
+  const pw = hexes.filter(h => h.b && (h.b.t === 'sub' || h.b.t === 'tec') && h.pw);
+  g.lineWidth = 2; g.setLineDash([6, 5]);
+  for (const a of pw) for (const b of pw) if (a !== b && a.c * 100 + a.r < b.c * 100 + b.r && hdist(a, b) <= 6) { g.strokeStyle = 'rgba(255,220,90,0.55)'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  g.setLineDash([]);
+  // будівлі
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const h of hexes) { if (!h.b) continue; const b = h.b;
+    g.fillStyle = b.broken ? 'rgba(120,20,20,0.9)' : b.building ? 'rgba(60,60,90,0.9)' : b.on === false ? 'rgba(90,70,20,0.9)' : 'rgba(15,25,50,0.85)'; g.beginPath(); g.arc(h.x, h.y, HS * 0.62, 0, 7); g.fill();
+    g.strokeStyle = b.broken ? '#ff4a4a' : b.t === 'pvo' ? '#7ad0ff' : '#ffd24a'; g.lineWidth = 2; g.stroke();
+    g.font = `${HS * 0.75}px Arial`; g.globalAlpha = b.building ? 0.5 : 1; g.fillText(BT[b.t].i, h.x, h.y + 1); g.globalAlpha = 1;
+    if (b.broken && !(b.rep > 0)) { g.fillStyle = 'rgba(255,120,40,' + (0.6 + 0.4 * Math.sin(tt * 8 + h.r)) + ')'; g.font = `${HS * 0.5}px Arial`; g.fillText('🔥', h.x + HS * 0.42, h.y - HS * 0.42); }
+    if (b.building) ring(h, 1 - b.bt / 4, '#9ab4ff'); if (b.rep > 0) ring(h, 1 - b.rep / 6, '#7dffb0');
+    if (b.t === 'pvo' && sel === h) { g.strokeStyle = 'rgba(122,208,255,0.5)'; g.beginPath(); g.arc(h.x, h.y, HS * S3 * 3, 0, 7); g.stroke(); }
+  }
+  // цілі тривоги
+  for (const m of missiles) { const t = m.tgt, a = 0.4 + 0.4 * Math.sin(tt * 10); g.strokeStyle = `rgba(255,40,40,${a})`; g.lineWidth = 3; hexPath(t.x, t.y, HS - 2); g.stroke(); }
+  // ракети
+  for (const m of missiles) { if (m.x === undefined) continue; const ang = Math.atan2(m.ty - m.sy, m.tx - m.sx);
+    g.strokeStyle = 'rgba(255,120,80,0.35)'; g.lineWidth = 1.5; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.tx, m.ty); g.stroke(); g.setLineDash([]);
+    g.save(); g.translate(m.x, m.y); g.rotate(ang); if (m.sh) { g.fillStyle = '#c8c8c8'; g.beginPath(); g.moveTo(9, 0); g.lineTo(-7, -8); g.lineTo(-4, 0); g.lineTo(-7, 8); g.closePath(); g.fill(); } else { g.fillStyle = '#eee'; g.fillRect(-10, -2.5, 18, 5); g.fillStyle = '#ff6a2a'; g.beginPath(); g.arc(-12, 0, 3 + Math.random() * 2, 0, 7); g.fill(); } g.restore(); }
+  for (const f of fx) { if (f.k === 'boom') { const k = f.t; g.fillStyle = f.c; g.globalAlpha = Math.min(1, k * 1.5); g.beginPath(); g.arc(f.x, f.y, f.r * (1.6 - k), 0, 7); g.fill(); g.globalAlpha = 1; } else { g.strokeStyle = 'rgba(122,208,255,0.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(f.x1, f.y1); g.lineTo(f.x2, f.y2); g.stroke(); } }
+  if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 3; hexPath(sel.x, sel.y, HS - 1); g.stroke(); }
+  // назви районів
+  if (cam.z < 1.6) { g.font = 'bold 13px Arial'; DIST.forEach(d => { if (!d.hx || !d.hx.length) return; const cx = d.hx.reduce((a, h) => a + h.x, 0) / d.hx.length, cy = d.hx.reduce((a, h) => a + h.y, 0) / d.hx.length; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(d.n, cx, cy - HS * 0.9); g.fillStyle = '#fff'; g.fillText(d.n, cx, cy - HS * 0.9); if (phase === 'play') { g.font = 'bold 11px Arial'; const v = d.all; g.fillStyle = v > 0.66 ? '#7dffb0' : v > 0.33 ? '#ffd24a' : '#ff6a6a'; g.strokeText(pct(v), cx, cy - HS * 0.35); g.fillText(pct(v), cx, cy - HS * 0.35); g.font = 'bold 13px Arial'; } }); }
+  // ніч
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (night) { g.fillStyle = 'rgba(5,10,40,0.35)'; g.fillRect(0, 0, W, H); }
+}
+function ring(h, k, c) { g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(h.x, h.y, HS * 0.75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(k, 0, 1)); g.stroke(); }
+function nbr(h) { return h.r & 1 ? [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]] : [[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]]; }
+function mix(a, b, k) { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
+// ---------- HUD ----------
+let hudT = 0;
+function hud(dt) { hudT -= dt; if (hudT > 0 || phase !== 'play') return; hudT = 0.2;
+  $('gold').textContent = '💰 ' + Math.floor(res.g); $('wood').textContent = '🪵 ' + Math.floor(res.w); $('stone').textContent = '🪨 ' + Math.floor(res.s);
+  const left = DAYLEN - (T % DAYLEN), mm = Math.floor(left / 60), ss = Math.floor(left % 60);
+  $('day').textContent = `${isNight() ? '🌙' : '☀️'} День ${day()}/3 · ${mm}:${String(ss).padStart(2, '0')}`; $('temp').textContent = (isNight() ? '🥶 −12°C' : '🌡 −3°C');
+  const P = DIST.reduce((a, d) => a + d.p * d.tp, 0), Wv = DIST.reduce((a, d) => a + d.w * d.tp, 0), Hv = DIST.reduce((a, d) => a + d.h * d.tp, 0), tot = DIST.reduce((a, d) => a + d.tp, 0);
+  $('cinfo').textContent = `Забезпечено всім: ${pct(comfort)} · 💡${pct(P / tot)} 💧${pct(Wv / tot)} 🔥${pct(Hv / tot)} · 👷 ${crews - busy()}/${crews}` + (lowT > 5 ? ` · ⚠️ криза ${Math.ceil(45 - lowT)} с` : '');
+  $('comf').firstElementChild.style.width = pct(comfort); $('alert').style.display = alertOn > 0 || missiles.length ? 'block' : 'none'; $('altx').textContent = `🚨 ПОВІТРЯНА ТРИВОГА · ${missiles.length}`;
+  $('bCrew').title = 'Бригада +1: 💰150'; }
+// ---------- екрани ----------
+function setUI(on) { for (const id of ['top']) $(id).style.display = on ? 'block' : 'none'; for (const id of ['tools', 'tools2']) $(id).style.display = on ? 'flex' : 'none'; if (!on) { closePanel(); $('alert').style.display = 'none'; } }
+function show(h) { const o = $('overlay'); o.style.display = 'flex'; o.innerHTML = h; }
+function hideO() { $('overlay').style.display = 'none'; }
+function fit() { const mx = HS * S3 * COLS, my = HS * 1.5 * ROWS; cam.x = mx / 2; cam.y = my / 2; cam.z = Math.min(W / (mx + 20), (H - 90) / (my + 20)); cam.y -= 20 / cam.z; }
+function start() { ac(); genMap(); res = { g: 300, w: 150, s: 150 }; T = 0; speed = 1; crews = 3; waveT = 22; missiles = []; fx = []; lowT = 0; stats = { shot: 0, hit: 0, sum: 0, n: 0 }; mode = 'D'; supply(); fit(); hideO(); setUI(true); phase = 'play'; $('bSpd').textContent = '1×'; $('bPause').textContent = '⏸'; setMode('D');
+  say('Протримай Київ 3 дні!', '#ffd24a'); }
+function menu() { phase = 'menu'; setUI(false); let best = 0; try { best = +localStorage.getItem('kyiv_best') || 0; } catch (e) { }
+  show(`<div class="card"><h1>⚡ ЕНЕРГОФРОНТ: КИЇВ</h1><div class="q">Протримай місто <b>3 дні</b> (по 3 хвилини). Удари ракет і шахедів б’ють по енергетиці — будуй, ремонтуй і захищай.</div>
+  <div class="q">🏭 ТЕЦ дає світло й тепло · ⚡ підстанції передають світло через Дніпро · 💧 насосні дають воду · ♨️ котельні — тепло · 🔋 пункти незламності — запас · 🛡️ ППО збиває частину ударів</div>
+  <div class="q">🚨 Перед ударом — тривога, цілі блимають червоним. Вночі холодніше. Мета: щоб у кінці <b>≥40%</b> киян мали світло, воду й тепло. Якщо менше 20% довше 45 с — криза.</div>
+  <div class="q">👆 Тягни — рухати карту, два пальці — масштаб, тап по клітинці — будувати / ремонтувати.</div>${best ? `<div class="big">Рекорд: <b>${best}%</b></div>` : ''}<button id="go">Почати</button></div>`); $('go').onclick = start; }
+function end(win) { phase = 'end'; setUI(false); const avg = stats.n ? stats.sum / stats.n : 0, fin = Math.round(comfort * 100); let best = 0, nb = false; try { best = +localStorage.getItem('kyiv_best') || 0; if (win && fin > best) { localStorage.setItem('kyiv_best', fin); nb = true; } } catch (e) { }
+  show(`<div class="card"><h1>${win ? '💪 Київ вистояв!' : T >= DAYLEN * DAYS ? '😞 Замало світла' : '🌑 Місто без світла'}</h1><div class="big">Забезпечено наприкінці: <b>${fin}%</b>${nb ? ' · рекорд!' : ''}</div><div class="big">Середнє за гру: <b>${Math.round(avg * 100)}%</b> · день ${day()}</div><div class="big">Збито: <b>${stats.shot}</b> · влучань: <b>${stats.hit}</b></div>
+  <table class="d"><tr><td>Район</td><td>💡</td><td>💧</td><td>🔥</td></tr>${DIST.map(d => `<tr><td>${d.n}</td><td>${pct(d.p)}</td><td>${pct(d.w)}</td><td>${pct(d.h)}</td></tr>`).join('')}</table>
+  <button id="go">Ще раз</button><button class="alt" id="mn">Меню</button></div>`); $('go').onclick = start; $('mn').onclick = menu; }
+function setMode(m) { mode = m; for (const k of ['P', 'W', 'H', 'D']) $('m' + k).classList.toggle('on', k === m); }
+$('mP').onclick = () => setMode('P'); $('mW').onclick = () => setMode('W'); $('mH').onclick = () => setMode('H'); $('mD').onclick = () => setMode('D');
+$('bPause').onclick = () => { if (phase === 'play') { phase = 'pause'; $('bPause').textContent = '▶️'; say('Пауза'); } else if (phase === 'pause') { phase = 'play'; $('bPause').textContent = '⏸'; } };
+$('bSpd').onclick = () => { speed = speed === 1 ? 2 : 1; $('bSpd').textContent = speed + '×'; };
+$('bCrew').onclick = () => { if (res.g >= 150) { res.g -= 150; crews++; say('👷 Нова бригада! Тепер ' + crews, '#7dffb0'); } else say('Бригада коштує 💰150', '#ff8a8a'); };
+// ---------- керування картою ----------
+const pts = new Map(); let pinch = null, moved = 0;
+cv.addEventListener('pointerdown', e => { ac(); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; } });
+cv.addEventListener('pointermove', e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (pts.size === 1) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; moved += Math.abs(dx) + Math.abs(dy); }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 2 && pinch) { const [a, b] = [...pts.values()]; cam.z = clamp(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, 0.4, 3.5); moved = 99; } });
+const pend = e => { const p = pts.get(e.pointerId); pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (p && moved < 10 && pts.size === 0 && (phase === 'play' || phase === 'pause')) tapAt(e.clientX, e.clientY); };
+cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.z = clamp(cam.z * (e.deltaY < 0 ? 1.12 : 0.89), 0.4, 3.5); }, { passive: false });
+function tapAt(sx, sy) { const wx = (sx - W / 2) / cam.z + cam.x, wy = (sy - H / 2) / cam.z + cam.y; let best = null, bd = HS; for (const h of hexes) { const d = Math.hypot(h.x - wx, h.y - wy); if (d < bd) { bd = d; best = h; } } if (best) { openPanel(best); tone(700, 0.04, 'sine', 0.04); } else closePanel(); }
+let last = performance.now();
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); hud(dt); if (hexes.length) draw(); }
+window.__dbg = { get hexes() { return hexes; }, get phase() { return phase; }, set phase(v) { phase = v; }, res, get res2() { return res; }, get T() { return T; }, set T(v) { T = v; }, get comfort() { return comfort; }, DIST, start, update, wave, get missiles() { return missiles; }, build, repair, supply, openPanel, get stats() { return stats; }, setRes(o) { Object.assign(res, o); }, get crews() { return crews; } };
+genMap(); supply(); fit(); menu(); requestAnimationFrame(loop);
+</script></body></html>
