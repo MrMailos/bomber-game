@@ -1540,15 +1540,17 @@ async function lbSubmit(n, s) {
   lbLocalAdd(n, s); if (!FB_URL || s <= 0) return;
   try { await fetch(FB_URL + '/scores.json', { method: 'POST', body: JSON.stringify({ n, s, t: Date.now() }) }); } catch (e) { }
 }
+// не більше 2 рекордів (найкращий і другий) від одного імені
+function top2(list) { const cnt = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').trim().toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= 2) out.push(o); if (out.length >= 10) break; } return out; }
 async function lbTop() {
-  if (!FB_URL) return { online: false, rows: lbLocalGet().slice(0, 10) };
+  if (!FB_URL) return { online: false, rows: top2(lbLocalGet()) };
   try {
-    let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=10'); let j = r.ok ? await r.json() : undefined;
+    let r = await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=200'); let j = r.ok ? await r.json() : undefined;
     if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=300'); j = r.ok ? await r.json() : undefined; }
     if (j === undefined || (j && j.error)) throw 0;
     if (j === null) j = {};
-    const rows = Object.values(j).filter(o => o && typeof o.s === 'number').sort((a, b) => b.s - a.s).slice(0, 10); return { online: true, rows };
-  } catch (e) { return { online: false, rows: lbLocalGet().slice(0, 10) }; }
+    const rows = top2(Object.values(j).filter(o => o && typeof o.s === 'number')); return { online: true, rows };
+  } catch (e) { return { online: false, rows: top2(lbLocalGet()) }; }
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function lbRender(elId, myName, myScore) {
