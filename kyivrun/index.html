@@ -176,11 +176,11 @@ function closeMini(score) {
     const m = $('mini'); m.querySelectorAll('iframe').forEach(x => x.remove()); m.style.display = 'none'; f.style.opacity = 0;
     S.phase = miniFrom; const sc = Math.max(0, score | 0);
     if (miniKind === 'rink') {
-      if (sc > 0) { const gold = Math.floor(sc / 15); S.money += gold; S.rinkOK = false; S.stats.perf++; S.stats.gold += gold; toast('⛸ Виступ: ' + sc + ' очок → +' + gold + ' 💰'); tone(660, 0.2, 'triangle', 0.1, 1320); }
+      if (sc > 0) { const gold = Math.floor(sc / 10); S.money += gold; S.rinkOK = false; S.stats.perf++; S.stats.gold += gold; toast('⛸ Виступ: ' + sc + ' очок → +' + gold + ' 💰'); tone(660, 0.2, 'triangle', 0.1, 1320); }
       else toast('Виступ скасовано');
     } else {
-      if (sc > 0) { const p = Math.max(1, Math.round(sc / 35)); S.parts += p; S.shopOK = false; S.stats.shop++; S.stats.parts += p; let extra = '';
-        if (sc >= 300 && S.brig < 3) { S.brig++; extra = ' · +1 бригада 👷'; } toast('🛠 Майстерня: +' + p + ' 🔧' + extra); tone(520, 0.2, 'triangle', 0.1, 1040); }
+      if (sc > 0) { const p = Math.max(1, Math.round(sc / 18)); S.parts += p; S.shopOK = false; S.stats.shop++; S.stats.parts += p; let extra = '';
+        if (sc >= 150 && S.brig < 3) { S.brig++; extra = ' · +1 бригада 👷'; } toast('🛠 Майстерня: +' + p + ' 🔧' + extra); tone(520, 0.2, 'triangle', 0.1, 1040); }
       else toast('Майстерню закрито без роботи');
     }
     if (S.tut === 5 || S.tut === 6) tutStep(6);

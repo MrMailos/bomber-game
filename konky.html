@@ -23,7 +23,7 @@ function resize() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = window.
 window.addEventListener('resize', resize); resize();
 
 // ---- налаштування ----
-const ROUND = 60, PTS_OK = 10, PTS_MISS = -5, PTS_WRONG = -15;
+const ROUND = TO_CITY ? 30 : 60, PTS_OK = 10, PTS_MISS = -5, PTS_WRONG = -15;
 let best = 0; try { best = parseInt(localStorage.getItem('skates_best')) || 0; } catch (e) { }
 let mode = 'menu', score = 0, time = ROUND, spawnT = 0, sorted = 0, missed = 0, wrong = 0, streak = 0, elapsed = 0;
 const items = [], fx = [], pops = [];
