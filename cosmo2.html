@@ -317,14 +317,14 @@ for (const c of [0xb15cff, 0xff3fa8, 0x4f7bff]) {
   const l = new THREE.PointLight(c, 1.25, 60, 1.6); l.position.set(0, 9, 0); scene.add(l); neonLights.push(l);
 }
 // --- прожектор, що завжди світить на фигуристку ---
-const followSpot = new THREE.SpotLight(0xfff6e8, 1.1, 60, 0.3, 0.6, 0); followSpot.position.set(0, 22, 6); scene.add(followSpot); scene.add(followSpot.target);
-const followBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 3.4, 22, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+const followSpot = new THREE.SpotLight(0xfff6e8, 0.6, 60, 0.28, 0.7, 0); followSpot.position.set(0, 22, 6); scene.add(followSpot); scene.add(followSpot.target);
+const followBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 3.4, 22, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 followBeam.frustumCulled = false; scene.add(followBeam);
-const followPool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false }));
+const followPool = new THREE.Mesh(new THREE.CircleGeometry(3.2, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false }));
 followPool.position.y = 0.06; followPool.renderOrder = 2; followPool.frustumCulled = false; scene.add(followPool);
 function updateFollowSpot(px, pz, show) {
   followSpot.position.set(px + 4, 22, pz + 6); followSpot.target.position.set(px, 0, pz); followSpot.target.updateMatrixWorld();
-  followBeam.visible = followPool.visible = show; followSpot.intensity = show ? 1.1 : 0;
+  followBeam.visible = followPool.visible = show; followSpot.intensity = show ? 0.6 : 0;
   followBeam.position.set(px + 2, 11, pz + 3); followBeam.lookAt(px + 4, 22, pz + 6); followBeam.rotateX(Math.PI / 2);
   followPool.position.x = px; followPool.position.z = pz;
 }
@@ -852,7 +852,7 @@ function frame(now) {
   if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
   updateSkaters(dt, time); updateHunter(dt, time); updateOnline(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
-  updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time); updateRingLights(time); updateFloats(dt);
+  updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
   blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
   for (let i = 0; i < skaters.length; i++) { const s = skaters[i], q = blobList[i + 1]; q.x = s.x; q.z = s.z; q.r = s.hockey ? 1.3 : 0.8; }
   updateBlobs(blobList);
@@ -1370,18 +1370,35 @@ const sortSign = (() => { const c = document.createElement('canvas'); c.width = 
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); s.scale.set(9, 2.8, 1); s.position.set(SORT_GATE.bx - 1, 4.6, SORT_GATE.bz); s.visible = false; scene.add(s); return s; })();
 const sortGlow = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.2, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x7ad0ff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 sortGlow.position.set(SORT_GATE.bx - 0.6, 1.6, SORT_GATE.bz); sortGlow.visible = false; scene.add(sortGlow);
-function updateSortGate(t) { const on = game.free && game.mode === 'play'; sortSign.visible = sortGlow.visible = on; if (on) { sortGlow.material.opacity = 0.14 + 0.08 * Math.sin(t * 3); sortSign.position.y = 4.6 + 0.15 * Math.sin(t * 2); } }
+const fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#0a0b1a;opacity:0;pointer-events:none;z-index:15'; document.body.appendChild(fadeEl);
+let sortAnim = null;
+function stepSortAnim(dt) {
+  const A = sortAnim; if (!A) return; A.t += dt; const k = Math.min(1, A.t / A.dur), e = k * k * (3 - 2 * k);
+  P.x = A.fx + (A.tx - A.fx) * e; P.z = A.fz + (A.tz - A.fz) * e; P.vx = (A.tx - A.fx) / A.dur; P.vz = (A.tz - A.fz) / A.dur; P.y = 0; P.jumpT = -1;
+  P.hd = A.hd; P.spin += wrapA(A.hd - P.spin) * Math.min(1, dt * 10);
+  cam.dist += ((A.dir === 'in' ? 19 : CAM_DEF.dist) - cam.dist) * Math.min(1, dt * 3);
+  fadeEl.style.opacity = A.dir === 'in' ? Math.max(0, (k - 0.45) / 0.55) : 1 - Math.min(1, k * 1.6);
+  if (A.dir === 'in' && Math.random() < 0.6) spray(P.x, P.z, 0, 0, 1, 1.2);
+  if (k >= 1) { sortAnim = null; if (A.dir === 'in') showSortFrame(); else { fadeEl.style.opacity = 0; game.mode = 'play'; P.vx = -3; P.inv = 1; } }
+}
+function updateSortGate(t, dt) { stepSortAnim(dt || 1 / 60); const on = game.free && (game.mode === 'play' || game.mode === 'sort'); sortSign.visible = sortGlow.visible = on; if (on) { sortGlow.material.opacity = 0.14 + 0.08 * Math.sin(t * 3); sortSign.position.y = 4.6 + 0.15 * Math.sin(t * 2); } }
 let sortFrame = null;
 function openSort(ox, oz) {
-  if (sortFrame) return; game.mode = 'sort'; P.vx = 0; P.vz = 0; sfx('jump');
-  sortFrame = document.createElement('iframe'); sortFrame.src = 'konky.html?embed=1';
-  sortFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:#0a0b1a';
-  document.body.appendChild(sortFrame);
+  if (sortFrame || sortAnim) return; game.mode = 'sort'; sfx('jump');
+  floatText('До сортування! ⛸🏒', P.x, P.z, '#7ad0ff', 2);
+  sortAnim = { dir: 'in', t: 0, dur: 1.3, fx: P.x, fz: P.z, tx: SORT_GATE.bx + 3.5, tz: SORT_GATE.bz, hd: Math.PI / 2 };
 }
-function closeSort(sc) {
-  if (!sortFrame) return; sortFrame.remove(); sortFrame = null;
-  P.x = SORT_GATE.ax - 3; P.z = SORT_GATE.az; P.vx = -4; P.vz = 0; P.hd = -Math.PI / 2; P.spin = P.hd; P.inv = 1;
-  if (game.free) { game.mode = 'play'; if (sc > 0) { game.score += Math.round(sc / 2); floatText('Сортування +' + Math.round(sc / 2), P.x, P.z, '#7ad0ff', 3); } }
+function showSortFrame() {
+  sortFrame = document.createElement('iframe'); sortFrame.src = 'konky.html?embed=1';
+  sortFrame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:20;background:#0a0b1a;opacity:0;transition:opacity .4s';
+  document.body.appendChild(sortFrame); setTimeout(() => { if (sortFrame) sortFrame.style.opacity = 1; }, 60);
+}
+function closeSort(sc, instant) {
+  if (!sortFrame && !sortAnim) return; if (sortFrame) { sortFrame.remove(); sortFrame = null; } sortAnim = null;
+  if (instant) { fadeEl.style.opacity = 0; return; }
+  fadeEl.style.opacity = 1; P.x = SORT_GATE.bx + 1; P.z = SORT_GATE.bz; P.spin = -Math.PI / 2;
+  sortAnim = { dir: 'out', t: 0, dur: 1.0, fx: SORT_GATE.bx + 1, fz: SORT_GATE.bz, tx: SORT_GATE.ax - 3, tz: SORT_GATE.az, hd: -Math.PI / 2 };
+  if (game.free) { if (sc > 0) { game.score += Math.round(sc / 2); floatText('Сортування +' + Math.round(sc / 2), P.x, P.z, '#7ad0ff', 3); } }
 }
 addEventListener('message', ev => { const d = ev.data; if (d && d.type === 'konky-exit') closeSort(d.score || 0); });
 function resetRing() { game.zamDone = false; game.ringT = 0; zamOff(); TR = null; game.zone = 'arena'; camMix = 0; game.rings = 0; clearRing(); hideRingBlobs(); Q.state = 'ok'; Q.slipT = 0; Q.laps = 0; setZoneUI(); player.legL.rotation.z = 0; player.legR.rotation.z = 0; if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг'; }
@@ -1577,7 +1594,7 @@ function updateOnline(dt, t) {
 function onRoundStart() { hunterReset(); if (game.mp) { if (!mpJoin()) game.mp = false; } else mpLeave(); }
 function onRoundEnd() { const n = myNick(); lbSubmit(n, game.score); mpLeave(); }
 
-{ const go = ev => { if (ev) ev.preventDefault(); if (game.mode !== 'play' && game.mode !== 'sort') return; if (typeof closeSort === 'function') closeSort(0); mpLeave(); showMenu(); }; const hb = $('btnHome'); hb.addEventListener('click', go); hb.addEventListener('touchstart', go, { passive: false }); }
+{ const go = ev => { if (ev) ev.preventDefault(); if (game.mode !== 'play' && game.mode !== 'sort') return; if (typeof closeSort === 'function') closeSort(0, true); mpLeave(); showMenu(); }; const hb = $('btnHome'); hb.addEventListener('click', go); hb.addEventListener('touchstart', go, { passive: false }); }
 Object.assign(window.__dbg, { net, hunter });
 showMenu();
 
