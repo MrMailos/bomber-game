@@ -273,6 +273,57 @@ function spawnRow(s0) {
   else for (let k = 0; k < 5; k++) mk('fish', lane, s0 + k * 2.2);
 }
 const RS0 = 21, RSMAX = 32;
+// ================= ГРАФІТІ-ТЕГИ =================
+const tagBlankTex = canvasTex(256, 160, (x, w, h) => { noise(x, w, h, '#d9dde2', 0.08); x.strokeStyle = '#9aa2ac'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = 'rgba(90,100,115,.55)'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.fillText('ТУТ МІСЦЕ', 128, 70); x.fillText('ДЛЯ ТЕГУ', 128, 104); });
+const tagTex = [0, 1, 2].map(v => canvasTex(256, 160, (x, w, h) => { noise(x, w, h, '#d9dde2', 0.08);
+  const cols = [['#ff3d7f', '#ffb020', '#20d0ff'], ['#2ee06a', '#7a4ad8', '#ffd23a'], ['#ff6a1a', '#1f7ae0', '#ff3dd8']][v];
+  for (let i = 0; i < 9; i++) { x.fillStyle = cols[i % 3] + 'cc'; x.beginPath(); x.arc(rnd(20, 236), rnd(20, 140), rnd(14, 40), 0, TWO_PI); x.fill(); }
+  x.font = '64px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🕊', 60, 82);
+  x.font = '900 44px sans-serif'; x.lineWidth = 8; x.strokeStyle = '#111'; x.strokeText('ЧАЙКА', 160, 70); x.fillStyle = '#fff'; x.fillText('ЧАЙКА', 160, 70);
+  x.font = '900 26px sans-serif'; x.strokeText('була тут', 160, 115); x.fillStyle = cols[0]; x.fillText('була тут', 160, 115); }));
+const TAGS = [];
+const tagPost = M(0x5a6470, { metalness: 0.5, roughness: 0.4 });
+function mkBoard(x, z, ry, zone, s) { const g = new THREE.Group(); for (const sx of [-1.6, 1.6]) box(0.18, 3.6, 0.18, tagPost, sx, 1.8, 0, g);
+  const pl = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.5), new THREE.MeshStandardMaterial({ map: tagBlankTex, roughness: 0.8 })); pl.position.set(0, 2.5, 0.1); pl.castShadow = true; g.add(pl);
+  const back = box(4.1, 2.6, 0.1, 0x3a4250, 0, 2.5, 0, g); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); TAGS.push({ x, z, zone, s, pl, done: false, g }); }
+// на арені — на бортиках, обличчям усередину
+for (const [x, z, ry] of [[-45, -DH - 0.3, 0], [15, -DH - 0.3, 0], [-15, DH + 0.3, Math.PI], [45, DH + 0.3, Math.PI], [-DW - 0.3, -20, Math.PI / 2], [-DW - 0.3, 25, Math.PI / 2], [DW + 0.3, -25, -Math.PI / 2], [DW + 0.3, 20, -Math.PI / 2]]) mkBoard(x, z, ry, 'drome');
+// на окружній — за відбійником, біля правої (зовнішньої) смуги
+for (let i = 0; i < 8; i++) { const s = (i + 0.5) / 8 * PATH.L, a = pathAt(s, 15.6); mkBoard(a.x, a.z, Math.atan2(-a.nx, -a.nz), 'road', s); }
+function resetTags() { for (const t of TAGS) { t.done = false; t.pl.material.map = tagBlankTex; t.pl.material.needsUpdate = true; } game.tags = 0; }
+function tagIt(t) { t.done = true; t.pl.material.map = tagTex[Math.random() * 3 | 0]; t.pl.material.needsUpdate = true; game.tags++; addScore(40, '🎨 Тег!'); tone(900, 0.06, 'square', 0.04, 1400); setTimeout(() => tone(1200, 0.08, 'square', 0.04, 600), 70);
+  for (let k = 0; k < 14; k++) spark(t.x + rnd(-1.5, 1.5), rnd(1.5, 3.5), t.z + rnd(-0.5, 0.5), rnd(-2, 2));
+  if (game.tags === TAGS.length) { game.score += 1000; banner('🏙 МІСТО ТВОЄ! +1000', 2500); squawk(); } else banner('🎨 ' + game.tags + '/' + TAGS.length, 900); }
+function updateTags() { if (game.mode !== 'play') return;
+  for (const t of TAGS) { if (t.done) continue;
+    if (t.zone === 'drome' && game.zone === 'drome' && Math.hypot(P.x - t.x, P.z - t.z) < 5.5) tagIt(t);
+    else if (t.zone === 'road' && game.zone === 'road' && P.lane === 2) { const d = ((P.s - t.s) % PATH.L + PATH.L) % PATH.L; if (d < 2.5) tagIt(t); } } }
+// ================= СТАЯ ЧАЙОК =================
+function mkMiniGull() { const g = new THREE.Group(); const wm = M(0xfbfcfd, { roughness: 0.5 }), gm = M(0x93a1b3);
+  const b = add(new THREE.SphereGeometry(0.32, 14, 10), wm, 0, 0, 0, g, false); b.scale.set(0.8, 0.75, 1.3);
+  add(new THREE.SphereGeometry(0.2, 12, 10), wm, 0, 0.18, 0.36, g, false);
+  const bk = add(new THREE.ConeGeometry(0.06, 0.24, 8), M(0xffc21a), 0, 0.15, 0.62, g, false); bk.rotation.x = Math.PI / 2;
+  const fish = add(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshStandardMaterial({ color: 0x8fd0ff, emissive: 0x2a6aa0, emissiveIntensity: 0.6, metalness: 0.5 }), 0.12, 0.1, 0.74, g, false); fish.scale.set(2.2, 0.6, 0.6);
+  const wings = []; for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.2, 0.1, 0); g.add(w); const m = add(new THREE.BoxGeometry(0.7, 0.05, 0.35), gm, s * 0.35, 0, 0, w, false); wings.push(w); }
+  g.userData = { wings, fish }; return g; }
+const FLY = [], FLOCK = [], SCAT = [];
+function flapMini(m, t, k = 1) { m.userData.wings.forEach((w, i) => w.rotation.z = (i ? 1 : -1) * Math.sin(t * 14 * k + i) * 0.7); }
+function spawnFly() { const lane = Math.random() * 3 | 0, m = mkMiniGull(); scene.add(m); FLY.push({ s: P.s + 70, lane, m, h: 2.5 }); }
+function updateFly(dt, t) {
+  for (let i = FLY.length - 1; i >= 0; i--) { const f = FLY[i]; f.s -= 4 * dt; const a = pathAt(f.s, ROFF[f.lane]); f.m.position.set(a.x, f.h + Math.sin(t * 3 + i) * 0.25, a.z); f.m.rotation.y = Math.atan2(-a.tx, -a.tz); flapMini(f.m, t);
+    const rel = f.s - P.s;
+    if (game.zone === 'road' && P.state === 'ok' && f.lane === P.lane && Math.abs(rel) < 1.4 && P.y > 1.0) { FLY.splice(i, 1); joinFlock(f.m); continue; }
+    if (rel < -8 || game.zone !== 'road') { scene.remove(f.m); FLY.splice(i, 1); } }
+  // стая летить поруч
+  FLOCK.forEach((m, i) => { const a = t * 1.6 + i * TWO_PI / Math.max(1, FLOCK.length), r = 1.6; const tx = P.x + Math.cos(a) * r, tz = P.z + Math.sin(a) * r, ty = P.y + 2.6 + Math.sin(t * 3 + i) * 0.3;
+    m.position.x += (tx - m.position.x) * Math.min(1, dt * 6); m.position.y += (ty - m.position.y) * Math.min(1, dt * 6); m.position.z += (tz - m.position.z) * Math.min(1, dt * 6); m.rotation.y = a + Math.PI; flapMini(m, t, 1.2); });
+  for (let i = SCAT.length - 1; i >= 0; i--) { const s = SCAT[i]; s.t += dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; flapMini(s.m, t, 1.6); if (s.t > 2.5) { scene.remove(s.m); SCAT.splice(i, 1); } }
+}
+function joinFlock(m) { if (FLOCK.length >= 3) { game.score += 100; floatText('🐟 +100', P.x, P.y, P.z, '#8fd0ff'); scene.remove(m); return; }
+  m.userData.fish.visible = true; FLOCK.push(m); squawk(); banner('🕊 Стая ×' + (FLOCK.length + 1) + ' очок!', 1300); tone(700, 0.1, 'triangle', 0.08, 1400); }
+function scatterFlock() { if (!FLOCK.length) return; for (const m of FLOCK) SCAT.push({ m, t: 0, vx: rnd(-6, 6), vy: rnd(4, 7), vz: rnd(-6, 6) }); FLOCK.length = 0; floatText('🕊 Стая розлетілась', P.x, 1, P.z, '#ffb0a0'); }
+function clearFlock() { for (const m of FLOCK) scene.remove(m); for (const f of FLY) scene.remove(f.m); for (const s of SCAT) scene.remove(s.m); FLOCK.length = FLY.length = SCAT.length = 0; }
+
 // ================= СТАН =================
 const gull = mkGull(); scene.add(gull);
 const P = { x: 0, z: 10, y: 0, vx: 0, vz: 0, vy: 0, hd: Math.PI, state: 'ok', t: 0, inv: 0, air: 0, ground: true, flipDir: 1, flipN: 1, airT: 1, duck: 0, grind: 0, grindT: 0, lane: 1, lx: 0, cd: 0 };
@@ -322,8 +373,8 @@ function floatText(text, x, y, z, color = '#fff') { let el = floatPool.find(f =>
 function updateFloats(dt) { for (const f of floatPool) { if (f.t <= 0) continue; f.t -= dt; if (f.t <= 0) { f.d.style.display = 'none'; continue; } _pv.set(f.x, f.y + 2.4 + (1.3 - f.t) * 1.2, f.z).project(camera); f.d.style.left = ((_pv.x * 0.5 + 0.5) * innerWidth) + 'px'; f.d.style.top = ((-_pv.y * 0.5 + 0.5) * innerHeight) + 'px'; f.d.style.opacity = Math.min(1, f.t * 2); } }
 function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.25)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 1100); tone(660 + n * 60, 0.18, 'triangle', 0.08, 990 + n * 80); }
 function addScore(base, label) { game.combo = game.comboT > 0 ? Math.min(8, game.combo + 1) : 1; game.comboT = 4; if (game.combo >= 3) comboPop(game.combo);
-  const pts = Math.round(base) * game.combo; game.score += pts; const px = P.x, pz = P.z;
-  floatText((label ? label + ' ' : '') + '+' + pts + (game.combo > 1 ? ' ×' + game.combo : ''), px, P.y, pz, game.combo > 2 ? '#ffd24a' : '#fff'); }
+  const fl = 1 + FLOCK.length, pts = Math.round(base) * game.combo * fl; game.score += pts; const px = P.x, pz = P.z;
+  floatText((label ? label + ' ' : '') + '+' + pts + (game.combo > 1 ? ' ×' + game.combo : '') + (fl > 1 ? ' 🕊×' + fl : ''), px, P.y, pz, game.combo > 2 ? '#ffd24a' : '#fff'); }
 function banner(t, ms = 1400) { const b = $('banner'); b.textContent = t; b.style.opacity = 1; clearTimeout(banner.t); banner.t = setTimeout(() => b.style.opacity = 0, ms); }
 // ================= дії =================
 function doJump(big) {
@@ -339,7 +390,7 @@ function landFlip() {
   const names = P.flipN >= 2 ? (P.flipDir > 0 ? 'Подвійне сальто вперед' : 'Подвійне сальто назад') : (P.flipDir > 0 ? 'Сальто вперед' : 'Сальто назад');
   game.flips++; addScore((P.flipN >= 2 ? 90 : 40) + Math.round(P.air * 20), names); squawk();
 }
-function fallPlayer(txt) { if (P.state !== 'ok' || P.inv > 0) return; P.state = 'fall'; P.t = 0; game.falls++; game.combo = 0; game.comboT = 0; camShake = 0.6; thud(); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { }
+function fallPlayer(txt) { if (P.state !== 'ok' || P.inv > 0) return; scatterFlock(); P.state = 'fall'; P.t = 0; game.falls++; game.combo = 0; game.comboT = 0; camShake = 0.6; thud(); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { }
   const px = P.x, pz = P.z; floatText(txt, px, 0, pz, '#ff6a5a'); }
 function endGrind(jumped) { const t = P.grindT || 0; P.grind = 0; if (t > 0.3) { addScore(Math.round(40 + t * 80), jumped ? '✨ Слайд + зліт' : '✨ Слайд'); game.grinds++; } }
 // іскри
@@ -375,14 +426,14 @@ function toDrome(x, z) {
 // ================= раунд =================
 function startRound() {
   ac(); $('overlay').style.display = 'none'; $('btnHome').style.display = 'block'; $('hud').style.display = 'block'; if (TOUCH) $('touch').style.display = 'block';
-  Object.assign(game, { mode: 'play', time: ROUND, score: 0, combo: 0, comboT: 0, hits: 0, fish: 0, grinds: 0, flips: 0, falls: 0 });
+  Object.assign(game, { mode: 'play', time: ROUND, score: 0, combo: 0, comboT: 0, hits: 0, fish: 0, grinds: 0, flips: 0, falls: 0, flyT: 6 }); resetTags(); clearFlock();
   spawnPeople(); toDrome(0, 10); Object.assign(P, { vx: 0, vz: 0, hd: Math.PI, inv: 0 });
 }
 function endRound() {
   game.mode = 'end'; $('btnHome').style.display = 'none'; $('touch').style.display = 'none'; $('hud').style.display = 'none'; $('hint').textContent = '';
   const sc = Math.floor(game.score), n = cleanNick(game.nick) || 'Гравець'; lbSubmit(n, sc);
   $('overlay').innerHTML = `<div class="card"><h1>Час вийшов! 🕊</h1><div class="st">Рахунок: <b style="font-size:26px;color:#ffb020">${sc}</b></div>
-  <div class="st">💥 Збито: <b>${game.hits}</b> · 🤸 Сальто: <b>${game.flips}</b> · ✨ Слайдів: <b>${game.grinds}</b> · 🐟 <b>${game.fish}</b> · Падінь: <b>${game.falls}</b></div><div id="lbBox"></div>
+  <div class="st">💥 Збито: <b>${game.hits}</b> · 🤸 Сальто: <b>${game.flips}</b> · ✨ Слайдів: <b>${game.grinds}</b> · 🐟 <b>${game.fish}</b> · 🎨 <b>${game.tags}/${TAGS.length}</b> · Падінь: <b>${game.falls}</b></div><div id="lbBox"></div>
   <button id="again">Ще раз</button><button class="alt" id="toMenu">Меню</button></div>`;
   $('overlay').style.display = 'flex'; $('again').onclick = startRound; $('toMenu').onclick = showMenu; LB_MODE = 'all'; lbRender('lbBox', { n, s: sc }); squawk();
 }
@@ -392,6 +443,8 @@ function showMenu() {
   $('overlay').innerHTML = `<div class="card"><h1>🕊 Чайка на роликах</h1>
   <div class="q">🛼 Катайся роллердромом, <b>збивай роллерів</b>, стрибай із трамплінів і крути сальто. У бортик не врізайся!</div>
   <div class="q">🛣 <b>Стрибни через бортик</b> — і ти на окружній навколо арени: ухиляйся від машин, перестрибуй роллерів, присідай під шлагбаумами, заїжджай на рампи зі стрілкою й ковзай по рейках. Свайп ← з лівої смуги — назад на арену.</div>
+  <div class="q">🎨 Проїжджай повз <b>щити</b> — чайка лишає свій тег (на окружній — з правої смуги). Усі щити за раунд — <b>+1000</b>.</div>
+  <div class="q">🕊 На окружній стрибни й злови <b>чайку з рибкою</b> — вона полетить з тобою, а очки помножаться (до ×4). Впадеш — стая розлетиться.</div>
   <div class="st">Нік: <input id="nk" maxlength="12" placeholder="Гравець" value="${esc(game.nick)}"></div>
   <button id="go">Грати · ${ROUND} с</button><br><button class="alt" id="lbB">🏆 Рекорди</button><button class="alt" id="back">↩ Меню ігор</button><div id="lbBox"></div></div>`;
   $('overlay').style.display = 'flex';
@@ -506,6 +559,7 @@ function updateRoad(dt, t) {
   const a = pathAt(P.s, P.loff); P.x = a.x; P.z = a.z;
   if (P.grind > 0) { P.grindT += dt; P.y = 1.12; if (Math.random() < dt * 45) spark(P.x + rnd(-0.15, 0.15), 1.08, P.z, rnd(-2, 2)); if (P.s > P.grindEnd) { endGrind(false); P.vy = 7; } }
   gull.position.set(P.x, P.y, P.z); gull.rotation.y = Math.atan2(a.tx, a.tz) + (ROFF[P.lane] - P.loff) * 0.12;
+  game.flyT -= dt; if (game.flyT <= 0) { spawnFly(); game.flyT = rnd(7, 11); }
   peopleIdle(dt, t);
 }
 // ================= кадр =================
@@ -520,7 +574,7 @@ function frame(now) {
       if (P.y <= 0) { P.y = 0; P.vy = 0; P.ground = true; if (P.state === 'ok' && P.air > 0.35) landFlip(); } }
     if (game.zone === 'drome') updateDrome(dt, t); else if (game.zone === 'trans') { updateTrans(dt); peopleIdle(dt, t); } else updateRoad(dt, t);
     if (game.time <= 0) endRound();
-    $('hud').innerHTML = `<b>⭐ ${Math.floor(game.score)}</b>${game.combo > 1 ? ` <span class="c">КОМБО ×${game.combo}</span>` : ''}<br>⏱ <span style="color:${game.time < 10 ? '#ff6a5a' : '#fff'}">${Math.max(0, Math.ceil(game.time))} с</span> · 💥 ${game.hits} · 🤸 ${game.flips}${game.zone === 'road' ? ' · 🐟 ' + game.fish : ''}`;
+    $('hud').innerHTML = `<b>⭐ ${Math.floor(game.score)}</b>${game.combo > 1 ? ` <span class="c">КОМБО ×${game.combo}</span>` : ''}<br>⏱ <span style="color:${game.time < 10 ? '#ff6a5a' : '#fff'}">${Math.max(0, Math.ceil(game.time))} с</span> · 💥 ${game.hits} · 🤸 ${game.flips}${game.zone === 'road' ? ' · 🐟 ' + game.fish : ''}<br>🎨 ${game.tags}/${TAGS.length}${FLOCK.length ? ` · <span class="c">🕊 ×${FLOCK.length + 1}</span>` : ''}`;
   } else {
     for (const p of PEOPLE) { p.h += p.turn * dt; p.x += Math.sin(p.h) * p.sp * dt; p.z += Math.cos(p.h) * p.sp * dt; if (Math.abs(p.x) > DW - 3 || Math.abs(p.z) > DH - 3) { p.h = Math.atan2(-p.x, -p.z); p.x = clamp(p.x, -DW + 3, DW - 3); p.z = clamp(p.z, -DH + 3, DH - 3); } const s = Math.sin(t * 5 + p.ph); p.m.userData.legs[0].rotation.x = s * 0.45; p.m.userData.legs[1].rotation.x = -s * 0.45; p.m.position.set(p.x, 0, p.z); p.m.rotation.y = p.h; }
     gull.position.set(P.x, 0, P.z); P.hd += dt * 0.6; gull.rotation.y = P.hd;
@@ -540,6 +594,7 @@ function frame(now) {
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.l -= dt; s.vy -= 12 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; if (s.l <= 0) { scene.remove(s.m); sparks.splice(i, 1); } }
   for (const a of ARROWS) { a.material.opacity = 0.45 + 0.45 * Math.abs(Math.sin(t * 3)); }
   for (let i = 0; i < FLAGS.length; i++) FLAGS[i].rotation.y = Math.sin(t * 3 + i) * 0.35;
+  updateTags(); updateFly(dt, t);
   updateFloats(dt);
   // камера: згори як у фігуристки, на окружній — ззаду
   let sx = 0, sy = 0; if (camShake > 0) { sx = rnd(-1, 1) * camShake * 0.6; sy = rnd(-1, 1) * camShake * 0.6; camShake = Math.max(0, camShake - dt * 2.5); }
@@ -560,5 +615,5 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 showMenu(); requestAnimationFrame(frame);
-window.__dbg = { game, P, cam, toRoad, toDrome, startTrans, PATH, pathAt, get OBJ() { return OBJ; }, get PEOPLE() { return PEOPLE; }, doJump, doDuck, laneMove };
+window.__dbg = { FLY, FLOCK, fallPlayer, addScore, game, P, cam, toRoad, toDrome, startTrans, PATH, pathAt, get OBJ() { return OBJ; }, get PEOPLE() { return PEOPLE; }, doJump, doDuck, laneMove };
 </script></body></html>
