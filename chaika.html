@@ -137,7 +137,7 @@ function textMesh(t, bg, fg, w = 8, h = 1.6) { const tx = canvasTex(512, 102, (x
 // ================= РОЛЛЕРДРОМ =================
 const DW = 72, DH = 48;
 const dromo = new THREE.Group(); scene.add(dromo);
-const KICK = [], CONES = [];
+const KICK = [], CONES = [], CRATES = [], FLAGS = [], ARROWS = [];
 {
   const floorTex = canvasTex(1024, 1024, (x, w, h) => { noise(x, w, h, '#6b7584', 0.13);
     x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 7; x.beginPath(); x.ellipse(512, 512, 380, 250, 0, 0, TWO_PI); x.stroke();
@@ -167,6 +167,27 @@ const KICK = [], CONES = [];
   const kickM = M(0xff8a1a, { roughness: 0.45 });
   for (const [x, z, r] of [[-30, 10, 0.4], [30, -12, -2.6], [0, 22, Math.PI], [-40, -22, 1.2], [42, 18, -1.6], [-12, -18, 2.2], [15, 8, 0.9], [-48, 28, -0.6], [50, -28, 2.8], [-22, 30, 1.9], [24, 30, -2.2], [-50, 2, 1.6], [36, -30, 0.2], [-28, -32, -1.0]]) { const k = add(wedge, kickM, x, 0, z, dromo); k.rotation.y = r; KICK.push({ x, z, r }); }
   for (let i = 0; i < 34; i++) { const x = rnd(-DW + 6, DW - 6), z = rnd(-DH + 6, DH - 6); if (Math.hypot(x, z - 10) < 10) continue; const cn = add(new THREE.ConeGeometry(0.32, 0.85, 14), M(0xff6a1a), x, 0.42, z, dromo); const st = add(new THREE.CylinderGeometry(0.2, 0.25, 0.12, 14), M(0xffffff), x, 0.5, z, dromo, false); CONES.push({ x, z, m: cn, s: st }); }
+  // фанбокси (як трампліни, з двох боків)
+  const fbM = M(0x1f7ae0, { roughness: 0.4 }), fbTop = M(0xffb020, { roughness: 0.4 });
+  for (const [x, z, r] of [[-18, 6, 0], [20, -2, Math.PI / 2], [-55, -10, 0.8], [56, 8, -0.8], [6, -34, 0], [-4, 36, Math.PI / 2]]) { const g = new THREE.Group(); box(3, 0.9, 3, fbM, 0, 0.45, 0, g); box(3.05, 0.08, 3.05, fbTop, 0, 0.92, 0, g);
+    for (const sd of [-1, 1]) { const w = add(wedge, kickM, 0, 0, sd * 3.3, g); w.rotation.y = sd > 0 ? 0 : Math.PI; w.scale.set(0.85, 0.82, 0.9); }
+    g.position.set(x, 0, z); g.rotation.y = r; dromo.add(g); KICK.push({ x, z, r }); KICK.push({ x: x + Math.sin(r) * 3.3, z: z + Math.cos(r) * 3.3, r }); KICK.push({ x: x - Math.sin(r) * 3.3, z: z - Math.cos(r) * 3.3, r }); }
+  // ящики, що ламаються, і бочки
+  const crateM = M(0xb8834a, { roughness: 0.8 }), crateE = M(0x7a5228);
+  for (let i = 0; i < 18; i++) { const x = rnd(-DW + 8, DW - 8), z = rnd(-DH + 8, DH - 8); if (Math.hypot(x, z - 10) < 10) continue; const g = new THREE.Group(); box(1.2, 1.2, 1.2, crateM, 0, 0.6, 0, g); for (const yy of [0.05, 1.15]) box(1.25, 0.12, 1.25, crateE, 0, yy, 0, g); g.position.set(x, 0, z); g.rotation.y = rnd(0, 3); dromo.add(g); CRATES.push({ x, z, m: g, t: 0 }); }
+  const barM = [M(0x2fb36b, { metalness: 0.4, roughness: 0.4 }), M(0x1f7ae0, { metalness: 0.4, roughness: 0.4 }), M(0xe0301e, { metalness: 0.4, roughness: 0.4 })];
+  for (let i = 0; i < 14; i++) { const x = rnd(-DW + 8, DW - 8), z = rnd(-DH + 8, DH - 8); if (Math.hypot(x, z - 10) < 10) continue; const b = add(new THREE.CylinderGeometry(0.45, 0.45, 1.1, 16), barM[i % 3], x, 0.55, z, dromo); CONES.push({ x, z, m: b, s: new THREE.Object3D(), y0: 0.55 }); }
+  // прапорці вздовж бортиків
+  const flagM = SHIRTS.map(c => new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide }));
+  for (let i = 0; i < 24; i++) { const side = i % 4, k = (Math.floor(i / 4) + 0.5) / 6; const x = side < 2 ? -DW + k * 2 * DW : (side === 2 ? -DW - 1.5 : DW + 1.5), z = side < 2 ? (side ? DH + 1.5 : -DH - 1.5) : -DH + k * 2 * DH;
+    box(0.12, 4.5, 0.12, 0x9aa6b4, x, 2.25, z, dromo); const f = add(new THREE.PlaneGeometry(1.4, 0.9), flagM[i % SHIRTS.length], x + 0.7, 4, z, dromo, false); FLAGS.push(f); }
+  // стрілки «на окружну» на підлозі
+  const arShape = new THREE.Shape(); arShape.moveTo(0, 2.2); arShape.lineTo(1.6, 0.4); arShape.lineTo(0.6, 0.4); arShape.lineTo(0.6, -1.6); arShape.lineTo(-0.6, -1.6); arShape.lineTo(-0.6, 0.4); arShape.lineTo(-1.6, 0.4); arShape.closePath();
+  const arGeo = new THREE.ShapeGeometry(arShape);
+  for (const [x, z, a] of [[-40, -DH + 7, 0], [0, -DH + 7, 0], [40, -DH + 7, 0], [-40, DH - 7, Math.PI], [0, DH - 7, Math.PI], [40, DH - 7, Math.PI], [-DW + 7, 0, -Math.PI / 2], [DW - 7, 0, Math.PI / 2], [-DW + 7, -24, -Math.PI / 2], [DW - 7, 24, Math.PI / 2]]) {
+    const m = new THREE.Mesh(arGeo, new THREE.MeshBasicMaterial({ color: 0x2ee06a, transparent: true, opacity: 0.85, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.rotation.z = a; m.position.set(x, 0.04, z); m.scale.setScalar(1.9); dromo.add(m);
+    const tx = textMesh('ОКРУЖНА', 'rgba(0,0,0,0)', '#2ee06a', 8, 1.6); tx.material.transparent = true; tx.rotation.x = -Math.PI / 2; tx.rotation.z = a; tx.position.set(x - Math.sin(-a) * -2.8 * 0 + (a === 0 ? 0 : 0), 0.04, z); tx.position.x = x + Math.sin(a) * 2.6 * (a === 0 || a === Math.PI ? 0 : 1) * 0; 
+    const ox = 0, dist = 5; tx.position.set(x + (a === -Math.PI / 2 ? dist : a === Math.PI / 2 ? -dist : 0), 0.04, z + (a === 0 ? dist : a === Math.PI ? -dist : 0)); dromo.add(tx); ARROWS.push(m); }
   // дерева, ліхтарі, місто
   const trunk = M(0x6a4a2a), leaf = [M(0x3f8a3a), M(0x4f9a3a), M(0x2f7a3a)];
   for (let i = 0; i < 70; i++) { const a = Math.random() * TWO_PI, r = 112 + Math.random() * 80; const t = new THREE.Group(); add(new THREE.CylinderGeometry(0.3, 0.45, 3.4, 8), trunk, 0, 1.7, 0, t); add(new THREE.IcosahedronGeometry(2.4, 1), leaf[i % 3], 0, 4.6, 0, t); add(new THREE.IcosahedronGeometry(1.7, 1), leaf[(i + 1) % 3], 0.8, 5.8, 0.4, t); t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); t.scale.setScalar(rnd(0.8, 1.3)); dromo.add(t); }
@@ -224,7 +245,13 @@ function clearObj() { for (const o of OBJ) road.remove(o.m); OBJ = []; }
 function placeObj(o) { const a = pathAt(o.s, ROFF[o.lane]); o.m.position.x = a.x; o.m.position.z = a.z; o.m.rotation.y = Math.atan2(-a.tx, -a.tz) + (o.type === 'lie' ? o.ry : 0); }
 function spawnRow(s0) {
   const r = Math.random(), lane = Math.random() * 3 | 0;
+  const MOV = { stand: 1, car: 1 };
+  const blocked = (type, ln, ss) => OBJ.some(o => { if (o.done || o.lane !== ln || o.type === 'fish') return false;
+    if (type === 'rail') return o.type !== 'rail' && o.s > ss - 4 && (MOV[o.type] || o.s < ss + 28);
+    if (o.type !== 'rail') return false;
+    return MOV[type] ? (o.s + 26 > P.s - 5 && o.s - 4 < ss) : (ss > o.s - 6 && ss < o.s + 28); });
   const mk = (type, ln, ss = s0) => {
+    if (type !== 'fish') { let k = 0; while (k < 3 && blocked(type, ln, ss)) { ln = (ln + 1) % 3; k++; } if (k === 3) return null; }
     let m;
     if (type === 'stand') m = mkPerson();
     else if (type === 'lie') { m = mkPerson(); m.userData.b.rotation.x = -Math.PI / 2; m.userData.b.position.set(0, 0.25, 0.9); m.userData.stars.position.set(0, 0.75, -0.95); m.userData.stars.visible = true; }
@@ -245,6 +272,7 @@ function spawnRow(s0) {
   else if (r < 0.82) mk('car', lane, s0 + 20);
   else for (let k = 0; k < 5; k++) mk('fish', lane, s0 + k * 2.2);
 }
+const RS0 = 21, RSMAX = 32;
 // ================= СТАН =================
 const gull = mkGull(); scene.add(gull);
 const P = { x: 0, z: 10, y: 0, vx: 0, vz: 0, vy: 0, hd: Math.PI, state: 'ok', t: 0, inv: 0, air: 0, ground: true, flipDir: 1, flipN: 1, airT: 1, duck: 0, grind: 0, grindT: 0, lane: 1, lx: 0, cd: 0 };
@@ -336,7 +364,7 @@ function updateTrans(dt) {
   if (k >= 1) { P.y = 0; P.vy = 0; P.ground = true; if (T.dir === 'out') toRoad(T.s0); else toDrome(T.tx, T.tz); }
 }
 function toRoad(s0) {
-  game.zone = 'road'; clearObj(); Object.assign(P, { s: s0, lane: 0, loff: ROFF[0], y: 0, vy: 0, ground: true, grind: 0, duck: 0, state: 'ok' }); game.speed = 17; camMix = 1;
+  game.zone = 'road'; clearObj(); Object.assign(P, { s: s0, lane: 0, loff: ROFF[0], y: 0, vy: 0, ground: true, grind: 0, duck: 0, state: 'ok' }); game.speed = RS0; camMix = 1;
   for (let s = s0 + 28; s < s0 + 160; s += 18) spawnRow(s); game.nextRow = s0 + 160;
   addScore(30, '⤴ Через бортик!'); banner('🛣 ОКРУЖНА!'); hintFor(); setButtons(); if (TOUCH) $('touch').style.display = 'block';
 }
@@ -427,7 +455,11 @@ function updateDrome(dt, t) {
   for (const k of KICK) if (P.ground && P.state === 'ok' && Math.hypot(P.x - k.x, P.z - k.z) < 2.2 && speed > 5) { doJump(true); tone(400, 0.2, 'triangle', 0.06, 900); }
   // конуси — просто розлітаються
   for (const c of CONES) if (!c.fly && Math.hypot(P.x - c.x, P.z - c.z) < 0.8 && speed > 3) { c.fly = { vx: P.vx * 0.8 + rnd(-2, 2), vy: 5, vz: P.vz * 0.8 + rnd(-2, 2), t: 0 }; tone(800, 0.08, 'square', 0.04); }
-  for (const c of CONES) if (c.fly) { const f = c.fly; f.t += dt; f.vy -= 20 * dt; c.m.position.x += f.vx * dt; c.m.position.z += f.vz * dt; c.m.position.y = Math.max(0.3, c.m.position.y + f.vy * dt); c.m.rotation.x += dt * 8; c.s.visible = false; if (f.t > 6) { c.fly = null; c.m.position.set(c.x, 0.42, c.z); c.m.rotation.set(0, 0, 0); c.s.visible = true; } }
+  for (const c of CONES) if (c.fly) { const f = c.fly; f.t += dt; f.vy -= 20 * dt; c.m.position.x += f.vx * dt; c.m.position.z += f.vz * dt; c.m.position.y = Math.max(0.3, c.m.position.y + f.vy * dt); c.m.rotation.x += dt * 8; c.s.visible = false; if (f.t > 6) { c.fly = null; c.m.position.set(c.x, c.y0 || 0.42, c.z); c.m.rotation.set(0, 0, 0); c.s.visible = true; } }
+  // ящики ламаються
+  for (const c of CRATES) { if (c.t > 0) { c.t -= dt; if (c.t <= 0) c.m.visible = true; continue; }
+    if (Math.hypot(P.x - c.x, P.z - c.z) < 1.2 && P.y < 1.3) { if (speed > 3) { c.m.visible = false; c.t = 10; addScore(12, '📦 Ящик!'); tone(180, 0.15, 'square', 0.06, 90); for (let k = 0; k < 10; k++) spark(c.x + rnd(-0.5, 0.5), rnd(0.3, 1), c.z + rnd(-0.5, 0.5), rnd(-3, 3)); }
+      else { const a = Math.atan2(P.x - c.x, P.z - c.z); P.x = c.x + Math.sin(a) * 1.21; P.z = c.z + Math.cos(a) * 1.21; } } }
   // люди: збиваємо, самі не падаємо
   for (const p of PEOPLE) {
     const U = p.m.userData;
@@ -450,7 +482,7 @@ function peopleIdle(dt, t) { for (const p of PEOPLE) { if (p.down > 0) { p.down 
   p.h += p.turn * dt; p.x += Math.sin(p.h) * p.sp * dt; p.z += Math.cos(p.h) * p.sp * dt; if (Math.abs(p.x) > DW - 3 || Math.abs(p.z) > DH - 3) { p.h = Math.atan2(-p.x, -p.z); p.x = clamp(p.x, -DW + 3, DW - 3); p.z = clamp(p.z, -DH + 3, DH - 3); }
   const s = Math.sin(t * 5 + p.ph); p.m.userData.legs[0].rotation.x = s * 0.45; p.m.userData.legs[1].rotation.x = -s * 0.45; p.m.position.set(p.x, 0, p.z); p.m.rotation.y = p.h; } }
 function updateRoad(dt, t) {
-  game.speed = Math.min(27, game.speed + dt * 0.35); const sp = P.state !== 'ok' ? game.speed * 0.3 : game.speed;
+  game.speed = Math.min(RSMAX, game.speed + dt * 0.4); const sp = P.state !== 'ok' ? game.speed * 0.3 : game.speed;
   P.s += sp * dt;
   if (P.state !== 'ok') { P.t += dt; if (P.state === 'fall' && P.t > 1.0) { P.state = 'rise'; P.t = 0; } else if (P.state === 'rise' && P.t > 0.5) { P.state = 'ok'; P.inv = 1.5; } }
   P.inv = Math.max(0, P.inv - dt);
@@ -506,6 +538,8 @@ function frame(now) {
   else U.flip.position.y = 1.1;
   gull.visible = !(P.inv > 0 && P.state === 'ok' && Math.floor(t * 12) % 2);
   for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.l -= dt; s.vy -= 12 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; if (s.l <= 0) { scene.remove(s.m); sparks.splice(i, 1); } }
+  for (const a of ARROWS) { a.material.opacity = 0.45 + 0.45 * Math.abs(Math.sin(t * 3)); }
+  for (let i = 0; i < FLAGS.length; i++) FLAGS[i].rotation.y = Math.sin(t * 3 + i) * 0.35;
   updateFloats(dt);
   // камера: згори як у фігуристки, на окружній — ззаду
   let sx = 0, sy = 0; if (camShake > 0) { sx = rnd(-1, 1) * camShake * 0.6; sy = rnd(-1, 1) * camShake * 0.6; camShake = Math.max(0, camShake - dt * 2.5); }
