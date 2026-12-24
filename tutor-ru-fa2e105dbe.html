@@ -2363,8 +2363,8 @@ const RU_PAIRS = [
 
 // ================= Навчання (окрема сторінка, вмикається window.__TUT) =================
 if (window.__TUT) (() => {
-  const AX = 22, AZ = 11, LANES = [-17, -6, 6, 17];
-  const tPil = [[6, -7], [17, -7]];
+  const AX = 31, AZ = 11, LANES = [-24, -12, -1, 11, 24];
+  const tPil = [[11, -7], [24, -7]];
   // прожектори навчанню не потрібні — лишаємо тільки м'яке світло на героїні
   for (const b of beams) b.m.visible = false; for (const sp of spots) sp.visible = false;
   followBeam.material.opacity = 0.022; followPool.material.opacity = 0.03;
@@ -2373,9 +2373,15 @@ if (window.__TUT) (() => {
   const board = new THREE.MeshLambertMaterial({ color: 0xf3f0ff, emissive: 0x332a55, emissiveIntensity: 0.3 });
   const mkBox = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); scene.add(o); return o; };
   mkBox(AX * 2 + 0.6, 0.7, 0.3, 0, 0.35, -AZ - 0.15, board); mkBox(AX * 2 + 0.6, 0.7, 0.3, 0, 0.35, AZ + 0.15, board);
-  mkBox(0.3, 0.7, AZ * 2, -AX - 0.15, 0.35, 0, board); mkBox(0.3, 0.7, AZ * 2, AX + 0.15, 0.35, 0, board);
+  mkBox(0.3, 0.7, AZ * 2, -AX - 0.15, 0.35, 0, board);
+  // праворуч — ворота на окружну
+  const GH = 2.6; mkBox(0.3, 0.7, AZ - GH, AX + 0.15, 0.35, -(AZ + GH) / 2, board); mkBox(0.3, 0.7, AZ - GH, AX + 0.15, 0.35, (AZ + GH) / 2, board);
+  const postM = new THREE.MeshLambertMaterial({ color: 0x4dffb0, emissive: 0x1a6a4a, emissiveIntensity: 0.6 });
+  mkBox(0.35, 3, 0.35, AX + 0.15, 1.5, -GH, postM); mkBox(0.35, 3, 0.35, AX + 0.15, 1.5, GH, postM); mkBox(0.35, 0.35, GH * 2 + 0.35, AX + 0.15, 3, 0, postM);
+  { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#0c3a2a'; c.fillRect(0, 0, 512, 128); c.font = '900 64px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#4dffb0'; c.fillText(window.__RU ? '🏁 ОКРУЖНАЯ' : '🏁 ОКРУЖНА', 256, 68);
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(GH * 2, GH / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); sg.position.set(AX - 0.05, 3.7, 0); sg.rotation.y = -Math.PI / 2; scene.add(sg); }
   const lineM = new THREE.MeshBasicMaterial({ color: 0xc34bff, transparent: true, opacity: 0.55 });
-  for (const x of [-12, 0, 12]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.18, AZ * 2), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.03, 0); scene.add(l); }
+  for (const x of [-17, -7, 5, 17]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.18, AZ * 2), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.03, 0); scene.add(l); }
   const dim = new THREE.MeshBasicMaterial({ color: 0x0c0620, transparent: true, opacity: 0.78, depthWrite: false });
   const dimP = (w, d, x, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), dim); o.rotation.x = -Math.PI / 2; o.position.set(x, 0.05, z); scene.add(o); };
   dimP(200, 100, 0, -AZ - 50.3); dimP(200, 100, 0, AZ + 50.3); dimP(100, AZ * 2 + 0.6, -AX - 50.3, 0); dimP(100, AZ * 2 + 0.6, AX + 50.3, 0);
@@ -2389,40 +2395,48 @@ if (window.__TUT) (() => {
   const tip = document.createElement('div'); tip.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 96px);text-align:center;pointer-events:none;z-index:6;font:800 19px sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 10px #c34bff;background:rgba(20,10,40,.6);border:1px solid rgba(255,155,224,.5);border-radius:12px;padding:8px 10px';
   document.body.appendChild(tip);
   const RU = !!window.__RU;
-  const TIPS = RU ? ['1️⃣ Закрутись на месте — будет вращение. А закрутись, прыгни и отпусти джойстик — получится либела!', '2️⃣ Разгонись со спринтом ⚡ и резко развернись — из-под коньков взлетит снежное облако. Обсыпь парня рядом!', '3️⃣ Смотри: вращение или прыжок перед колонной — и хоккеист врежется', '4️⃣ Попробуй сам! Заманивай хоккеиста на колонну: закрутись или прыгни'] : ['1️⃣ Закрутись на місці — буде обертання. А закрутись, стрибни й відпусти джойстик — вийде лібела!', '2️⃣ Розженись зі спринтом ⚡ і різко розвернись — з-під ковзанів злетить сніжна хмара. Обсип хлопця поруч!', '3️⃣ Дивись: обертання або стрибок перед колоною — і хокеїст вріжеться', '4️⃣ Спробуй сам! Заманюй хокеїста на колону: закрутись або стрибни'];
+  const TIPS = RU ? ['1️⃣ Прыгай ⤴ — выполняй разные прыжки, соединяй их в комбинации и получай больше очков!', '2️⃣ Закрутись на месте — будет вращение. А закрутись, прыгни и отпусти джойстик — получится либела!', '3️⃣ Разгонись со спринтом ⚡ и резко развернись — из-под коньков взлетит снежное облако. Обсыпь парня рядом!', '4️⃣ Смотри: вращение или прыжок перед колонной — и хоккеист врежется', '5️⃣ Попробуй сам! Заманивай хоккеиста на колонну: закрутись или прыгни. А потом — в ворота справа, на окружную!'] : ['1️⃣ Стрибай ⤴ — виконуй різні стрибки, з’єднуй їх у комбінації й отримуй більше очок!', '2️⃣ Закрутись на місці — буде обертання. А закрутись, стрибни й відпусти джойстик — вийде лібела!', '3️⃣ Розженись зі спринтом ⚡ і різко розвернись — з-під ковзанів злетить сніжна хмара. Обсип хлопця поруч!', '4️⃣ Дивись: обертання або стрибок перед колоною — і хокеїст вріжеться', '5️⃣ Спробуй сам! Заманюй хокеїста на колону: закрутись або стрибни. А потім — у ворота праворуч, на окружну!'];
   // --- привиди
   const ghostMat = VMAT.clone(); ghostMat.transparent = true; ghostMat.opacity = 0.74; ghostMat.depthWrite = false; ghostMat.emissive = new THREE.Color(0x7aa0ff); ghostMat.emissiveIntensity = 0.6;
   const mkGhost = () => { const m = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: 0xbfe4ff, skirt: 0x9fd0ff, pants: 0xffffff, scale: 1.15, boot: 0xffffff, blade: 0xc8d0da, accent: 0xbfe4ff, belt: 0x9fd0ff, sleeve: true, glove: 0xbfe4ff });
     m.group.traverse(o => { if (o.isMesh) o.material = ghostMat; }); scene.add(m.group); return m; };
-  const g1 = mkGhost(), g1b = mkGhost(), g2 = mkGhost(), g3 = mkGhost();
+  const g0 = mkGhost(), g1 = mkGhost(), g1b = mkGhost(), g2 = mkGhost(), g3 = mkGhost();
   const dummy = mkSkater({ kind: 'girl', skin: 0xe8b89a, hair: 0x5a3a22, shirt: 0x46b0ff, skirt: 0x46b0ff, pants: 0xffffff, scale: 1 }); scene.add(dummy.group);
-  const dum = { m: dummy, x: -7.5, z: -7, snow: 0 }; dummy.group.position.set(dum.x, 0, dum.z);
+  const dum = { m: dummy, x: -2.5, z: -7, snow: 0 }; dummy.group.position.set(dum.x, 0, dum.z);
   const dudeM = mkSkater({ kind: 'boy', skin: 0xd9a27c, hair: 0x2a1a10, shirt: 0x3bbf6a, pants: 0x2a3550, scale: 1.05 }); scene.add(dudeM.group);
-  const dude = { m: dudeM, x: -2.6, z: 1, snow: 0 }; dudeM.group.position.set(dude.x, 0, dude.z);
+  const dude = { m: dudeM, x: 2.4, z: 1, snow: 0 }; dudeM.group.position.set(dude.x, 0, dude.z);
   const _ss = snowStop; snowStop = (ux, uz, sp) => { _ss(ux, uz, sp); for (const q of [dum, dude]) { const dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz); if (d < 5.5 && d > 0.01 && (dx * ux + dz * uz) / d > 0.45) snowHit(q); } };
   const mkHock = () => { const m = mkSkater({ kind: 'hockey', skin: 0xe0a97c, hair: 0x111111, shirt: 0xd01a1a, pants: 0x5a0e0e, helmet: 0x0d0d0d, scale: 2.1 }); scene.add(m.group); return m; };
   const h3 = mkHock(), h4m = mkHock();
   const pose = (m, sp, t, arms) => { const sw = Math.sin(t * 10) * Math.min(1, sp / 6) * 0.6; m.legL.rotation.x = sw; m.legR.rotation.x = -sw; m.armL.rotation.z = -(arms ?? 0.9); m.armR.rotation.z = arms ?? 0.9; };
   // --- смуга 4: справжній хокеїст
-  const H4 = { x: 17, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 };
-  const h4reset = () => Object.assign(H4, { x: 17, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 });
-  let T = 0, lastLane = -1;
+  const H4 = { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 };
+  const h4reset = () => Object.assign(H4, { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 });
+  let T = 0, lastLane = -1, lapStart = -1, done = false;
   function tutTick(dt, t) {
     T += dt;
-    const lane = P.x < -12 ? 0 : P.x < 0 ? 1 : P.x < 12 ? 2 : 3;
-    if (lane !== lastLane) { lastLane = lane; tip.textContent = TIPS[lane]; }
+    const lane = P.x < -17 ? 0 : P.x < -7 ? 1 : P.x < 5 ? 2 : P.x < 17 ? 3 : 4;
+    const RTIP = RU ? '🏁 Окружная! Свайпай: ← → — сменить полосу, ↑ — прыжок, ↓ — подкат. Проедь один круг!' : '🏁 Окружна! Свайпай: ← → — змінити смугу, ↑ — стрибок, ↓ — підкат. Проїдь одне коло!';
+    const key = game.zone !== 'arena' ? 9 : lane; if (key !== lastLane) { lastLane = key; tip.textContent = key === 9 ? RTIP : TIPS[lane]; }
+    if (game.zone === 'ring') { if (lapStart < 0) lapStart = Q.laps; else if (Q.laps > lapStart && !done) { done = true; tip.textContent = RU ? '🎓 Обучение пройдено! Молодец!' : '🎓 Навчання пройдено! Молодець!'; try { sfx('end'); } catch (e) { } setTimeout(() => { location.href = 'cosmo2.html'; }, 2200); } }
+    else lapStart = -1;
     // 1: обертання на місці
-    g1.group.position.set(-17, 0, -4.5); g1.group.rotation.y += dt * 11; pose(g1, 0, t, 0.25); g1.inner.rotation.x = 0.05; if (Math.random() < dt * 6) spray(-17, -4.5, rnd(-2, 2), rnd(-2, 2), 1, 1.2);
+    // 0: катається по колу й стрибає
+    { const a = T * 0.75, jx = -24 + Math.sin(a) * 4.8, jz = Math.cos(a) * 7, jc = T % 2.4, jumpOn = jc > 1.5 && jc < 2.2; let y = 0;
+      g0.group.rotation.y = a + Math.PI / 2; if (jumpOn) { const k = (jc - 1.5) / 0.7; y = Math.sin(Math.PI * k) * 1.5; g0.group.rotation.y += k * Math.PI * 4; pose(g0, 0, t, 0.2); g0.legR.rotation.x = 0.8; if (k > 0.93 && Math.random() < 0.5) spray(jx, jz, 0, 0, 4, 2); }
+      else { pose(g0, 7, t, 0.9); g0.inner.rotation.x = 0.18; }
+      g0.group.position.set(jx, y, jz); }
+    g1.group.position.set(-12, 0, -4.5); g1.group.rotation.y += dt * 11; pose(g1, 0, t, 0.25); g1.inner.rotation.x = 0.05; if (Math.random() < dt * 6) spray(-12, -4.5, rnd(-2, 2), rnd(-2, 2), 1, 1.2);
     // нижче: обертання → стрибок → лібела
     { const c = T % 5.4, m = g1b; let y = 0, a = 0; m.inner.position.z = 0; if (m.hips) m.hips.rotation.x = 0; m.inner.rotation.x = 0.05; m.legL.rotation.x = 0; m.legR.rotation.x = 0;
       if (c < 1.3) { m.group.rotation.y += dt * 11; pose(m, 0, t, 0.25); }
       else if (c < 2.1) { const k = (c - 1.3) / 0.8; y = Math.sin(Math.PI * k) * 1.5; m.group.rotation.y += dt * 16; m.armL.rotation.z = -0.2; m.armR.rotation.z = 0.2; m.legR.rotation.x = 0.8; }
       else if (c < 4.6) { a = 1.2 * Math.min(1, (c - 2.1) * 4); m.group.rotation.y += dt * 9; m.inner.rotation.x = a; m.legL.rotation.x = -a; m.legR.rotation.x = 0.4 * a / 1.2; m.armL.rotation.z = -1.5; m.armR.rotation.z = 1.5;
-        if (m.hips) m.hips.rotation.x = -a * 0.9; y = 0.8 * (1 - Math.cos(a)) * m.sc; m.inner.position.z = -0.8 * Math.sin(a) - 0.12; if (Math.random() < dt * 5) spray(-17, 3, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 1, 1.2); }
+        if (m.hips) m.hips.rotation.x = -a * 0.9; y = 0.8 * (1 - Math.cos(a)) * m.sc; m.inner.position.z = -0.8 * Math.sin(a) - 0.12; if (Math.random() < dt * 5) spray(-12, 3, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 1, 1.2); }
       else { pose(m, 0, t, 0.9); }
-      m.group.position.set(-17, y, 3); }
+      m.group.position.set(-12, y, 3); }
     // 2: розгін і гальмування зі снігом
-    { const c = T % 4.2; let x = -7.5, z, yaw = Math.PI, sp = 0;
+    { const c = T % 4.2; let x = -2.5, z, yaw = Math.PI, sp = 0;
       if (c < 1.5) { const k = c / 1.5; z = 8 - 10.5 * k * k; sp = 14 * k; } else if (c < 1.8) { z = -2.5 - (c - 1.5) * 1.2; yaw = Math.PI + (c - 1.5) / 0.3 * Math.PI / 2; } else { z = -2.86; yaw = Math.PI * 1.5; }
       if (c >= 3.4) { z = -2.86 + (c - 3.4) / 0.8 * 10.86; yaw = 0; sp = 3; }
       if (sp > 9 && Math.random() < 0.5) spray(x, z + 0.5, 0, 3, 1, 1.5);
@@ -2432,17 +2446,17 @@ if (window.__TUT) (() => {
     // 3: показ — привид крутиться/стрибає перед колоною, хокеїст пролітає і врізається
     { const cyc = Math.floor(T / 6), c = T % 6, jump = cyc % 2 === 1; let hz, hv = 0, down = 0;
       if (c < 1.6) { hz = 9 - c * 2.5; hv = 4; } else if (c < 2.5) { hz = 5 - (c - 1.6) * 14; hv = 16; } else { hz = -4.4; down = 1; }
-      if (c >= 2.5 && h3.boom !== cyc) { h3.boom = cyc; spray(6, -5, 0, 0, 24, 4); addShake(0.25); floatText(RU ? '💥 Врезался!' : '💥 Врізався!', 6, -5, '#ffd24a'); }
-      h3.group.position.set(6, 0, c > 5.4 ? 99 : hz); h3.group.rotation.y = Math.PI; h3.inner.rotation.x = down ? -1.4 : (hv > 10 ? 0.5 : 0.2); pose(h3, down ? 0 : hv, t, 0.6);
+      if (c >= 2.5 && h3.boom !== cyc) { h3.boom = cyc; spray(11, -5, 0, 0, 24, 4); addShake(0.25); floatText(RU ? '💥 Врезался!' : '💥 Врізався!', 11, -5, '#ffd24a'); }
+      h3.group.position.set(11, 0, c > 5.4 ? 99 : hz); h3.group.rotation.y = Math.PI; h3.inner.rotation.x = down ? -1.4 : (hv > 10 ? 0.5 : 0.2); pose(h3, down ? 0 : hv, t, 0.6);
       const gz = -2; let gy = 0; g3.inner.rotation.x = 0.05;
       if (c > 1.2 && c < 2.6) { if (jump) { const k = (c - 1.2) / 1.0; gy = k < 1 ? Math.sin(Math.PI * k) * 1.6 : 0; g3.group.rotation.y = Math.PI + Math.min(1, k) * Math.PI * 4; pose(g3, 0, t, 0.2); } else { g3.group.rotation.y += dt * 12; pose(g3, 0, t, 0.25); } }
       else { g3.group.rotation.y = 0; pose(g3, 0, t, 0.9); }
-      g3.group.position.set(c > 2.0 && c < 2.6 ? 7.8 : 6, gy, gz); // привид ухиляється вбік, хокеїст пролітає
+      g3.group.position.set(c > 2.0 && c < 2.6 ? 12.8 : 11, gy, gz); // привид ухиляється вбік, хокеїст пролітає
     }
     // 4: справжній хокеїст — агриться лише коли ти в цій смузі
-    { const m = h4m, inLane = lane === 3 && game.zone === 'arena';
+    { const m = h4m, inLane = lane === 4 && game.zone === 'arena';
       if (H4.down > 0) { H4.down -= dt; m.inner.rotation.x = -1.4; if (H4.down <= 0) h4reset(); }
-      else if (H4.back > 0) { H4.back -= dt; H4.v *= Math.exp(-4 * dt); H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt; H4.x = clamp(H4.x, 12.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); m.inner.rotation.x = -0.2;
+      else if (H4.back > 0) { H4.back -= dt; H4.v *= Math.exp(-4 * dt); H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt; H4.x = clamp(H4.x, 17.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); m.inner.rotation.x = -0.2;
         if (H4.back <= 0) { spray(H4.x, H4.z, 0, 0, 10, 2); h4reset(); spray(H4.x, H4.z, 0, 0, 10, 2); } }   // промахнувся або збив — через секунду назад на старт
       else {
         if (H4.charge > 0) { H4.charge -= dt; if (H4.charge <= 0) H4.back = 1; } if (H4.stun > 0) H4.stun -= dt;
@@ -2450,13 +2464,13 @@ if (window.__TUT) (() => {
         if (H4.charge > 0) want = 16;
         else if (inLane && H4.stun <= 0) { aim = Math.atan2(dx + P.vx * 0.3, dz + P.vz * 0.3); want = 7;
           if ((P.scratchT > 0 || P.jumpT >= 0) && d < 10) { H4.charge = 1.4; H4.hd = Math.atan2(dx, dz); floatText(RU ? 'Он рванул!' : 'Він кинувся!', H4.x, H4.z, '#ffb04a'); } }
-        else if (!inLane) { const bx = 17 - H4.x, bz = 8 - H4.z, bd = Math.hypot(bx, bz); if (bd > 0.5) { aim = Math.atan2(bx, bz); want = 4; } else { aim = Math.PI; } }
+        else if (!inLane) { const bx = 24 - H4.x, bz = 8 - H4.z, bd = Math.hypot(bx, bz); if (bd > 0.5) { aim = Math.atan2(bx, bz); want = 4; } else { aim = Math.PI; } }
         if (H4.charge <= 0) H4.hd += wrapA(aim - H4.hd) * Math.min(1, dt * 2.6); H4.v += (want - H4.v) * Math.min(1, dt * 3.5);
         H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt;
         for (const [px, pz] of tPil) if (Math.abs(H4.x - px) < PILLAR / 2 + 0.9 && Math.abs(H4.z - pz) < PILLAR / 2 + 0.9) {
           if (H4.charge > 0) { H4.charge = 0; H4.down = 3; H4.v = 0; addShake(0.8); sfx('fall'); spray(H4.x, H4.z, 0, 0, 30, 4); game.score += 450; floatText(RU ? '💥 Получилось! +450' : '💥 Вийшло! +450', H4.x, H4.z, '#ffd24a', 3); }
           else { const ux = H4.x - px, uz = H4.z - pz, ul = Math.hypot(ux, uz) || 1; H4.x = px + ux / ul * (PILLAR / 2 + 1); H4.z = pz + uz / ul * (PILLAR / 2 + 1); } }
-        if (H4.x < 12.8 || H4.x > AX - 0.8 || Math.abs(H4.z) > AZ - 0.8) { H4.x = clamp(H4.x, 12.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); if (H4.charge > 0) { H4.charge = 0; H4.back = 1; } }
+        if (H4.x < 17.8 || H4.x > AX - 0.8 || Math.abs(H4.z) > AZ - 0.8) { H4.x = clamp(H4.x, 17.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); if (H4.charge > 0) { H4.charge = 0; H4.back = 1; } }
         if (inLane && P.state === 'ok' && P.jumpT < 0 && P.inv <= 0 && H4.stun <= 0 && H4.charge <= 0 && d < 2.1) { fallPlayer(Math.hypot(P.vx, P.vz)); floatText(RU ? 'Сбил! Попробуй ещё' : 'Збив! Спробуй ще', P.x, P.z, '#ff4d4d'); P.vx = dx / (d || 1) * 8; P.vz = dz / (d || 1) * 8; H4.back = 1; }
         m.inner.rotation.x = H4.stun > 0 ? -0.35 : H4.charge > 0 ? 0.5 : 0.2;
       }
@@ -2464,13 +2478,14 @@ if (window.__TUT) (() => {
     }
   }
   // --- підміняємо оновлення: ховаємо звичайних фігуристів, тримаємо гравця в межах малого катка
-  const _us = updateSkaters; updateSkaters = (dt, t) => { _us(dt, t); for (const s of skaters) { s.m.group.visible = false; s.x = s.z = 9999; } if (game.mode === 'play') tutTick(dt, t); };
-  const _up = updatePlayer; updatePlayer = dt => { _up(dt);
+  updateSkaters = (dt, t) => { for (const s of skaters) { s.m.group.visible = false; s.x = s.z = 9999; s.state = 'ok'; } if (game.mode === 'play') tutTick(dt, t); };   // звичайних фігуристів (і підсічок) у навчанні немає
+  const _up = updatePlayer; updatePlayer = dt => { _up(dt); if (game.zone !== 'arena' || game.mode !== 'play') return;
+    if (P.x > AX - 0.9 && Math.abs(P.z) < GH - 0.5 && P.state === 'ok') { enterRingFrom('gate', 1, 0); return; }   // ворота на окружну
     if (P.x < -AX + 0.7) { P.x = -AX + 0.7; P.vx = Math.abs(P.vx) * 0.3; } if (P.x > AX - 0.7) { P.x = AX - 0.7; P.vx = -Math.abs(P.vx) * 0.3; }
     if (P.z < -AZ + 0.7) { P.z = -AZ + 0.7; P.vz = Math.abs(P.vz) * 0.3; } if (P.z > AZ - 0.7) { P.z = AZ - 0.7; P.vz = -Math.abs(P.vz) * 0.3; }
     for (const [px, pz] of tPil) { const dx = P.x - px, dz = P.z - pz, r = PILLAR / 2 + 0.6; if (Math.abs(dx) < r && Math.abs(dz) < r) { if (Math.abs(dx) > Math.abs(dz)) { P.x = px + Math.sign(dx) * r; P.vx *= -0.3; } else { P.z = pz + Math.sign(dz) * r; P.vz *= -0.3; } } } };
   // --- старт одразу у вільному режимі
-  const go = () => { game.mp = false; game.free = true; game.quake = false; startRound(); Object.assign(P, { x: -14, z: 7, hd: Math.PI, spin: Math.PI }); h4reset(); };
+  const go = () => { game.mp = false; game.free = true; game.quake = false; startRound(); Object.assign(P, { x: -28, z: 8, hd: Math.PI, spin: Math.PI }); h4reset(); };
   setTimeout(go, 50);
   if (RU && typeof RU_PAIRS !== 'undefined') { try { EN.length = 0; for (const p of RU_PAIRS) EN.push(p); EN.sort((a, b) => b[0].length - a[0].length); LANG = 'en'; document.documentElement.lang = 'ru'; trNode(document.body); } catch (e) { } }
   const _sm = showMenu; showMenu = (...a) => { _sm(...a); const o = $('overlay') || overlayEl; try { const c = overlayEl.querySelector('.card h1'); if (c) c.textContent = RU ? '🎓 Обучение' : '🎓 Навчання'; } catch (e) { } };
