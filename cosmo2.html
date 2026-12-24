@@ -402,7 +402,7 @@ const HAIRS = ['Гулька', 'Розпущене', 'Хвіст', 'Хвости
 const LOOK = { brand: 0, boot: 1, hair: 0, top: 3 };
 try { Object.assign(LOOK, JSON.parse(localStorage.getItem('cosmo_look') || '{}')); } catch (e) { }
 function saveLook() { try { localStorage.setItem('cosmo_look', JSON.stringify(LOOK)); } catch (e) { } }
-const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000, SWAGA = 12, SWAGA_CODE = '2412'; let goldOK = false, fireOK = false;
+const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000, SWAGA = 12, SWAGA_CODE = '6767'; let goldOK = false, fireOK = false;
 let swagaOK = false; try { swagaOK = localStorage.getItem('cosmo_swaga') === '1'; } catch (e) { }
 const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
 let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length && (v !== SWAGA || swagaOK)) dressIdx = v; } catch (e) { }
