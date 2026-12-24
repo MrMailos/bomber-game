@@ -1373,7 +1373,7 @@ function updateRingObstacles(dt) {
     else {
       ringPos(zam.s, 0, _rp); zam.g.position.set(_rp.x, 0, _rp.z); zam.g.rotation.y = Math.atan2(_rp.tx, _rp.tz) + Math.PI;
       zam.beacon.visible = Math.sin(t * 14) > 0; zam.g.rotation.z = 0;
-      if (Math.abs(zam.s - Q.s) < 40 && Math.sin(t * 6) > 0.7) siren();
+      zam.sirT = (zam.sirT || 0) - dt; if (Math.abs(zam.s - Q.s) < 40 && zam.sirT <= 0) { zam.sirT = 1.6; siren(); }   // не частіше ніж раз на 1,6 с (раніше накладалося щокадру)
       if (run && !zam.hit && Q.state === 'ok' && Math.abs(zam.s - Q.s) < 3.3) { zam.hit = true; Q.inv = 0; ringHit(); floatText('Розчавила!', P.x, P.z, '#ff4d4d'); }
     }
   }
