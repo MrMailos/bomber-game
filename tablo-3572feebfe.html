@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Табло рекордів</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--bg:#0b0820;--panel:#171236;--ink:#f3efff;--mut:#a99fd6;--acc:#ff6fcf;--gold:#ffd24a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#2a1660,var(--bg) 60%);color:var(--ink);font:16px/1.4 "Segoe UI",Arial,sans-serif;min-height:100vh;padding:calc(env(safe-area-inset-top) + 12px) 14px 30px}
+h1{margin:0;font-size:30px;letter-spacing:1px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;max-width:1240px;margin:0 auto 12px}
+.live{display:flex;align-items:center;gap:8px;font-weight:800;color:#9bffb8}.dot{width:12px;height:12px;border-radius:50%;background:#2ee06a;box-shadow:0 0 10px #2ee06a;animation:p 1.2s infinite}.live.off{color:#ff8a8a}.live.off .dot{background:#ff4a4a;box-shadow:0 0 10px #ff4a4a;animation:none}
+@keyframes p{50%{opacity:.35}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;max-width:1240px;margin:0 auto 14px}.tabs button{font:700 15px inherit;font-family:inherit;padding:9px 14px;border-radius:12px;border:2px solid rgba(255,111,207,.5);background:var(--panel);color:var(--ink);cursor:pointer;min-height:44px}.tabs button.on{background:var(--acc);color:#2a0a24;border-color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;max-width:1240px;margin:0 auto}
+.card{background:var(--panel);border:1px solid rgba(255,155,224,.25);border-radius:16px;padding:12px 14px}
+.card h2{margin:0 0 8px;font-size:18px;color:var(--gold)}
+.row{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 6px;border-radius:10px}
+.row:nth-child(odd){background:rgba(255,255,255,.04)}
+.n{color:var(--mut);font-weight:700}.nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc{font-weight:900;font-size:19px;font-variant-numeric:tabular-nums}.tm{color:var(--mut);font-size:13px;white-space:nowrap}
+.new{animation:fl 2.5s ease-out}@keyframes fl{0%{background:rgba(255,210,74,.75);transform:scale(1.03)}100%{background:transparent;transform:none}}
+.big{display:flex;gap:18px;flex-wrap:wrap;max-width:1240px;margin:0 auto 14px}.stat{background:var(--panel);border-radius:14px;padding:10px 16px;border:1px solid rgba(255,155,224,.25)}.stat b{display:block;font-size:30px;color:var(--gold);font-variant-numeric:tabular-nums}.stat span{color:var(--mut);font-size:14px}
+.empty{color:var(--mut);padding:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div class="top"><h1>🏆 Табло рекордів</h1><div class="live" id="live"><span class="dot"></span><span id="liveT">Підключаюсь…</span></div></div>
+<div class="tabs" id="tabs"></div>
+<div class="big"><div class="stat"><b id="sToday">0</b><span>раундів сьогодні</span></div><div class="stat"><b id="sBest">0</b><span>рекорд дня</span></div><div class="stat"><b id="sOnline">0</b><span>зараз на спільній арені</span></div></div>
+<div class="grid">
+  <div class="card"><h2>⚡ Щойно зіграли</h2><div id="feed"></div></div>
+  <div class="card"><h2>☀ Найкращі сьогодні</h2><div id="today"></div></div>
+  <div class="card"><h2>👑 За весь час</h2><div id="all"></div></div>
+</div>
+<script>
+{
+const FB = 'https://sonion-1d829-default-rtdb.europe-west1.firebasedatabase.app';
+const GAMES = [{ id: 'scores', n: '⛸ Фігуристка' }, { id: 'chaika_scores', n: '🕊 Чайка' }, { id: 'kyivrun_scores', n: '💡 Світло і лід' }];
+let cur = 'scores', data = {}, es = null, seenKeys = new Set(), fresh = new Set(), firstLoad = true;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const kyiv = t => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date(t)); } catch (e) { return new Date(t).toDateString(); } };
+const hm = t => { try { return new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', hour: '2-digit', minute: '2-digit' }).format(new Date(t)); } catch (e) { return ''; } };
+const ago = t => { const s = (Date.now() - t) / 1000; if (s < 60) return 'щойно'; if (s < 3600) return Math.floor(s / 60) + ' хв тому'; return hm(t); };
+$('tabs').innerHTML = GAMES.map(g => `<button data-g="${g.id}">${g.n}</button>`).join('');
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.g !== cur) { cur = b.dataset.g; connect(); } });
+function top2(list) { const c = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').toLowerCase(); c[k] = (c[k] || 0) + 1; if (c[k] <= 2) out.push(o); if (out.length >= 15) break; } return out; }
+const row = (o, i, timeFn) => `<div class="row${fresh.has(o.k) ? ' new' : ''}"><span class="n">${i + 1}</span><span class="nm">${esc(o.n || 'Гравець')}</span><span class="sc">${Number(o.s) || 0}</span><span class="tm">${o.t ? timeFn(o.t) : ''}</span></div>`;
+function render() {
+  const list = Object.entries(data).filter(([k, o]) => o && typeof o.s === 'number').map(([k, o]) => Object.assign({ k }, o));
+  const today = kyiv(Date.now()), td = list.filter(o => o.t && kyiv(o.t) === today);
+  const feed = [...list].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 15);
+  $('feed').innerHTML = feed.length ? feed.map((o, i) => row(o, i, ago)).join('') : '<div class="empty">Поки нікого</div>';
+  $('today').innerHTML = td.length ? top2(td).map((o, i) => row(o, i, hm)).join('') : '<div class="empty">Сьогодні ще ніхто не грав</div>';
+  $('all').innerHTML = list.length ? top2(list).map((o, i) => row(o, i, t => new Date(t).toLocaleDateString('uk-UA'))).join('') : '<div class="empty">Порожньо</div>';
+  $('sToday').textContent = td.length; $('sBest').textContent = td.length ? Math.max(...td.map(o => o.s)) : 0;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === cur));
+}
+function setLive(ok, txt) { $('live').classList.toggle('off', !ok); $('liveT').textContent = txt; }
+function applyEv(path, d) {
+  if (path === '/') { data = d || {}; }
+  else { const k = path.replace(/^\//, '').split('/')[0]; if (path.split('/').length > 2) { data[k] = Object.assign({}, data[k] || {}); } else if (d === null) delete data[k]; else data[k] = d; }
+  for (const k of Object.keys(data)) if (!seenKeys.has(k)) { seenKeys.add(k); if (!firstLoad) { fresh.add(k); setTimeout(() => fresh.delete(k), 2600); try { navigator.vibrate && navigator.vibrate(40); } catch (e) { } } }
+  firstLoad = false; render();
+}
+function connect() {
+  if (es) es.close(); data = {}; seenKeys = new Set(); fresh = new Set(); firstLoad = true; render(); setLive(false, 'Підключаюсь…');
+  es = new EventSource(FB + '/' + cur + '.json?orderBy=%22%24key%22&limitToLast=400');
+  const h = e => { try { const m = JSON.parse(e.data); if (m) applyEv(m.path, m.data); setLive(true, 'LIVE · наживо'); } catch (x) { } };
+  es.addEventListener('put', h); es.addEventListener('patch', e => { try { const m = JSON.parse(e.data); for (const k in m.data) applyEv((m.path === '/' ? '' : m.path) + '/' + k, m.data[k]); } catch (x) { } });
+  es.onerror = () => setLive(false, 'Немає зв’язку — перепідключаюсь…');
+}
+// хто зараз на спільній арені
+let online = {};
+try { const pe = new EventSource(FB + '/arena/players.json'); const ph = e => { try { const m = JSON.parse(e.data); if (!m) return; if (m.path === '/') online = m.data || {}; else { const k = m.path.slice(1).split('/')[0]; if (m.data === null && m.path.split('/').length === 2) delete online[k]; else online[k] = online[k] || 1; } $('sOnline').textContent = Object.keys(online).length; } catch (x) { } }; pe.addEventListener('put', ph); pe.addEventListener('patch', ph); } catch (e) { }
+setInterval(render, 30000);
+connect();
+}
+</script></body></html>
