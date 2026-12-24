@@ -972,11 +972,13 @@ function updatePlayerModel(dt, t) {
   if (m.wings) { const fl = 0.25 + 0.2 * Math.sin(t * (speed > 3 || P.jumpT >= 0 ? 9 : 3)); m.wings[0].rotation.y = fl; m.wings[1].rotation.y = -fl; }
   if (m.flames) for (let i = 0; i < m.flames.length; i++) { const f = m.flames[i], k = 0.7 + 0.3 * Math.sin(t * 17 + i * 2.1) + Math.random() * 0.15; f.scale.set(0.2 * k, 0.28 * k, 1); f.material.opacity = 0.75 + 0.25 * Math.sin(t * 23 + i); }
   if (m.fire) fireTrail(dt, speed);
+  m.inner.position.z = 0;
   if (P.cw > 0.01 && P.state === 'ok') {                         // лібела: корпус і вільна нога паралельно льоду, руки в сторони
     const c = P.cw, a = 1.2 * c;
     m.inner.rotation.x = a; m.legL.rotation.x = -a; if (m.hips) m.hips.rotation.x = -a * 0.9;   // опорна нога й стегна рівно, корпус уперед m.legR.rotation.x = (1.6 - 1.2) * c + m.legR.rotation.x * (1 - c);
     m.armL.rotation.z = -1.5 * c + m.armL.rotation.z * (1 - c); m.armR.rotation.z = 1.5 * c + m.armR.rotation.z * (1 - c);
     m.group.position.y += 0.8 * (1 - Math.cos(a)) * m.sc;
+    m.inner.position.z = -0.8 * Math.sin(a) - 0.12 * c;   // вісь обертання через стегна — корпус не мотиляє по колу
   }
   const dz = P.state === 'fall';
   for (let i = 0; i < stars.length; i++) {
