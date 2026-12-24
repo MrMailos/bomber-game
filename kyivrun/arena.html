@@ -251,12 +251,13 @@ function mkSkater(o) {
   const group = new THREE.Group(), inner = new THREE.Group();
   group.add(inner);
   const mk = (parts, x, y) => { const m = new THREE.Mesh(bake(parts), VMAT); m.position.set(x, y, 0); m.frustumCulled = false; inner.add(m); return m; };
+  let hipsM = null; if (o.kind === 'player') { const hp = body.filter(q => q.y <= 0.9 && q.y >= 0.7); if (hp.length) { for (const q of hp) { body.splice(body.indexOf(q), 1); q.y -= 0.82; } hipsM = mk(hp, 0, 0.82); } }
   const bodyM = mk(body, 0, 0);
   const legL = mk(leg, -0.13, 0.8), legR = mk(leg, 0.13, 0.8);
   const sx = 0.25 * bw + 0.1;
   const armLM = mk(armL, -sx, 1.4), armRM = mk(armR, sx, 1.4);
   const sc = o.scale || 1; group.scale.setScalar(sc);
-  return { group, inner, body: bodyM, legL, legR, armL: armLM, armR: armRM, sc };
+  return { group, inner, body: bodyM, hips: hipsM, legL, legR, armL: armLM, armR: armRM, sc };
 }
 const SKIN = [0xf1c7a0, 0xe0a97c, 0xc68642, 0x8d5524, 0xffdcb8];
 const HAIR = [0x2a1a10, 0x6b4423, 0xe6c068, 0xb5462a, 0x111111, 0xd8d8d8];
@@ -281,7 +282,7 @@ function updateBlobs(list) {
   blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
 }
 // сніжні бризки
-const MAXP = 160;
+const MAXP = 280;
 const pPos = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
 for (let i = 0; i < MAXP; i++) pPos[i * 3 + 1] = -50;
 const pGeo = new THREE.BufferGeometry();
@@ -289,12 +290,12 @@ pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.85, depthWrite: false }));
 pts.frustumCulled = false; scene.add(pts);
 let pCur = 0;
-function spray(x, z, vx, vz, n = 1, up = 2) {
+function spray(x, z, vx, vz, n = 1, up = 2, life = 0) {
   for (let k = 0; k < n; k++) {
     const i = pCur; pCur = (pCur + 1) % MAXP;
     pPos[i * 3] = x; pPos[i * 3 + 1] = 0.15; pPos[i * 3 + 2] = z;
     pVel[i * 3] = vx + rnd(-1.5, 1.5); pVel[i * 3 + 1] = rnd(0.5, up); pVel[i * 3 + 2] = vz + rnd(-1.5, 1.5);
-    pLife[i] = rnd(0.35, 0.7);
+    pLife[i] = life || rnd(0.35, 0.7);
   }
 }
 function updateSpray(dt) {
@@ -713,7 +714,7 @@ function doJump() {
   const j = pick(JUMPS);
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
   P.tiredJump = (P.fat || 0) >= 3; P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0;
-  P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = 0.7 + 0.12 * j[1]; sfx('jump');
+  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = 0.7 + 0.12 * j[1]; sfx('jump');
 }
 function fallPlayer(speed) {
   P.state = 'fall'; P.t = 0; P.jumpT = -1; P.y = 0; game.falls++; game.combo = 0; game.comboT = 0;
@@ -744,7 +745,7 @@ function updatePlayer(dt) {
   let speed = Math.hypot(P.vx, P.vz);
 
   if (P.state === 'ok') {
-    P.inv = Math.max(0, P.inv - dt); P.cd = Math.max(0, P.cd - dt);
+    P.inv = Math.max(0, P.inv - dt); P.cd = Math.max(0, P.cd - dt); P.stopCd = Math.max(0, (P.stopCd || 0) - dt);
     if (mag > 0.06) {
       const maxV = boost ? 17 : 12.5, vt = maxV * mag;
       const want = Math.atan2(mx, mz);
@@ -759,6 +760,7 @@ function updatePlayer(dt) {
       const fx = Math.sin(P.hd), fz = Math.cos(P.hd);
       const dotIn = speed > 0.5 ? (P.vx * mx + P.vz * mz) / speed : 1;
       if (dotIn < -0.25 && speed > 3) {                       // різкий розворот: гальмування, сніг із-під ковзанів
+        if (!(P.stopCd > 0) && speed > 9) snowStop(P.vx / speed, P.vz / speed, speed);
         const dec = 30 * dt, ns = Math.max(0, speed - dec);
         P.vx *= ns / speed; P.vz *= ns / speed;
         const cnt = Math.min(3, Math.ceil(speed / 5));
@@ -872,10 +874,23 @@ function freeMove(s, dt, t) {
   }
   s.tx = Math.sin(s.hd); s.tz = Math.cos(s.hd);
 }
+// хокейне гальмо: віяло снігу вперед, хто потрапив — стає засніженим на ~3 с
+function snowStop(ux, uz, sp) { P.stopCd = 0.7; const n = Math.min(34, 14 + sp * 1.2) | 0, bx = P.x + ux * 0.5, bz = P.z + uz * 0.5;
+  for (let k = 0; k < n; k++) { const a = Math.atan2(ux, uz) + rnd(-0.65, 0.65), v = rnd(5, 6 + sp * 0.45); spray(bx, bz, Math.sin(a) * v, Math.cos(a) * v, 1, rnd(2.5, 5), rnd(0.55, 1.0)); }
+  sfx('kick'); addShake(0.08);
+  for (const s of skaters) { if (s.hockey && (game.free || game.quake)) continue; if (s.qs === 'gone') continue; const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz); if (d < 5.5 && d > 0.01 && (dx * ux + dz * uz) / d > 0.45) snowHit(s); } }
+function snowHit(s) { if (!s.snowMat) { s.snowMat = VMAT.clone(); s.snowMat.emissive = new THREE.Color(0xffffff); s.snowMeshes = []; s.m.group.traverse(o => { if (o.isMesh && o.material === VMAT) s.snowMeshes.push(o); }); }
+  if (!(s.snow > 0)) for (const o of s.snowMeshes) o.material = s.snowMat; s.snow = 1; floatText('❄', s.x, s.z, '#e8f6ff', 0.9); }
+function snowTick(s, dt) { if (!(s.snow > 0)) return; s.snow -= dt / 3; if (Math.random() < dt * 8 * s.snow) spray(s.x, s.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), 1, 1.2, 0.5);
+  if (s.snow <= 0) { s.snow = 0; for (const o of s.snowMeshes) o.material = VMAT; } else s.snowMat.emissive.setScalar(0.62 * Math.min(1, s.snow * 1.3)); }
 function updateSkaters(dt, t) {
   for (const s of skaters) {
+    snowTick(s, dt);
     if (s.hockey) { const off = game.free || game.quake; s.m.group.visible = !off; if (off) { s.x = 9999; s.z = 9999; continue; } }
+    const qOn = game.quake && (QK.phase === 'split' || QK.phase === 'done') && !s.hockey && !s.free;
+    if (!qOn && s.qs) { s.qs = null; s.fl = null; s.qy = 0; s.m.group.visible = true; }
     if (s.free) { freeMove(s, dt, t); }
+    else if (qOn) { if (s.state === 'fall') { s.t += dt; if (s.t > 2.8) { s.state = 'rise'; s.t = 0; } } else if (s.state === 'rise') { s.t += dt; if (s.t > 0.8) { s.state = 'ok'; s.t = 0; } } quakeSkater(s, dt); if (s.qs === 'gone') continue; }
     else {
     if (s.state === 'ok') { s.s += s.v * dt; }
     else if (s.state === 'fall') { s.slide *= Math.exp(-2.2 * dt); s.s += s.slide * dt; s.t += dt; if (s.t > 2.8) { s.state = 'rise'; s.t = 0; } }
@@ -905,7 +920,7 @@ function updateSkaters(dt, t) {
     const f = s.state === 'fall' ? Math.min(1, s.t * 6) : s.state === 'rise' ? Math.max(0, 1 - s.t / 0.8) : 0;
     s.pose += (f - s.pose) * Math.min(1, dt * 12);
     const m = s.m, ph = t * 2.6 + s.ph, sw = Math.sin(ph) * 0.5 * (1 - s.pose);
-    m.group.position.set(s.x, -0.55 * s.pose * m.sc + (game.quake && QK.phase !== 'off' && !onIce(s.x, s.z) ? 0.9 : 0), s.z);
+    m.group.position.set(s.x, -0.55 * s.pose * m.sc + (s.qs ? s.qy : 0), s.z);
     m.group.rotation.y = Math.atan2(s.tx, s.tz);
     m.inner.rotation.x = 0.12 * (1 - s.pose) - 0.0 * s.pose;
     m.legL.rotation.x = sw * (1 - s.pose) - 1.45 * s.pose; m.legR.rotation.x = -sw * (1 - s.pose) - 1.45 * s.pose;
@@ -926,7 +941,7 @@ function updatePlayerModel(dt, t) {
       if (d > 0.05) { const ty = Math.atan2(dx, dz); let dy = ty - C.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.rotation.y += dy * Math.min(1, dt * 8); }
       C.position.y = pp.y < 0 ? pp.y : 0; catAnim(C, t, d > 0.15); } else if (_cat) _cat.visible = false; } catch (e) { }
   const m = player, speed = Math.hypot(P.vx, P.vz);
-  if (P.jumpT < 0 && (P.fat || 0) > 0) { P.fatRest = (P.fatRest || 0) + dt; if (P.fatRest > 1.7) { P.fatRest = 0; P.fat--; } }
+  if (P.jumpT < 0 && (P.fat || 0) > 0) { P.fatRest = (P.fatRest || 0) + dt; if (P.fatRest > 1.3) { P.fatRest = 0; P.fat--; } }
   updateEnergy(t);
   const f = P.state === 'fall' ? Math.min(1, P.t * 6) : P.state === 'rise' ? Math.max(0, 1 - P.t / 0.8) : 0;
   P.pose += (f - P.pose) * Math.min(1, dt * 14);
@@ -946,20 +961,20 @@ function updatePlayerModel(dt, t) {
   const sw = Math.sin(P.walk) * 0.55 * (1 - P.pose);
   const air = P.jumpT >= 0;
   let lL = sw, lR = -sw, aZ = 0.9 + Math.min(0.3, speed * 0.02), aX = 0;
-  if (air || P.scratchT > 0) { lL = -0.1; lR = 0.8; aZ = 0.2; }                    // руки до себе, нога відведена
+  if (air || P.scratchT > 0) { lL = -0.1; lR = 0.8; aZ = P.armsUp && air ? 2.75 : 0.2; }   // на швидкості — руки вгору                    // руки до себе, нога відведена
   if (P.kickT > 0) { P.kickT -= dt; lR = -1.5 * Math.sin(Math.min(1, (0.4 - P.kickT) / 0.4) * Math.PI); }
   m.legL.rotation.x = lL * (1 - P.pose) - 1.45 * P.pose; m.legR.rotation.x = lR * (1 - P.pose) - 1.45 * P.pose;
   m.armL.rotation.z = -aZ * (1 - P.pose) - 0.8 * P.pose; m.armR.rotation.z = aZ * (1 - P.pose) + 0.8 * P.pose;
   m.armL.rotation.x = 0; m.armR.rotation.x = 0;
   m.inner.rotation.x = (speed > 3 && !air ? 0.22 : 0.05) * (1 - P.pose);
-  m.body.rotation.x = -0.25 * P.pose;
+  m.body.rotation.x = -0.25 * P.pose; if (m.hips) m.hips.rotation.x = -0.25 * P.pose;
   m.inner.rotation.z = P.state === 'fall' ? Math.sin(t * 7) * 0.15 : 0;   // хитає від запаморочення
   if (m.wings) { const fl = 0.25 + 0.2 * Math.sin(t * (speed > 3 || P.jumpT >= 0 ? 9 : 3)); m.wings[0].rotation.y = fl; m.wings[1].rotation.y = -fl; }
   if (m.flames) for (let i = 0; i < m.flames.length; i++) { const f = m.flames[i], k = 0.7 + 0.3 * Math.sin(t * 17 + i * 2.1) + Math.random() * 0.15; f.scale.set(0.2 * k, 0.28 * k, 1); f.material.opacity = 0.75 + 0.25 * Math.sin(t * 23 + i); }
   if (m.fire) fireTrail(dt, speed);
   if (P.cw > 0.01 && P.state === 'ok') {                         // лібела: корпус і вільна нога паралельно льоду, руки в сторони
     const c = P.cw, a = 1.2 * c;
-    m.inner.rotation.x = a; m.legL.rotation.x = -a; m.legR.rotation.x = (1.6 - 1.2) * c + m.legR.rotation.x * (1 - c);
+    m.inner.rotation.x = a; m.legL.rotation.x = -a; if (m.hips) m.hips.rotation.x = -a * 0.9;   // опорна нога й стегна рівно, корпус уперед m.legR.rotation.x = (1.6 - 1.2) * c + m.legR.rotation.x * (1 - c);
     m.armL.rotation.z = -1.5 * c + m.armL.rotation.z * (1 - c); m.armR.rotation.z = 1.5 * c + m.armR.rotation.z * (1 - c);
     m.group.position.y += 0.8 * (1 - Math.cos(a)) * m.sc;
   }
@@ -989,7 +1004,7 @@ function frame(now) {
     if (game.time <= 0) { game.time = 0; showEnd(); }
   }
   if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
-  updateSkaters(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
+  updateSkaters(dt, time); updateSharks(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
   updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
   blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
@@ -1447,6 +1462,7 @@ function updatePlayerModelRing(dt, t) {
 
 // ================= Камера (змішування арена ↔ забіг) =================
 let camFov = 52, rcYaw = 0;
+let camZoom = 1;
 function updateCamera(dt, t) {
   if (game.zone !== 'arena') {                                  // плавний поворот камери разом із трасою
     const sT = game.zone === 'trans' && TR && TR.dir === 'in' ? TR.sT : Q.s;
@@ -1464,7 +1480,9 @@ function updateCamera(dt, t) {
   const cp = Math.cos(cam.pitch);
   let sx = 0, sy = 0;
   if (camShake > 0) { sx = rnd(-1, 1) * camShake * 0.6; sy = rnd(-1, 1) * camShake * 0.6; camShake = Math.max(0, camShake - dt * 2.5); }
-  const ax = cam.tx + Math.sin(cam.yaw) * cp * cam.dist + sx, ay = Math.sin(cam.pitch) * cam.dist + sy, az = cam.tz + Math.cos(cam.yaw) * cp * cam.dist;
+  const zt = 0.86 + Math.min(1, Math.hypot(P.vx, P.vz) / 16) * 0.34; camZoom += (zt - camZoom) * Math.min(1, dt * 1.6);   // швидко — камера далі, повільно — ближче
+  const cd = cam.dist * camZoom;
+  const ax = cam.tx + Math.sin(cam.yaw) * cp * cd + sx, ay = Math.sin(cam.pitch) * cd + sy, az = cam.tz + Math.cos(cam.yaw) * cp * cd;
   const afov = 52 + Math.min(10, Math.hypot(P.vx, P.vz) * 0.6);
   let X = ax, Y = ay, Z = az, LX = cam.tx, LY = 0, LZ = cam.tz, fovT = afov;
   if (camMix > 0.001) {
@@ -1591,7 +1609,7 @@ function updateHunter(dt, t) {
     if (tg && hunter.charge > 0) { want = 16; aim = hunter.hd; }
     else if (tg) {
       const dx = tg.x - hunter.x, dz = tg.z - hunter.z, d = Math.hypot(dx, dz);
-      if (P.scratchT > 0 && d < 10 && hunter.stun <= 0 && game.zone === 'arena') { hunter.charge = 1.5; hunter.hd = Math.atan2(dx, dz); floatText('Він кинувся!', hunter.x, hunter.z, '#ffb04a'); }
+      if ((P.scratchT > 0 || P.jumpT >= 0) && d < 10 && hunter.stun <= 0 && game.zone === 'arena') { hunter.charge = 1.5; hunter.hd = Math.atan2(dx, dz); floatText('Він кинувся!', hunter.x, hunter.z, '#ffb04a'); }
       aim = Math.atan2(dx + tg.vx * 0.35, dz + tg.vz * 0.35); want = 8.4;
       if (hunter.nextLunge <= 0 && d < 15) { hunter.lunge = 1.1; hunter.nextLunge = rnd(5, 8); }
       if (hunter.lunge > 0) want = 13.8;
@@ -1625,24 +1643,24 @@ function pillarCrash() {
   huntEl.textContent = '💥 Червоний вибув!'; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; huntEl.textContent = '🔴 ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!'; }, 2200);
 }
 // ---------- таблиця рекордів ----------
-const LB_KEY = 'cosmo_lb_v1';
+const LB_KEY = 'cosmo_lb_v1', LB_M_OK = false;   // true — коли правила Firebase приймають поле m
 function lbLocalGet() { try { return JSON.parse(localStorage.getItem(LB_KEY) || '[]'); } catch (e) { return []; } }
-function lbLocalAdd(n, s) { const a = lbLocalGet(); a.push({ n, s, t: Date.now() }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem(LB_KEY, JSON.stringify(a.slice(0, 60))); } catch (e) { } }
-async function lbSubmit(n, s) {
-  lbLocalAdd(n, s); if (!FB_URL || s <= 0) return;
-  try { await fetch(FB_URL + '/scores.json', { method: 'POST', body: JSON.stringify({ n, s, t: Date.now() }) }); } catch (e) { }
+function lbLocalAdd(n, s, m) { const a = lbLocalGet(); a.push({ n, s, t: Date.now(), m }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem(LB_KEY, JSON.stringify(a.slice(0, 60))); } catch (e) { } }
+async function lbSubmit(n, s, m) {
+  lbLocalAdd(n, s, m); if (!FB_URL || s <= 0) return;
+  try { await fetch(FB_URL + '/scores.json', { method: 'POST', body: JSON.stringify(LB_M_OK ? { n, s, t: Date.now(), m } : { n, s, t: Date.now() }) }); } catch (e) { }
 }
 // не більше 2 рекордів (найкращий і другий) від одного імені
 function top2(list) { const cnt = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').trim().toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= 2) out.push(o); if (out.length >= 30) break; } return out; }
-let LB_MODE = 'all';
+let LB_MODE = 'all', LB_KIND = 'q';   // q — Челендж (старі записи без позначки теж тут), n — Звичайний
 // «Сьогодні» — за київським часом, оновлюється щодня опівночі
 const kyivDay = t => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date(t)); } catch (e) { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); } };
-const lbFilt = (list, mode) => { if (mode !== 'day') return list; const today = kyivDay(Date.now()); return list.filter(o => o.t && kyivDay(o.t) === today); };
+const lbFilt = (list, mode) => { list = list.filter(o => (o.m || 'q') === LB_KIND); if (mode !== 'day') return list; const today = kyivDay(Date.now()); return list.filter(o => o.t && kyivDay(o.t) === today); };
 async function lbTop(mode) {
   mode = mode || 'all';
   if (!FB_URL) return { online: false, rows: top2(lbFilt(lbLocalGet(), mode)) };
   try {
-    let r = mode === 'day' ? null : await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=400'); let j = r && r.ok ? await r.json() : undefined;
+    let r = mode === 'day' ? null : await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=800'); let j = r && r.ok ? await r.json() : undefined;
     if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=500'); j = r.ok ? await r.json() : undefined; }
     if (j === undefined || (j && j.error)) throw 0;
     if (j === null) j = {};
@@ -1654,8 +1672,8 @@ async function lbRender(elId, myName, myScore) {
   const el = $(elId); if (!el) return; const mode = LB_MODE; const { online, rows } = await lbTop(mode); if (!$(elId) || mode !== LB_MODE) return;
   let mine = false;
   const myN = String(game.nick || '').trim().toLowerCase(), own = r => myN && myN !== 'гравець' && String(r.n || '').trim().toLowerCase() === myN;
-  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` + (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>' : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
-  if (el.querySelectorAll) el.querySelectorAll('.lbTab').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (LB_MODE === b.dataset.m) return; LB_MODE = b.dataset.m; lbRender(elId, myName, myScore); }));
+  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div><div class="lbTabs"><span class="lbTab${LB_KIND === 'n' ? ' on' : ''}" data-k="n">Звичайний</span><span class="lbTab${LB_KIND === 'q' ? ' on' : ''}" data-k="q">Челендж</span></div>` + (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>' : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
+  if (el.querySelectorAll) el.querySelectorAll('.lbTab').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (b.dataset.k) { if (LB_KIND === b.dataset.k) return; LB_KIND = b.dataset.k; } else { if (LB_MODE === b.dataset.m) return; LB_MODE = b.dataset.m; } lbRender(elId, myName, myScore); }));
 
 }
 
@@ -1741,7 +1759,7 @@ function updateOnline(dt, t) {
   }
 }
 function onRoundStart() { hunterReset(); if (game.mp) { if (!mpJoin()) game.mp = false; } else mpLeave(); }
-function onRoundEnd() { if (RUN) return; const n = myNick(); lbSubmit(n, game.score); mpLeave(); }
+function onRoundEnd() { if (RUN) return; const n = myNick(); lbSubmit(n, game.score, game.quake ? 'q' : 'n'); mpLeave(); }
 
 { const go = ev => { if (ev) ev.preventDefault(); if (game.mode !== 'play' && game.mode !== 'sort') return; if (typeof closeSort === 'function') closeSort(0, true); mpLeave(); if (RUN) { const sc = Math.floor(game.score / 2); game.mode = 'end'; runExit(sc); return; } showMenu(); }; const hb = $('btnHome'); hb.addEventListener('click', go); hb.addEventListener('touchstart', go, { passive: false }); }
 Object.assign(window.__dbg, { net, hunter });
@@ -2203,6 +2221,63 @@ function updateFloes(dt, time) {
 const nearPillar = (x, z, m) => PILLARS.some(([px, pz]) => Math.abs(x - px) < PILLAR / 2 + m && Math.abs(z - pz) < PILLAR / 2 + m);
 function safePoint(f, m = 1.6) { const c = [[f.cx, f.cz]]; for (const v of f.cur) c.push([(f.cx + v[0]) / 2, (f.cz + v[1]) / 2]); for (const v of f.cur) c.push([f.cx + (v[0] - f.cx) * 0.7, f.cz + (v[1] - f.cz) * 0.7]);
   for (const [x, z] of c) if (inPoly(f.cur, x, z) && !nearPillar(x, z, m)) return [x, z]; return null; }
+
+// ---------- фігуристи на крижинах: катаються лише по льоду, перестрибують, тонуть разом із крижиною ----------
+function qRandIn(f) { for (let k = 0; k < 8; k++) { const v = f.cur[(Math.random() * f.cur.length) | 0], a = 0.15 + Math.random() * 0.6, x = f.cx + (v[0] - f.cx) * a, z = f.cz + (v[1] - f.cz) * a; if (inPoly(f.cur, x, z) && !nearPillar(x, z, 0.8)) return [x - f.cx, z - f.cz]; } return [0, 0]; }
+function qNeighbor(f) { const c = QK.floes.filter(o => o !== f && o.st === 'ok' && Math.hypot(o.cx - f.cx, o.cz - f.cz) < 16 && safePoint(o, 0.8)); return c.length ? c[(Math.random() * c.length) | 0] : null; }
+function qRespawn(s) { // з'являється на крижині далеко від гравця (поза екраном)
+  const ok = QK.floes.filter(f => f.st === 'ok' && safePoint(f, 0.8)); if (!ok.length) return false;
+  let c = ok.filter(f => Math.hypot(f.cx - P.x, f.cz - P.z) > 20); if (!c.length) c = ok.slice().sort((a, b) => Math.hypot(b.cx - P.x, b.cz - P.z) - Math.hypot(a.cx - P.x, a.cz - P.z)).slice(0, 3);
+  const f = c[(Math.random() * c.length) | 0]; s.fl = f; [s.lx, s.lz] = qRandIn(f); s.tl = qRandIn(f); s.qs = 'skate'; s.qy = 0; s.m.group.visible = true; s.state = 'ok'; s.pose = 0; return true; }
+function quakeSkater(s, dt) {
+  if (!s.qs) { // старт: хто на льоду — прив'язується до своєї крижини
+    let f = floeAt(s.x, s.z); if (!f) { let bd = 1e9; for (const o of QK.floes) { const d = (o.cx - s.x) ** 2 + (o.cz - s.z) ** 2; if (d < bd) { bd = d; f = o; } } }
+    if (!f) return; s.fl = f; s.lx = s.x - f.cx; s.lz = s.z - f.cz; if (!inPoly(f.cur, s.x, s.z)) [s.lx, s.lz] = qRandIn(f); s.tl = qRandIn(f); s.qs = 'skate'; s.qy = 0; s.qv = 2.2 + Math.random() * 1.6; }
+  const f = s.fl;
+  if (s.qs === 'gone') { s.rt -= dt; if (s.rt <= 0 && !qRespawn(s)) s.rt = 1; s.x = s.z = 9999; return; }
+  if (s.qs === 'jump') { s.jt += dt / s.jd; const k = Math.min(1, s.jt), e = k * k * (3 - 2 * k), to = s.jf, tx = to.cx + s.tl[0], tz = to.cz + s.tl[1];
+    s.x = s.jx + (tx - s.jx) * e; s.z = s.jz + (tz - s.jz) * e; s.qy = Math.sin(Math.PI * k) * 1.3 + (to.g.position.y) * k;
+    if (k >= 1) { s.fl = to; s.lx = s.tl[0]; s.lz = s.tl[1]; s.tl = qRandIn(to); s.qs = to.st === 'ok' || to.st === 'crack' ? 'skate' : 'sink'; } return; }
+  if (s.qs === 'sink' || f.st === 'sink' || f.st === 'under') { s.qs = 'sink'; s.qy = f.g.position.y - (f.st === 'under' ? 2 : 0) - 0.3 * (s.sk = (s.sk || 0) + dt);
+    s.x = f.cx + s.lx; s.z = f.cz + s.lz; if (f.st === 'under' || s.qy < -1.3) { s.qs = 'gone'; s.sk = 0; s.rt = 1.5 + Math.random() * 2.5; s.m.group.visible = false; } return; }
+  s.sk = 0;
+  // крижина тріщить — тікає на сусідню
+  const wantJump = f.st === 'crack' ? Math.random() < dt * 2.5 : false;
+  if (s.state === 'ok') { const dx = s.tl[0] - s.lx, dz = s.tl[1] - s.lz, d = Math.hypot(dx, dz);
+    if (d < 0.3 || wantJump) { const nb = (wantJump || Math.random() < 0.3) ? qNeighbor(f) : null;
+      if (nb) { s.jf = nb; s.tl = qRandIn(nb); s.jx = f.cx + s.lx; s.jz = f.cz + s.lz; s.jt = 0; s.jd = Math.min(1.1, Math.max(0.55, Math.hypot(nb.cx + s.tl[0] - s.jx, nb.cz + s.tl[1] - s.jz) / 9)); s.qs = 'jump';
+        const tx = nb.cx + s.tl[0] - s.jx, tz = nb.cz + s.tl[1] - s.jz, l = Math.hypot(tx, tz) || 1; s.tx = tx / l; s.tz = tz / l; return; }
+      s.tl = qRandIn(f); }
+    else { const st = Math.min(d, s.qv * dt); const nx = s.lx + dx / d * st, nz = s.lz + dz / d * st;
+      if (inPoly(f.cur, f.cx + nx, f.cz + nz)) { s.lx = nx; s.lz = nz; s.tx = dx / d; s.tz = dz / d; } else s.tl = qRandIn(f); } }
+  for (let k = 0; k < 6 && !inPoly(f.cur, f.cx + s.lx, f.cz + s.lz); k++) { s.lx *= 0.85; s.lz *= 0.85; } // крижина звужується — тримаємось на ній
+  s.x = f.cx + s.lx; s.z = f.cz + s.lz; s.qy = f.g.position.y;
+}
+function quakeSkatersOff() { for (const s of skaters) { if (s.qs) { s.qs = null; s.fl = null; s.qy = 0; if (!s.hockey) s.m.group.visible = true; } } }
+
+// ---------- акули у воді: плавник і хвиля за ним ----------
+const SHK = { list: [], rip: [], rt: 0 };
+{ const fs = new THREE.Shape(); fs.moveTo(-0.55, 0); fs.quadraticCurveTo(-0.1, 0.25, 0.25, 1.05); fs.quadraticCurveTo(0.3, 0.45, 0.6, 0); fs.lineTo(-0.55, 0);
+  const fg = new THREE.ExtrudeGeometry(fs, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }); fg.translate(0, 0, -0.04); fg.rotateY(-Math.PI / 2);
+  const fm = new THREE.MeshStandardMaterial({ color: 0x4a5866, roughness: 0.45, metalness: 0.1 });
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(fg, fm); m.visible = false; scene.add(m); SHK.list.push({ m, x: 0, z: 0, h: Math.random() * 6, sp: 3 + Math.random() * 1.5, ph: Math.random() * 6 }); }
+  const rg = new THREE.RingGeometry(0.55, 0.75, 28); rg.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 48; i++) { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); SHK.rip.push({ m, life: 0 }); } }
+function sharkWater(x, z) { return Math.abs(x) < RINK_W / 2 - 1.5 && Math.abs(z) < RINK_H / 2 - 1.5 && !floeAt(x, z) && !nearPillar(x, z, 1.2); }
+function sharkSpawn(s) { for (let k = 0; k < 60; k++) { const x = (Math.random() - 0.5) * (RINK_W - 6), z = (Math.random() - 0.5) * (RINK_H - 6); if (sharkWater(x, z) && sharkWater(x + 1.5, z) && sharkWater(x - 1.5, z) && Math.hypot(x - P.x, z - P.z) > 8) { s.x = x; s.z = z; return true; } } return false; }
+function updateSharks(dt, time) {
+  const on = game.quake && (QK.phase === 'split' || QK.phase === 'done') && QK.water.visible;
+  for (const s of SHK.list) {
+    if (!on) { s.m.visible = false; s.live = false; continue; }
+    if (!s.live) { if (QK.phase !== 'done' || !sharkSpawn(s)) continue; s.live = true; }
+    const ax = s.x + Math.cos(s.h) * 2.2, az = s.z + Math.sin(s.h) * 2.2;
+    if (!sharkWater(ax, az)) s.h += dt * 3.2 * (s.ph > 3 ? 1 : -1); else s.h += Math.sin(time * 0.7 + s.ph) * dt * 0.6;
+    const nx = s.x + Math.cos(s.h) * s.sp * dt, nz = s.z + Math.sin(s.h) * s.sp * dt; if (sharkWater(nx, nz)) { s.x = nx; s.z = nz; } else if (!sharkWater(s.x, s.z)) { if (!sharkSpawn(s)) { s.live = false; s.m.visible = false; continue; } }
+    s.m.visible = true; s.m.position.set(s.x, QK.water.position.y - 0.05 + Math.sin(time * 2 + s.ph) * 0.06, s.z); s.m.rotation.y = -s.h + Math.PI / 2; s.m.rotation.z = Math.sin(time * 3 + s.ph) * 0.08;
+    s.rt = (s.rt || 0) - dt; if (s.rt <= 0) { s.rt = 0.14; const r = SHK.rip.find(o => o.life <= 0); if (r) { r.life = 1; r.m.position.set(s.x - Math.cos(s.h) * 0.4, QK.water.position.y + 0.03, s.z - Math.sin(s.h) * 0.4); r.m.visible = true; } }
+  }
+  for (const r of SHK.rip) { if (r.life <= 0) continue; r.life -= dt / 1.3; if (r.life <= 0 || !on) { r.life = 0; r.m.visible = false; continue; } const k = 1 - r.life; r.m.scale.setScalar(0.5 + k * 2.2); r.m.material.opacity = 0.55 * r.life; }
+}
 
 // ================= Мова інтерфейсу: українська / English =================
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
