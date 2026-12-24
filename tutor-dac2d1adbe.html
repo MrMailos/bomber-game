@@ -2419,16 +2419,17 @@ if (window.__TUT) (() => {
   // --- смуга 4: справжній хокеїст
   const H4 = { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: 0 };
   const h4reset = (w = 2) => Object.assign(H4, { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: w });   // на старті чекає, щоб ти встиг піднятися
-  let T = 0, lastLane = -1, lapStart = -1, done = false, won = false;
+  let T = 0, lastLane = -1, lapStart = -1, done = false, won = false, lapDone = false, endT = 0;
   function tutTick(dt, t) {
     T += dt;
     const lane = P.x < -17 ? 0 : P.x < -7 ? 1 : P.x < 5 ? 2 : P.x < 17 ? 3 : 4;
     const RTIP = RU ? '🏁 Окружная! Свайпай: ← → — сменить полосу, ↑ — прыжок, ↓ — подкат. Проедь один круг!' : '🏁 Окружна! Свайпай: ← → — змінити смугу, ↑ — стрибок, ↓ — підкат. Проїдь одне коло!';
     const WTIP = RU ? '✅ Получилось! Теперь — в ворота справа ➡ на окружную!' : '✅ Вийшло! Тепер — у ворота праворуч ➡ на окружну!';
-    const key = game.zone !== 'arena' ? 9 : (lane === 4 && won ? 8 : lane); if (key !== lastLane) { lastLane = key; tip.textContent = key === 9 ? RTIP : key === 8 ? WTIP : TIPS[lane]; }
+    const BTIP = RU ? '⬅ Свайпни влево, чтобы вернуться на каток' : '⬅ Свайпни вліво, щоб повернутись на ковзанку';
+    const key = lapDone ? 7 : game.zone !== 'arena' ? 9 : (lane === 4 && won ? 8 : lane); if (key !== lastLane) { lastLane = key; tip.textContent = key === 7 ? BTIP : key === 9 ? RTIP : key === 8 ? WTIP : TIPS[lane]; }
     for (const o of dims) o.visible = game.zone === 'arena'; if (arrow.visible) { arrow.material.opacity = 0.55 + 0.45 * Math.sin(T * 6); arrow.position.x = 27.5 + Math.sin(T * 4) * 0.4; }
-    if (game.zone === 'ring') { if (lapStart < 0) lapStart = Q.laps; else if (Q.laps > lapStart && !done) { done = true; tip.style.display = 'none'; try { sfx('end'); } catch (e) { } finishCard(); } }
-    else lapStart = -1;
+    if (game.zone === 'ring') { if (lapStart < 0) lapStart = Q.laps; else if (Q.laps > lapStart && !lapDone) { lapDone = true; lastLane = -1; try { sfx('end'); } catch (e) { } } }
+    if (lapDone && !done && game.zone === 'arena') { endT += dt; if (endT > 2) { done = true; tip.style.display = 'none'; finishCard(); } }
     // 1: обертання на місці
     // 0: катається по колу й стрибає
     { const a = T * 0.75, jx = -24 + Math.sin(a) * 4.8, jz = Math.cos(a) * 7, jc = T % 2.4, jumpOn = jc > 1.5 && jc < 2.2; let y = 0;
@@ -2488,7 +2489,7 @@ if (window.__TUT) (() => {
   }
   // --- підміняємо оновлення: ховаємо звичайних фігуристів, тримаємо гравця в межах малого катка
   updateSkaters = (dt, t) => { for (const s of skaters) { s.m.group.visible = false; s.x = s.z = 9999; s.state = 'ok'; } if (game.mode === 'play') tutTick(dt, t); };   // звичайних фігуристів (і підсічок) у навчанні немає
-  const _up = updatePlayer; updatePlayer = dt => { _up(dt); if (game.zone !== 'arena' || game.mode !== 'play') return;
+  const _up = updatePlayer; updatePlayer = dt => { _up(dt); if (game.zone !== 'arena' || game.mode !== 'play' || lapDone) return;
     if (won && P.x > AX - 0.9 && Math.abs(P.z) < GH - 0.5 && P.state === 'ok') { enterRingFrom('gate', 1, 0); return; }   // ворота на окружну
     if (P.x < -AX + 0.7) { P.x = -AX + 0.7; P.vx = Math.abs(P.vx) * 0.3; } if (P.x > AX - 0.7) { P.x = AX - 0.7; P.vx = -Math.abs(P.vx) * 0.3; }
     if (P.z < -AZ + 0.7) { P.z = -AZ + 0.7; P.vz = Math.abs(P.vz) * 0.3; } if (P.z > AZ - 0.7) { P.z = AZ - 0.7; P.vz = -Math.abs(P.vz) * 0.3; }
@@ -2497,12 +2498,11 @@ if (window.__TUT) (() => {
   const arrow = (() => { const sh = new THREE.Shape(); sh.moveTo(-1.6, 0.5); sh.lineTo(0.4, 0.5); sh.lineTo(0.4, 1.3); sh.lineTo(1.9, 0); sh.lineTo(0.4, -1.3); sh.lineTo(0.4, -0.5); sh.lineTo(-1.6, -0.5); sh.closePath();
     const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x4dffb0, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(27.5, 0.06, 0); m.visible = false; scene.add(m); return m; })();
   // з окружної в навчанні назад на арену не можна
-  leaveRing = () => { };
+  const _lr = leaveRing; leaveRing = () => { if (lapDone) _lr(); };   // повернутись можна лише після повного кола
   function finishCard() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(10,5,25,.72)';
     d.innerHTML = `<div style="max-width:340px;margin:16px;background:#1d1030;border:2px solid #ff9be0;border-radius:18px;padding:22px 18px;text-align:center;color:#fff;font-family:sans-serif;box-shadow:0 0 30px rgba(195,75,255,.5)">
       <div style="font-size:46px">🎓</div><div style="font:900 26px sans-serif;color:#ff9be0;margin:6px 0 10px">${RU ? 'Поздравляем!' : 'Вітаємо!'}</div>
-      <div style="font:700 17px sans-serif;margin-bottom:14px">${RU ? 'Ты успешно прошла обучение!' : 'Ти успішно пройшла навчання!'}</div>
-      <div style="font:600 14px sans-serif;color:#ffe08a;background:rgba(255,210,74,.1);border-radius:10px;padding:8px 10px;margin-bottom:16px">⭐ ${RU ? 'В обычной игре с окружной можно вернуться на арену в любой момент свайпом влево.' : 'У звичайній грі з окружної можна повернутися на арену в будь-який момент свайпом вліво.'}</div>
+      <div style="font:700 18px sans-serif;margin-bottom:18px">${RU ? 'Вы прошли туториал!' : 'Ви пройшли туторіал!'}</div>
       <button id="tutDone" style="background:#ff6fcf;color:#2a0a24;border:0;border-radius:10px;padding:12px 26px;font:800 18px sans-serif;cursor:pointer">${RU ? 'В главное меню' : 'До головного меню'}</button></div>`;
     document.body.appendChild(d); game.mode = 'end'; try { const lb = document.getElementById('langBox'); if (lb) lb.remove(); } catch (e) { } d.querySelector('#tutDone').addEventListener('click', () => { location.href = 'cosmo2.html'; }); }
   // --- старт одразу у вільному режимі
