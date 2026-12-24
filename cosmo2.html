@@ -2046,8 +2046,8 @@ function quakeCheckPlayer() {
   spray(P.x, P.z, 0, 0, 20, 4);
 }
 function quakeRescue() { // наприкінці падіння у воду — на найближчу крижину
-  if (!P.water) return; P.water = false; let best = null, bd = 1e9; for (const f of QK.floes) { if (f.st !== 'ok') continue; const d = (f.cx - P.x) ** 2 + (f.cz - P.z) ** 2; if (d < bd) { bd = d; best = f; } }
-  if (best) { P.x = best.cx; P.z = best.cz; P.vx = P.vz = 0; } }
+  if (!P.water) return; P.water = false; let best = null, bd = 1e9; for (const f of QK.floes) { if (f.st !== 'ok' || !safePoint(f)) continue; const d = (f.cx - P.x) ** 2 + (f.cz - P.z) ** 2; if (d < bd) { bd = d; best = f; } }
+  if (best) { const sp = safePoint(best); P.x = sp[0]; P.z = sp[1]; P.vx = P.vz = 0; } }
 
 // ---------- крижини тріщать і тонуть, зірки ----------
 const starHud = document.createElement('div');
@@ -2057,7 +2057,7 @@ const qStarGeo = (() => { const sh = new THREE.Shape(); for (let i = 0; i < 10; 
 const qStarMat = new THREE.MeshStandardMaterial({ color: 0xffd24a, emissive: 0xffa000, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.3 });
 function placeStars() {
   const order = QK.floes.map((f, i) => i).sort(() => Math.random() - 0.5), far = order.filter(i => Math.hypot(QK.floes[i].cx - P.x, QK.floes[i].cz - P.z) > 4);
-  const pick = far.slice(0, QK.NST); QK.stars = pick.map(i => { const f = QK.floes[i], m = new THREE.Mesh(qStarGeo, qStarMat); m.position.set(f.cx, 1.0, f.cz); f.g.add(m); return { f, m, got: false }; });
+  const pick = far.filter(i => safePoint(QK.floes[i])).slice(0, QK.NST); QK.stars = pick.map(i => { const f = QK.floes[i], sp = safePoint(f), m = new THREE.Mesh(qStarGeo, qStarMat); m.position.set(sp[0], 1.0, sp[1]); f.g.add(m); return { f, m, got: false, x: sp[0], z: sp[1] }; });
   QK.NST = QK.stars.length; QK.got = 0; starHud.textContent = '⭐ 0/' + QK.NST; starHud.style.display = 'block';
 }
 function updateFloes(dt, time) {
@@ -2074,9 +2074,67 @@ function updateFloes(dt, time) {
   }
   // зірки
   if (game.mode === 'play' && game.zone === 'arena') for (const st of QK.stars) { if (st.got || !walk(st.f)) continue;
-    if (Math.hypot(P.x - st.f.cx, P.z - st.f.cz) < 1.7 && P.y < 2.5 && P.state === 'ok') { st.got = true; st.f.g.remove(st.m); QK.got++; game.score += 100; starHud.textContent = '⭐ ' + QK.got + '/' + QK.NST;
+    if (Math.hypot(P.x - st.x, P.z - st.z) < 1.7 && P.y < 2.5 && P.state === 'ok') { st.got = true; st.f.g.remove(st.m); QK.got++; game.score += 100; starHud.textContent = '⭐ ' + QK.got + '/' + QK.NST;
       floatText('⭐ +100', P.x, P.z, '#ffd24a', 1.3); tone(880, 0.08, 'triangle', 0.08, 400); tone(1320, 0.12, 'triangle', 0.07, 300, 0.07); spray(P.x, P.z, 0, 0, 10, 3);
       if (QK.got >= QK.NST) { game.won = true; const bonus = 10000 + Math.ceil(game.time) * 10; game.score += bonus; quakeBanner('🏆 Усі зірки! +' + bonus, 2400); floatText('+10 000!', P.x, P.z, '#ffd24a', 2); sfx('end'); setTimeout(() => { if (game.mode === 'play') showEnd(); }, 1600); } } }
 }
+
+// безпечна точка на крижині — подалі від колон
+const nearPillar = (x, z, m) => PILLARS.some(([px, pz]) => Math.abs(x - px) < PILLAR / 2 + m && Math.abs(z - pz) < PILLAR / 2 + m);
+function safePoint(f, m = 1.6) { const c = [[f.cx, f.cz]]; for (const v of f.cur) c.push([(f.cx + v[0]) / 2, (f.cz + v[1]) / 2]); for (const v of f.cur) c.push([f.cx + (v[0] - f.cx) * 0.7, f.cz + (v[1] - f.cz) * 0.7]);
+  for (const [x, z] of c) if (inPoly(f.cur, x, z) && !nearPillar(x, z, m)) return [x, z]; return null; }
+
+// ================= Мова інтерфейсу: українська / English =================
+let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
+const EN = [
+  ['Збивай хокеїстів і фігуристів на арені', 'Knock down hockey players and skaters in the arena'], ['Стрибни через бортик — і біжи по колу, збирай ⭐', 'Jump over the boards — race around the ring, collect ⭐'],
+  ['Сукня, ковзани й зачіска — у', 'Dress, skates and hairstyle — in the'], ['Роздягальні', 'Wardrobe'], ['праворуч', 'on the right'], ['Роздя\u00adгальня', 'Ward\u00adrobe'], ['Роздягальня', 'Wardrobe'],
+  ['Почати виступ', 'Start performance'], ['Почати знову', 'Restart'], ['Почати', 'Start'], ['Грати разом', 'Play together'], ['Вільне катання', 'Free skating'], ['Таблиця рекордів', 'Leaderboard'], ['Сховати рекорди', 'Hide leaderboard'],
+  ['Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів', 'Free: no timer, no hockey players or zamboni · the «Sorting» gate opens the skate-sorting game'],
+  ['Спільна арена: бачиш інших гравців онлайн', 'Shared arena: see other players online'], ['Онлайн-режим ще не підключено (потрібна база Firebase)', 'Online mode is not connected yet (Firebase needed)'], ['Онлайн ще не підключено: потрібна база Firebase', 'Online is not connected: Firebase needed'],
+  ['Найкращий на коді', 'Best on code'], ['найкращий на коді', 'best on code'], ['Код забігу', 'Run code'], ['Скопіювати посилання з кодом', 'Copy link with code'], ['Скопійовано', 'Copied'],
+  ['Нік:', 'Nick:'], ['Гравець', 'Player'], ['Перемога! Усі зірки', 'Victory! All stars'], ['Чемпіонка!', 'Champion!'], ['Час вийшов!', 'Time is up!'], ['Браво!', 'Bravo!'], ['новий рекорд!', 'new record!'],
+  ['Рахунок:', 'Score:'], ['Збито фігуристів:', 'Skaters knocked:'], ['Стрибків:', 'Jumps:'], ['Забігів:', 'Runs:'], ['Падінь:', 'Falls:'], ['Ще раз', 'Again'], ['Меню', 'Menu'],
+  ['Завантажую таблицю…', 'Loading leaderboard…'], ['Таблиця рекордів (усі гравці)', 'Leaderboard (all players)'], ['(усі гравці)', '(all players)'], ['(на цьому пристрої)', '(this device)'], ['За весь час', 'All time'], ['Сьогодні ще ніхто не грав — будь першою!', 'Nobody has played today — be the first!'], ['Сьогодні', 'Today'], ['Поки що порожньо', 'Empty so far'],
+  ['видалити свій рекорд (нагороди залишаться)', 'delete your record (awards stay)'], ['Точно?', 'Sure?'],
+  ['км/год', 'km/h'], ['збито', 'knocked'], ['падінь', 'falls'], ['КОМБО', 'COMBO'],
+  ['Збери всі зірки!', 'Collect all the stars!'], ['Усі зірки!', 'All stars!'], ['Бульк!', 'Splash!'], ['Втомилася!', 'Tired!'], ['Ой!', 'Oops!'],
+  ['ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!', 'THE RED HOCKEY PLAYER IS HUNTING YOU!'], ['ВРІЗАВСЯ В КОЛОНУ!', 'CRASHED INTO THE PILLAR!'], ['Червоний хокеїст пішов', 'The red hockey player left'], ['Червоний вибув!', 'Red is out!'], ['Він кинувся!', 'He charged!'], ['Червоний!', 'Red!'],
+  ['ЗЕМЛЕТРУС!', 'EARTHQUAKE!'], ['ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК!', 'ZAMBONI! RUN BACK TO THE RINK!'], ['Втекла від машини!', 'Escaped the zamboni!'], ['Розчавила!', 'Squashed!'], ['Слизько!', 'Slippery!'], ['Ухилилась', 'Dodged'],
+  ['Підсічка!', 'Trip!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
+  ['ЗАБІГ!', 'RUN!'], ['НА КРИЖИНУ!', 'TO THE ICE!'], ['До сортування!', 'To sorting!'], ['Сортування', 'Sorting'],
+  ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
+  ['Виступ на катку', 'Rink performance'], ['Каток світиться — глядачі чекають!', 'The rink is lit — the crowd is waiting!'], ['30 секунд · стрибки, обертання, комбо', '30 seconds · jumps, spins, combos'], ['Кожні 12 очок =', 'Every 12 points ='], ['для ремонту міста', 'for city repairs'],
+  ['Обережно: після 3 стрибків поспіль фігуристка втомлюється', 'Careful: after 3 jumps in a row the skater gets tired'], ['Повернення до міста через', 'Back to the city in'], ['До міста', 'To the city'],
+  ['крути фігуристку пальцем', 'spin the skater with your finger'], ['Нагороди', 'Awards'], ['Ковзани', 'Skates'], ['Одяг', 'Clothes'], ['Зачіска', 'Hairstyle'], ['Готово', 'Done'],
+  ['зараз нагорода — обери колір, щоб зняти', 'award on — pick a colour to take it off'], ['Спідничка', 'Skirt'], ['Топ', 'Top'],
+  ['Золоте плаття з крильцями', 'Golden dress with wings'], ['Золотий з крильцями', 'Golden with wings'], ['Чорний вогонь', 'Black fire'], ['Вдягнуто', 'Wearing'], ['Торкнись, щоб вдягти', 'Tap to wear'], ['Нагорода за 20 000 очок', 'Award for 20 000 points'], ['Зняти нагороду', 'Take off award'],
+  ['Бежеві', 'Beige'], ['бежеві', 'beige'], ['білі', 'white'], ['чорні', 'black'], ['Білі', 'White'], ['Чорні', 'Black'], ['Гулька', 'Bun'], ['Розпущене', 'Hair down'], ['Хвостики', 'Pigtails'], ['Хвіст', 'Ponytail'],
+  ['Червоний', 'Red'], ['Синій', 'Blue'], ['Чорний', 'Black'], ['Білий', 'White'], ['Рожевий', 'Pink'], ['Фіолетовий', 'Purple'], ['Жовтий', 'Yellow'], ['Бірюзовий', 'Turquoise'], ['Смарагдовий', 'Emerald'], ['Бордовий', 'Burgundy'],
+  ['Головне меню', 'Main menu'], ['рух', 'move'], ['Пробіл', 'Space'], ['стрибок', 'jump'], ['прискорення', 'boost'], ['заново', 'restart'], ['ПКМ камера', 'RMB camera'], ['колесо зум', 'wheel zoom'], ['СКМ скинути', 'MMB reset'], ['M звук', 'M sound'],
+  ['стрибни через бортик або в ворота — забіг', 'jump over the boards or through a gate — run'], ['стрибни через бортик', 'jump over the boards'], [' с · ', ' s · '], [' с…', ' s…'], ['−3 с', '−3 s'], ['−5 с', '−5 s'], ['−5с', '−5s'],
+];
+EN.sort((a, b) => b[0].length - a[0].length);
+function trText(s) { if (!s || !/[А-Яа-яІіЇїЄєҐґ]/.test(s)) return s; for (const [u, e] of EN) if (s.includes(u)) s = s.split(u).join(e); return s; }
+function trNode(root) {
+  if (LANG !== 'en' || !root) return;
+  if (root.nodeType === 3) { const t = trText(root.nodeValue); if (t !== root.nodeValue) root.nodeValue = t; return; }
+  if (root.nodeType !== 1) return;
+  for (const a of ['placeholder', 'title']) if (root.hasAttribute && root.hasAttribute(a)) { const v = root.getAttribute(a), t = trText(v); if (t !== v) root.setAttribute(a, t); }
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n;
+  while ((n = w.nextNode())) { if (n.nodeType === 3) { const t = trText(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; } else for (const a of ['placeholder', 'title']) if (n.hasAttribute(a)) { const v = n.getAttribute(a), t = trText(v); if (t !== v) n.setAttribute(a, t); } }
+}
+try {
+  const mo = new MutationObserver(list => { if (LANG !== 'en') return; for (const m of list) { if (m.type === 'characterData') trNode(m.target); else m.addedNodes.forEach(trNode); } });
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+  if (LANG === 'en') { document.documentElement.lang = 'en'; trNode(document.body); }
+  // перемикач мови
+  const lb = document.createElement('div'); lb.id = 'langBox';
+  lb.style.cssText = 'position:fixed;left:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:30;display:flex;border-radius:12px;overflow:hidden;border:2px solid rgba(255,155,224,.7);font:800 13px sans-serif;box-shadow:0 0 10px rgba(195,75,255,.4)';
+  const mk = (code, label) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'border:0;padding:5px 10px;cursor:pointer;font:inherit;color:' + (LANG === code ? '#2a0a24' : '#fff') + ';background:' + (LANG === code ? '#ff9be0' : 'rgba(30,15,55,.85)');
+    b.addEventListener('click', ev => { ev.stopPropagation(); if (LANG === code) return; try { localStorage.setItem('cosmo_lang', code); } catch (e) { } location.reload(); }); return b; };
+  lb.appendChild(mk('uk', 'UA')); lb.appendChild(mk('en', 'EN')); document.body.appendChild(lb);
+  setInterval(() => { lb.style.display = (typeof game !== 'undefined' && game.mode === 'play') || (typeof WR !== 'undefined' && WR.open) || (typeof RUN !== 'undefined' && RUN) ? 'none' : 'flex'; }, 300);
+} catch (e) { }
 
 </script></body></html>
