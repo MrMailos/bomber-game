@@ -2375,7 +2375,8 @@ if (window.__TUT) (() => {
   // підказка зверху
   const tip = document.createElement('div'); tip.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 96px);text-align:center;pointer-events:none;z-index:6;font:800 19px sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 10px #c34bff;background:rgba(20,10,40,.6);border:1px solid rgba(255,155,224,.5);border-radius:12px;padding:8px 10px';
   document.body.appendChild(tip);
-  const TIPS = ['1️⃣ Закрутись на місці — буде обертання. А закрутись, стрибни й відпусти джойстик — вийде лібела!', '2️⃣ Розженись зі спринтом ⚡ і різко розвернись — з-під ковзанів злетить сніжна хмара. Обсип хлопця поруч!', '3️⃣ Дивись: обертання або стрибок перед колоною — і хокеїст вріжеться', '4️⃣ Спробуй сам! Заманюй хокеїста на колону: закрутись або стрибни'];
+  const RU = !!window.__RU;
+  const TIPS = RU ? ['1️⃣ Закрутись на месте — будет вращение. А закрутись, прыгни и отпусти джойстик — получится либела!', '2️⃣ Разгонись со спринтом ⚡ и резко развернись — из-под коньков взлетит снежное облако. Обсыпь парня рядом!', '3️⃣ Смотри: вращение или прыжок перед колонной — и хоккеист врежется', '4️⃣ Попробуй сам! Заманивай хоккеиста на колонну: закрутись или прыгни'] : ['1️⃣ Закрутись на місці — буде обертання. А закрутись, стрибни й відпусти джойстик — вийде лібела!', '2️⃣ Розженись зі спринтом ⚡ і різко розвернись — з-під ковзанів злетить сніжна хмара. Обсип хлопця поруч!', '3️⃣ Дивись: обертання або стрибок перед колоною — і хокеїст вріжеться', '4️⃣ Спробуй сам! Заманюй хокеїста на колону: закрутись або стрибни'];
   // --- привиди
   const ghostMat = VMAT.clone(); ghostMat.transparent = true; ghostMat.opacity = 0.74; ghostMat.depthWrite = false; ghostMat.emissive = new THREE.Color(0x7aa0ff); ghostMat.emissiveIntensity = 0.6;
   const mkGhost = () => { const m = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: 0xbfe4ff, skirt: 0x9fd0ff, pants: 0xffffff, scale: 1.15, boot: 0xffffff, blade: 0xc8d0da, accent: 0xbfe4ff, belt: 0x9fd0ff, sleeve: true, glove: 0xbfe4ff });
@@ -2418,7 +2419,7 @@ if (window.__TUT) (() => {
     // 3: показ — привид крутиться/стрибає перед колоною, хокеїст пролітає і врізається
     { const cyc = Math.floor(T / 6), c = T % 6, jump = cyc % 2 === 1; let hz, hv = 0, down = 0;
       if (c < 1.6) { hz = 9 - c * 2.5; hv = 4; } else if (c < 2.5) { hz = 5 - (c - 1.6) * 14; hv = 16; } else { hz = -4.4; down = 1; }
-      if (c >= 2.5 && h3.boom !== cyc) { h3.boom = cyc; spray(6, -5, 0, 0, 24, 4); addShake(0.25); floatText('💥 Врізався!', 6, -5, '#ffd24a'); }
+      if (c >= 2.5 && h3.boom !== cyc) { h3.boom = cyc; spray(6, -5, 0, 0, 24, 4); addShake(0.25); floatText(RU ? '💥 Врезался!' : '💥 Врізався!', 6, -5, '#ffd24a'); }
       h3.group.position.set(6, 0, c > 5.4 ? 99 : hz); h3.group.rotation.y = Math.PI; h3.inner.rotation.x = down ? -1.4 : (hv > 10 ? 0.5 : 0.2); pose(h3, down ? 0 : hv, t, 0.6);
       const gz = -2; let gy = 0; g3.inner.rotation.x = 0.05;
       if (c > 1.2 && c < 2.6) { if (jump) { const k = (c - 1.2) / 1.0; gy = k < 1 ? Math.sin(Math.PI * k) * 1.6 : 0; g3.group.rotation.y = Math.PI + Math.min(1, k) * Math.PI * 4; pose(g3, 0, t, 0.2); } else { g3.group.rotation.y += dt * 12; pose(g3, 0, t, 0.25); } }
@@ -2433,15 +2434,15 @@ if (window.__TUT) (() => {
         const dx = P.x - H4.x, dz = P.z - H4.z, d = Math.hypot(dx, dz); let want = 0, aim = H4.hd;
         if (H4.charge > 0) want = 16;
         else if (inLane && H4.stun <= 0) { aim = Math.atan2(dx + P.vx * 0.3, dz + P.vz * 0.3); want = 7;
-          if ((P.scratchT > 0 || P.jumpT >= 0) && d < 10) { H4.charge = 1.4; H4.hd = Math.atan2(dx, dz); floatText('Він кинувся!', H4.x, H4.z, '#ffb04a'); } }
+          if ((P.scratchT > 0 || P.jumpT >= 0) && d < 10) { H4.charge = 1.4; H4.hd = Math.atan2(dx, dz); floatText(RU ? 'Он рванул!' : 'Він кинувся!', H4.x, H4.z, '#ffb04a'); } }
         else if (!inLane) { const bx = 17 - H4.x, bz = 8 - H4.z, bd = Math.hypot(bx, bz); if (bd > 0.5) { aim = Math.atan2(bx, bz); want = 4; } else { aim = Math.PI; } }
         if (H4.charge <= 0) H4.hd += wrapA(aim - H4.hd) * Math.min(1, dt * 2.6); H4.v += (want - H4.v) * Math.min(1, dt * 3.5);
         H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt;
         for (const [px, pz] of tPil) if (Math.abs(H4.x - px) < PILLAR / 2 + 0.9 && Math.abs(H4.z - pz) < PILLAR / 2 + 0.9) {
-          if (H4.charge > 0) { H4.charge = 0; H4.down = 3; H4.v = 0; addShake(0.8); sfx('fall'); spray(H4.x, H4.z, 0, 0, 30, 4); game.score += 450; floatText('💥 Вийшло! +450', H4.x, H4.z, '#ffd24a', 3); }
+          if (H4.charge > 0) { H4.charge = 0; H4.down = 3; H4.v = 0; addShake(0.8); sfx('fall'); spray(H4.x, H4.z, 0, 0, 30, 4); game.score += 450; floatText(RU ? '💥 Получилось! +450' : '💥 Вийшло! +450', H4.x, H4.z, '#ffd24a', 3); }
           else { const ux = H4.x - px, uz = H4.z - pz, ul = Math.hypot(ux, uz) || 1; H4.x = px + ux / ul * (PILLAR / 2 + 1); H4.z = pz + uz / ul * (PILLAR / 2 + 1); } }
         if (H4.x < 12.8 || H4.x > AX - 0.8 || Math.abs(H4.z) > AZ - 0.8) { H4.x = clamp(H4.x, 12.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); if (H4.charge > 0) { H4.charge = 0; H4.stun = 1; } }
-        if (inLane && P.state === 'ok' && P.jumpT < 0 && P.inv <= 0 && H4.stun <= 0 && H4.charge <= 0 && d < 2.1) { fallPlayer(Math.hypot(P.vx, P.vz)); floatText('Збив! Спробуй ще', P.x, P.z, '#ff4d4d'); P.vx = dx / (d || 1) * 8; P.vz = dz / (d || 1) * 8; H4.stun = 1.8; }
+        if (inLane && P.state === 'ok' && P.jumpT < 0 && P.inv <= 0 && H4.stun <= 0 && H4.charge <= 0 && d < 2.1) { fallPlayer(Math.hypot(P.vx, P.vz)); floatText(RU ? 'Сбил! Попробуй ещё' : 'Збив! Спробуй ще', P.x, P.z, '#ff4d4d'); P.vx = dx / (d || 1) * 8; P.vz = dz / (d || 1) * 8; H4.stun = 1.8; }
         m.inner.rotation.x = H4.stun > 0 ? -0.35 : H4.charge > 0 ? 0.5 : 0.2;
       }
       m.group.position.set(H4.x, 0, H4.z); m.group.rotation.y = H4.hd; pose(m, H4.down > 0 ? 0 : H4.v, t, 0.6);
@@ -2456,7 +2457,8 @@ if (window.__TUT) (() => {
   // --- старт одразу у вільному режимі
   const go = () => { game.mp = false; game.free = true; game.quake = false; startRound(); Object.assign(P, { x: -14, z: 7, hd: Math.PI, spin: Math.PI }); h4reset(); };
   setTimeout(go, 50);
-  const _sm = showMenu; showMenu = (...a) => { _sm(...a); const o = $('overlay') || overlayEl; try { const c = overlayEl.querySelector('.card h1'); if (c) c.textContent = '🎓 Навчання'; } catch (e) { } };
+  if (RU && typeof RU_PAIRS !== 'undefined') { try { EN.length = 0; for (const p of RU_PAIRS) EN.push(p); EN.sort((a, b) => b[0].length - a[0].length); LANG = 'en'; document.documentElement.lang = 'ru'; trNode(document.body); } catch (e) { } }
+  const _sm = showMenu; showMenu = (...a) => { _sm(...a); const o = $('overlay') || overlayEl; try { const c = overlayEl.querySelector('.card h1'); if (c) c.textContent = RU ? '🎓 Обучение' : '🎓 Навчання'; } catch (e) { } };
 })();
 
 </script></body></html>
