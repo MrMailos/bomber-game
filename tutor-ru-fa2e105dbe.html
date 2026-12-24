@@ -2400,7 +2400,7 @@ if (window.__TUT) (() => {
   const lineM = new THREE.MeshBasicMaterial({ color: 0xc34bff, transparent: true, opacity: 0.55 });
   for (const x of [-17, -7, 5, 17]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.18, AZ * 2), lineM); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.03, 0); scene.add(l); }
   const dim = new THREE.MeshBasicMaterial({ color: 0x0c0620, transparent: true, opacity: 0.78, depthWrite: false });
-  const dimP = (w, d, x, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), dim); o.rotation.x = -Math.PI / 2; o.position.set(x, 0.05, z); scene.add(o); };
+  const dims = [], dimP = (w, d, x, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), dim); o.rotation.x = -Math.PI / 2; o.position.set(x, 0.05, z); scene.add(o); dims.push(o); };
   dimP(200, 100, 0, -AZ - 50.3); dimP(200, 100, 0, AZ + 50.3); dimP(100, AZ * 2 + 0.6, -AX - 50.3, 0); dimP(100, AZ * 2 + 0.6, AX + 50.3, 0);
   // колони навчання
   for (const [px, pz] of tPil) { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.BoxGeometry(PILLAR, 3.4, PILLAR), padMat); c.position.y = 1.7; g.add(c);
@@ -2412,7 +2412,7 @@ if (window.__TUT) (() => {
   const tip = document.createElement('div'); tip.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 96px);text-align:center;pointer-events:none;z-index:6;font:800 19px sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 10px #c34bff;background:rgba(20,10,40,.6);border:1px solid rgba(255,155,224,.5);border-radius:12px;padding:8px 10px';
   document.body.appendChild(tip);
   const RU = !!window.__RU;
-  const TIPS = RU ? ['1️⃣ Прыгай ⤴ — выполняй разные прыжки, соединяй их в комбинации и получай больше очков!', '2️⃣ Закрутись на месте — будет вращение. А закрутись, прыгни и отпусти джойстик — получится либела!', '3️⃣ Разгонись со спринтом ⚡ и резко развернись — из-под коньков взлетит снежное облако. Обсыпь парня рядом!', '4️⃣ Смотри: вращение или прыжок перед колонной — и хоккеист врежется', '5️⃣ Попробуй сам! Заманивай хоккеиста на колонну: закрутись или прыгни. А потом — в ворота справа, на окружную!'] : ['1️⃣ Стрибай ⤴ — виконуй різні стрибки, з’єднуй їх у комбінації й отримуй більше очок!', '2️⃣ Закрутись на місці — буде обертання. А закрутись, стрибни й відпусти джойстик — вийде лібела!', '3️⃣ Розженись зі спринтом ⚡ і різко розвернись — з-під ковзанів злетить сніжна хмара. Обсип хлопця поруч!', '4️⃣ Дивись: обертання або стрибок перед колоною — і хокеїст вріжеться', '5️⃣ Спробуй сам! Заманюй хокеїста на колону: закрутись або стрибни. А потім — у ворота праворуч, на окружну!'];
+  const TIPS = RU ? ['1️⃣ Прыгай ⤴ — выполняй разные прыжки, соединяй их в комбинации и получай больше очков! Но следи за энергией, иначе упадёшь!', '2️⃣ Закрутись на месте — будет вращение. А закрутись, прыгни и отпусти джойстик — получится либела!', '3️⃣ Разгонись со спринтом ⚡ и резко развернись — из-под коньков взлетит снежное облако. Обсыпь парня рядом!', '4️⃣ Вращение или прыжок перед колонной — и хоккеист врежется', '5️⃣ Попробуй сам! Заманивай хоккеиста на колонну: закрутись или прыгни.'] : ['1️⃣ Стрибай ⤴ — виконуй різні стрибки, з’єднуй їх у комбінації й отримуй більше очок! Але слідкуй за енергією, бо впадеш!', '2️⃣ Закрутись на місці — буде обертання. А закрутись, стрибни й відпусти джойстик — вийде лібела!', '3️⃣ Розженись зі спринтом ⚡ і різко розвернись — з-під ковзанів злетить сніжна хмара. Обсип хлопця поруч!', '4️⃣ Обертання або стрибок перед колоною — і хокеїст вріжеться', '5️⃣ Спробуй сам! Заманюй хокеїста на колону: закрутись або стрибни.'];
   // --- привиди
   const ghostMat = VMAT.clone(); ghostMat.transparent = true; ghostMat.opacity = 0.74; ghostMat.depthWrite = false; ghostMat.emissive = new THREE.Color(0x7aa0ff); ghostMat.emissiveIntensity = 0.6;
   const mkGhost = () => { const m = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: 0xbfe4ff, skirt: 0x9fd0ff, pants: 0xffffff, scale: 1.15, boot: 0xffffff, blade: 0xc8d0da, accent: 0xbfe4ff, belt: 0x9fd0ff, sleeve: true, glove: 0xbfe4ff });
@@ -2427,15 +2427,17 @@ if (window.__TUT) (() => {
   const h3 = mkHock(), h4m = mkHock();
   const pose = (m, sp, t, arms) => { const sw = Math.sin(t * 10) * Math.min(1, sp / 6) * 0.6; m.legL.rotation.x = sw; m.legR.rotation.x = -sw; m.armL.rotation.z = -(arms ?? 0.9); m.armR.rotation.z = arms ?? 0.9; };
   // --- смуга 4: справжній хокеїст
-  const H4 = { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 };
-  const h4reset = () => Object.assign(H4, { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 });
-  let T = 0, lastLane = -1, lapStart = -1, done = false;
+  const H4 = { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: 0 };
+  const h4reset = (w = 2) => Object.assign(H4, { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: w });   // на старті чекає, щоб ти встиг піднятися
+  let T = 0, lastLane = -1, lapStart = -1, done = false, won = false;
   function tutTick(dt, t) {
     T += dt;
     const lane = P.x < -17 ? 0 : P.x < -7 ? 1 : P.x < 5 ? 2 : P.x < 17 ? 3 : 4;
     const RTIP = RU ? '🏁 Окружная! Свайпай: ← → — сменить полосу, ↑ — прыжок, ↓ — подкат. Проедь один круг!' : '🏁 Окружна! Свайпай: ← → — змінити смугу, ↑ — стрибок, ↓ — підкат. Проїдь одне коло!';
-    const key = game.zone !== 'arena' ? 9 : lane; if (key !== lastLane) { lastLane = key; tip.textContent = key === 9 ? RTIP : TIPS[lane]; }
-    if (game.zone === 'ring') { if (lapStart < 0) lapStart = Q.laps; else if (Q.laps > lapStart && !done) { done = true; tip.textContent = RU ? '🎓 Обучение пройдено! Молодец!' : '🎓 Навчання пройдено! Молодець!'; try { sfx('end'); } catch (e) { } setTimeout(() => { location.href = 'cosmo2.html'; }, 2200); } }
+    const WTIP = RU ? '✅ Получилось! Теперь — в ворота справа ➡ на окружную!' : '✅ Вийшло! Тепер — у ворота праворуч ➡ на окружну!';
+    const key = game.zone !== 'arena' ? 9 : (lane === 4 && won ? 8 : lane); if (key !== lastLane) { lastLane = key; tip.textContent = key === 9 ? RTIP : key === 8 ? WTIP : TIPS[lane]; }
+    for (const o of dims) o.visible = game.zone === 'arena'; if (arrow.visible) { arrow.material.opacity = 0.55 + 0.45 * Math.sin(T * 6); arrow.position.x = 27.5 + Math.sin(T * 4) * 0.4; }
+    if (game.zone === 'ring') { if (lapStart < 0) lapStart = Q.laps; else if (Q.laps > lapStart && !done) { done = true; tip.style.display = 'none'; try { sfx('end'); } catch (e) { } finishCard(); } }
     else lapStart = -1;
     // 1: обертання на місці
     // 0: катається по колу й стрибає
@@ -2472,20 +2474,20 @@ if (window.__TUT) (() => {
     }
     // 4: справжній хокеїст — агриться лише коли ти в цій смузі
     { const m = h4m, inLane = lane === 4 && game.zone === 'arena';
-      if (H4.down > 0) { H4.down -= dt; m.inner.rotation.x = -1.4; if (H4.down <= 0) h4reset(); }
+      if (H4.down > 0) { H4.down -= dt; m.inner.rotation.x = -1.4; if (H4.down <= 0) h4reset(4); }
       else if (H4.back > 0) { H4.back -= dt; H4.v *= Math.exp(-4 * dt); H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt; H4.x = clamp(H4.x, 17.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); m.inner.rotation.x = -0.2;
         if (H4.back <= 0) { spray(H4.x, H4.z, 0, 0, 10, 2); h4reset(); spray(H4.x, H4.z, 0, 0, 10, 2); } }   // промахнувся або збив — через секунду назад на старт
       else {
-        if (H4.charge > 0) { H4.charge -= dt; if (H4.charge <= 0) H4.back = 1; } if (H4.stun > 0) H4.stun -= dt;
+        if (H4.charge > 0) { H4.charge -= dt; if (H4.charge <= 0) H4.back = 1; } if (H4.stun > 0) H4.stun -= dt; if (H4.wait > 0) H4.wait -= dt;
         const dx = P.x - H4.x, dz = P.z - H4.z, d = Math.hypot(dx, dz); let want = 0, aim = H4.hd;
         if (H4.charge > 0) want = 16;
-        else if (inLane && H4.stun <= 0) { aim = Math.atan2(dx + P.vx * 0.3, dz + P.vz * 0.3); want = 7;
+        else if (inLane && H4.stun <= 0 && H4.wait <= 0) { aim = Math.atan2(dx + P.vx * 0.3, dz + P.vz * 0.3); want = 7;
           if ((P.scratchT > 0 || P.jumpT >= 0) && d < 10) { H4.charge = 1.4; H4.hd = Math.atan2(dx, dz); floatText(RU ? 'Он рванул!' : 'Він кинувся!', H4.x, H4.z, '#ffb04a'); } }
         else if (!inLane) { const bx = 24 - H4.x, bz = 8 - H4.z, bd = Math.hypot(bx, bz); if (bd > 0.5) { aim = Math.atan2(bx, bz); want = 4; } else { aim = Math.PI; } }
         if (H4.charge <= 0) H4.hd += wrapA(aim - H4.hd) * Math.min(1, dt * 2.6); H4.v += (want - H4.v) * Math.min(1, dt * 3.5);
         H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt;
         for (const [px, pz] of tPil) if (Math.abs(H4.x - px) < PILLAR / 2 + 0.9 && Math.abs(H4.z - pz) < PILLAR / 2 + 0.9) {
-          if (H4.charge > 0) { H4.charge = 0; H4.down = 3; H4.v = 0; addShake(0.8); sfx('fall'); spray(H4.x, H4.z, 0, 0, 30, 4); game.score += 450; floatText(RU ? '💥 Получилось! +450' : '💥 Вийшло! +450', H4.x, H4.z, '#ffd24a', 3); }
+          if (H4.charge > 0) { H4.charge = 0; H4.down = 3; H4.v = 0; addShake(0.8); sfx('fall'); spray(H4.x, H4.z, 0, 0, 30, 4); game.score += 450; floatText(RU ? '💥 Получилось! +450' : '💥 Вийшло! +450', H4.x, H4.z, '#ffd24a', 3); if (!won) { won = true; arrow.visible = true; lastLane = -1; } }
           else { const ux = H4.x - px, uz = H4.z - pz, ul = Math.hypot(ux, uz) || 1; H4.x = px + ux / ul * (PILLAR / 2 + 1); H4.z = pz + uz / ul * (PILLAR / 2 + 1); } }
         if (H4.x < 17.8 || H4.x > AX - 0.8 || Math.abs(H4.z) > AZ - 0.8) { H4.x = clamp(H4.x, 17.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); if (H4.charge > 0) { H4.charge = 0; H4.back = 1; } }
         if (inLane && P.state === 'ok' && P.jumpT < 0 && P.inv <= 0 && H4.stun <= 0 && H4.charge <= 0 && d < 2.1) { fallPlayer(Math.hypot(P.vx, P.vz)); floatText(RU ? 'Сбил! Попробуй ещё' : 'Збив! Спробуй ще', P.x, P.z, '#ff4d4d'); P.vx = dx / (d || 1) * 8; P.vz = dz / (d || 1) * 8; H4.back = 1; }
@@ -2497,10 +2499,22 @@ if (window.__TUT) (() => {
   // --- підміняємо оновлення: ховаємо звичайних фігуристів, тримаємо гравця в межах малого катка
   updateSkaters = (dt, t) => { for (const s of skaters) { s.m.group.visible = false; s.x = s.z = 9999; s.state = 'ok'; } if (game.mode === 'play') tutTick(dt, t); };   // звичайних фігуристів (і підсічок) у навчанні немає
   const _up = updatePlayer; updatePlayer = dt => { _up(dt); if (game.zone !== 'arena' || game.mode !== 'play') return;
-    if (P.x > AX - 0.9 && Math.abs(P.z) < GH - 0.5 && P.state === 'ok') { enterRingFrom('gate', 1, 0); return; }   // ворота на окружну
+    if (won && P.x > AX - 0.9 && Math.abs(P.z) < GH - 0.5 && P.state === 'ok') { enterRingFrom('gate', 1, 0); return; }   // ворота на окружну
     if (P.x < -AX + 0.7) { P.x = -AX + 0.7; P.vx = Math.abs(P.vx) * 0.3; } if (P.x > AX - 0.7) { P.x = AX - 0.7; P.vx = -Math.abs(P.vx) * 0.3; }
     if (P.z < -AZ + 0.7) { P.z = -AZ + 0.7; P.vz = Math.abs(P.vz) * 0.3; } if (P.z > AZ - 0.7) { P.z = AZ - 0.7; P.vz = -Math.abs(P.vz) * 0.3; }
     for (const [px, pz] of tPil) { const dx = P.x - px, dz = P.z - pz, r = PILLAR / 2 + 0.6; if (Math.abs(dx) < r && Math.abs(dz) < r) { if (Math.abs(dx) > Math.abs(dz)) { P.x = px + Math.sign(dx) * r; P.vx *= -0.3; } else { P.z = pz + Math.sign(dz) * r; P.vz *= -0.3; } } } };
+  // стрілка до воріт (з'являється після першої вдалої спроби)
+  const arrow = (() => { const sh = new THREE.Shape(); sh.moveTo(-1.6, 0.5); sh.lineTo(0.4, 0.5); sh.lineTo(0.4, 1.3); sh.lineTo(1.9, 0); sh.lineTo(0.4, -1.3); sh.lineTo(0.4, -0.5); sh.lineTo(-1.6, -0.5); sh.closePath();
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0x4dffb0, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(27.5, 0.06, 0); m.visible = false; scene.add(m); return m; })();
+  // з окружної в навчанні назад на арену не можна
+  leaveRing = () => { };
+  function finishCard() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(10,5,25,.72)';
+    d.innerHTML = `<div style="max-width:340px;margin:16px;background:#1d1030;border:2px solid #ff9be0;border-radius:18px;padding:22px 18px;text-align:center;color:#fff;font-family:sans-serif;box-shadow:0 0 30px rgba(195,75,255,.5)">
+      <div style="font-size:46px">🎓</div><div style="font:900 26px sans-serif;color:#ff9be0;margin:6px 0 10px">${RU ? 'Поздравляем!' : 'Вітаємо!'}</div>
+      <div style="font:700 17px sans-serif;margin-bottom:14px">${RU ? 'Ты успешно прошла обучение!' : 'Ти успішно пройшла навчання!'}</div>
+      <div style="font:600 14px sans-serif;color:#ffe08a;background:rgba(255,210,74,.1);border-radius:10px;padding:8px 10px;margin-bottom:16px">⭐ ${RU ? 'В обычной игре с окружной можно вернуться на арену в любой момент свайпом влево.' : 'У звичайній грі з окружної можна повернутися на арену в будь-який момент свайпом вліво.'}</div>
+      <button id="tutDone" style="background:#ff6fcf;color:#2a0a24;border:0;border-radius:10px;padding:12px 26px;font:800 18px sans-serif;cursor:pointer">${RU ? 'В главное меню' : 'До головного меню'}</button></div>`;
+    document.body.appendChild(d); game.mode = 'end'; try { const lb = document.getElementById('langBox'); if (lb) lb.remove(); } catch (e) { } d.querySelector('#tutDone').addEventListener('click', () => { location.href = 'cosmo2.html'; }); }
   // --- старт одразу у вільному режимі
   const go = () => { game.mp = false; game.free = true; game.quake = false; startRound(); Object.assign(P, { x: -28, z: 8, hd: Math.PI, spin: Math.PI }); h4reset(); };
   setTimeout(go, 50);
