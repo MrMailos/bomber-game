@@ -609,7 +609,7 @@ function showMenu() {
     <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
     <div class="stats">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false"></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b> праворуч</div>
-    <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
+    <button class="big" id="startBtn">Почати</button> <button class="big" id="simpleBtn" style="background:#ffb347">🏒 Простий режим</button><br><button class="big alt" id="mpBtn">👥 Грати разом</button> <button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
     <div class="stats small" id="mpNote">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="wardBtn">👗<br>Роздя&shy;гальня</button>`;
@@ -620,6 +620,7 @@ function showMenu() {
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = true; startRound(); });
+  $('simpleBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = false; startRound(); });
   $('lbBtn').addEventListener('click', () => { const b = $('menuLb'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; $('lbBtn').textContent = open ? '✖ Сховати рекорди' : '🏆 Таблиця рекордів'; if (open) { b.textContent = 'Завантажую таблицю…'; lbRender('menuLb', game.nick, -1); } });
   $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; game.quake = false; startRound(); });
   $('mpBtn').addEventListener('click', () => { saveNick(); ac(); game.free = false; game.quake = false; if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
@@ -2089,7 +2090,7 @@ let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catc
 const EN = [
   ['Збивай хокеїстів і фігуристів на арені', 'Knock down hockey players and skaters in the arena'], ['Стрибни через бортик — і біжи по колу, збирай ⭐', 'Jump over the boards — race around the ring, collect ⭐'],
   ['Сукня, ковзани й зачіска — у', 'Dress, skates and hairstyle — in the'], ['Роздягальні', 'Wardrobe'], ['праворуч', 'on the right'], ['Роздя\u00adгальня', 'Ward\u00adrobe'], ['Роздягальня', 'Wardrobe'],
-  ['Почати виступ', 'Start performance'], ['Почати знову', 'Restart'], ['Почати', 'Start'], ['Грати разом', 'Play together'], ['Вільне катання', 'Free skating'], ['Таблиця рекордів', 'Leaderboard'], ['Сховати рекорди', 'Hide leaderboard'],
+  ['Простий режим', 'Simple mode'], ['Почати виступ', 'Start performance'], ['Почати знову', 'Restart'], ['Почати', 'Start'], ['Грати разом', 'Play together'], ['Вільне катання', 'Free skating'], ['Таблиця рекордів', 'Leaderboard'], ['Сховати рекорди', 'Hide leaderboard'],
   ['Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів', 'Free: no timer, no hockey players or zamboni · the «Sorting» gate opens the skate-sorting game'],
   ['Спільна арена: бачиш інших гравців онлайн', 'Shared arena: see other players online'], ['Онлайн-режим ще не підключено (потрібна база Firebase)', 'Online mode is not connected yet (Firebase needed)'], ['Онлайн ще не підключено: потрібна база Firebase', 'Online is not connected: Firebase needed'],
   ['Найкращий на коді', 'Best on code'], ['найкращий на коді', 'best on code'], ['Код забігу', 'Run code'], ['Скопіювати посилання з кодом', 'Copy link with code'], ['Скопійовано', 'Copied'],
