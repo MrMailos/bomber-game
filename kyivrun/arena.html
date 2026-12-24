@@ -760,7 +760,7 @@ function updatePlayer(dt) {
       const fx = Math.sin(P.hd), fz = Math.cos(P.hd);
       const dotIn = speed > 0.5 ? (P.vx * mx + P.vz * mz) / speed : 1;
       if (dotIn < -0.25 && speed > 3) {                       // різкий розворот: гальмування, сніг із-під ковзанів
-        if (!(P.stopCd > 0) && speed > 9) snowStop(P.vx / speed, P.vz / speed, speed);
+        if (!(P.stopCd > 0) && boost && speed > 9) snowStop(P.vx / speed, P.vz / speed, speed);
         const dec = 30 * dt, ns = Math.max(0, speed - dec);
         P.vx *= ns / speed; P.vz *= ns / speed;
         const cnt = Math.min(3, Math.ceil(speed / 5));
