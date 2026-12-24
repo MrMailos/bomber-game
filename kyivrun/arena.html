@@ -1930,7 +1930,7 @@ function wrPose(dt) {
   if (t >= 1) { WR.anim = null; for (const q of [L[1], L[-1], LT[1], LT[-1], AR[1], AR[-1], H, U.skirt]) { q.rotation.set(0, 0, 0); } U.skirt.scale.set(1, 1, 1); U.skirt.position.y = 0; WR.fig.position.y = 0.36; }
 }
 
-// ================= Подія «Землетрус»: лід розколюється на крижини =================
+// ================= Подія: лід розколюється на крижини =================
 const QK = { phase: 'off', t: 0, floes: [], water: null, crack: null, G: 3.2, at: 10 };
 const quakeEl = document.createElement('div');
 quakeEl.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;pointer-events:none;z-index:6;font:900 46px sans-serif;color:#fff;text-shadow:0 0 16px #ff4a1a,0 3px 0 #000;opacity:0;transition:opacity .4s';
