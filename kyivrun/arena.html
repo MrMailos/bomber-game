@@ -1660,28 +1660,31 @@ async function lbSubmit(n, s, m) {
 }
 // не більше 2 рекордів (найкращий і другий) від одного імені
 function top2(list) { const cnt = {}, out = []; for (const o of [...list].sort((a, b) => b.s - a.s)) { const k = String(o.n || '').trim().toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] <= 2) out.push(o); if (out.length >= 30) break; } return out; }
-let LB_MODE = 'all', LB_KIND = 'q';   // q — Челендж (старі записи без позначки теж тут), n — Звичайний
+let LB_MODE = 'all';   // q — Челендж (старі записи без позначки теж тут), n — Звичайний
 // «Сьогодні» — за київським часом, оновлюється щодня опівночі
 const kyivDay = t => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(new Date(t)); } catch (e) { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); } };
-const lbFilt = (list, mode) => { list = list.filter(o => (o.m || 'q') === LB_KIND); if (mode !== 'day') return list; const today = kyivDay(Date.now()); return list.filter(o => o.t && kyivDay(o.t) === today); };
+const lbFilt = (list, mode) => { if (mode !== 'day') return list; const today = kyivDay(Date.now()); return list.filter(o => o.t && kyivDay(o.t) === today); };
 async function lbTop(mode) {
   mode = mode || 'all';
-  if (!FB_URL) return { online: false, rows: top2(lbFilt(lbLocalGet(), mode)) };
+  if (!FB_URL) { const all = lbFilt(lbLocalGet(), mode); return { online: false, all, rows: top2(all) }; }
   try {
     let r = mode === 'day' ? null : await fetch(FB_URL + '/scores.json?orderBy=%22s%22&limitToLast=800'); let j = r && r.ok ? await r.json() : undefined;
     if (j === undefined || (j && j.error)) { r = await fetch(FB_URL + '/scores.json?orderBy=%22%24key%22&limitToLast=500'); j = r.ok ? await r.json() : undefined; }
     if (j === undefined || (j && j.error)) throw 0;
     if (j === null) j = {};
-    const rows = top2(lbFilt(Object.entries(j).filter(([k, o]) => o && typeof o.s === 'number').map(([k, o]) => Object.assign({ k }, o)), mode)); return { online: true, rows };
-  } catch (e) { return { online: false, rows: top2(lbFilt(lbLocalGet(), mode)) }; }
+    const all = lbFilt(Object.entries(j).filter(([k, o]) => o && typeof o.s === 'number').map(([k, o]) => Object.assign({ k }, o)), mode); return { online: true, all, rows: top2(all) };
+  } catch (e) { const all = lbFilt(lbLocalGet(), mode); return { online: false, all, rows: top2(all) }; }
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// «Сьогодні»: два стовпчики поруч — Звичайний і Челендж
+function lbDayCols(all, myName, myScore) { const col = (title, list) => { const r = top2(list); return `<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:13px;color:#ff9be0;margin-bottom:4px">${title}</div>` + (r.length ? '<table class="lb" style="width:100%">' + r.map((o, i) => `<tr class="${o.n === myName && o.s === myScore ? 'me' : ''}"><td>${i + 1}</td><td style="max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.n)}</td><td>${o.s}</td></tr>`).join('') + '</table>' : '<div class="small">Ще ніхто не грав</div>') + '</div>'; };
+  return '<div class="lbScroll"><div style="display:flex;gap:10px;align-items:flex-start">' + col('Звичайний — сьогодні', (all || []).filter(o => o.m === 'n')) + col('Челендж — сьогодні', (all || []).filter(o => (o.m || 'q') === 'q')) + '</div></div>'; }
 async function lbRender(elId, myName, myScore) {
-  const el = $(elId); if (!el) return; const mode = LB_MODE; const { online, rows } = await lbTop(mode); if (!$(elId) || mode !== LB_MODE) return;
+  const el = $(elId); if (!el) return; const mode = LB_MODE; const { online, rows, all } = await lbTop(mode); if (!$(elId) || mode !== LB_MODE) return;
   let mine = false;
   const myN = String(game.nick || '').trim().toLowerCase(), own = r => myN && myN !== 'гравець' && String(r.n || '').trim().toLowerCase() === myN;
-  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div><div class="lbTabs"><span class="lbTab${LB_KIND === 'n' ? ' on' : ''}" data-k="n">Звичайний</span><span class="lbTab${LB_KIND === 'q' ? ' on' : ''}" data-k="q">Челендж</span></div>` + (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>' : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
-  if (el.querySelectorAll) el.querySelectorAll('.lbTab').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (b.dataset.k) { if (LB_KIND === b.dataset.k) return; LB_KIND = b.dataset.k; } else { if (LB_MODE === b.dataset.m) return; LB_MODE = b.dataset.m; } lbRender(elId, myName, myScore); }));
+  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` + (mode === 'day' ? lbDayCols(all, myName, myScore) : rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>' : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
+  if (el.querySelectorAll) el.querySelectorAll('.lbTab').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (LB_MODE === b.dataset.m) return; LB_MODE = b.dataset.m; lbRender(elId, myName, myScore); }));
 
 }
 
@@ -2325,7 +2328,7 @@ const EN = [
   ['Обережно: після 3 стрибків поспіль фігуристка втомлюється', 'Careful: after 3 jumps in a row the skater gets tired'], ['Повернення до міста через', 'Back to the city in'], ['До міста', 'To the city'],
   ['крути фігуристку пальцем', 'spin the skater with your finger'], ['Нагороди', 'Awards'], ['Ковзани', 'Skates'], ['Одяг', 'Clothes'], ['Зачіска', 'Hairstyle'], ['Готово', 'Done'],
   ['зараз нагорода — обери колір, щоб зняти', 'award on — pick a colour to take it off'], ['Спідничка', 'Skirt'], ['Топ', 'Top'],
-  ['Звичайний', 'Normal'], ['Челендж', 'Challenge'],
+  ['Звичайний — сьогодні', 'Normal — today'], ['Челендж — сьогодні', 'Challenge — today'], ['Ще ніхто не грав', 'Nobody has played yet'], ['Звичайний', 'Normal'], ['Челендж', 'Challenge'],
   ['Відкривається кодом', 'Unlocked with a code'], ['✖ Ні', '✖ Nope'], ['Код', 'Code'],
   ['Золоте плаття з крильцями', 'Golden dress with wings'], ['Золотий з крильцями', 'Golden with wings'], ['Чорний вогонь', 'Black fire'], ['Вдягнуто', 'Wearing'], ['Торкнись, щоб вдягти', 'Tap to wear'], ['Нагорода за 20 000 очок', 'Award for 20 000 points'], ['Зняти нагороду', 'Take off award'],
   ['Бежеві', 'Beige'], ['бежеві', 'beige'], ['білі', 'white'], ['чорні', 'black'], ['Білі', 'White'], ['Чорні', 'Black'], ['Гулька', 'Bun'], ['Розпущене', 'Hair down'], ['Хвостики', 'Pigtails'], ['Хвіст', 'Ponytail'],
