@@ -610,7 +610,8 @@ function showMenu() {
     <div class="quest">3️⃣ Тікай від червоного хокеїста й від машини</div>
     <div class="stats">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false"></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b> праворуч</div>
-    <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
+    <button class="big" id="startBtn">Почати</button> <button class="big alt" id="mpBtn">👥 Грати разом</button><br><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big" id="quakeBtn" style="background:#ff7a3a">🌋 Землетрус</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
+    <div class="stats small">Землетрус: без хокеїстів, а на 10-й секунді лід розколюється на крижини — перестрибуй воду!</div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
     <div class="stats small" id="mpNote">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="wardBtn">👗<br>Роздя&shy;гальня</button>`;
@@ -620,10 +621,11 @@ function showMenu() {
   nk.addEventListener('change', () => { saveNick(); checkGold(); }); nk.addEventListener('input', () => { clearTimeout(nk._t); nk._t = setTimeout(() => { saveNick(); checkGold(); }, 600); });
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
-  $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; startRound(); });
+  $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = false; startRound(); });
+  $('quakeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = true; startRound(); });
   $('lbBtn').addEventListener('click', () => { const b = $('menuLb'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; $('lbBtn').textContent = open ? '✖ Сховати рекорди' : '🏆 Таблиця рекордів'; if (open) { b.textContent = 'Завантажую таблицю…'; lbRender('menuLb', game.nick, -1); } });
-  $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; startRound(); });
-  $('mpBtn').addEventListener('click', () => { saveNick(); ac(); game.free = false; if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
+  $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; game.quake = false; startRound(); });
+  $('mpBtn').addEventListener('click', () => { saveNick(); ac(); game.free = false; game.quake = false; if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
 }
 function showEnd() {
   game.mode = 'end'; { const hb = $('btnHome'); if (hb) hb.style.display = 'none'; }
@@ -686,7 +688,7 @@ function startRound() {
   Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0, fat: 0, fatRest: 0, tiredJump: false });
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
   resetSkaters(SRA);
-  setDizzy(false); resetRing(); updateHud(0, true); onRoundStart();
+  setDizzy(false); resetRing(); quakeReset(); P.water = false; updateHud(0, true); onRoundStart();
   if (hintEl) hintEl.style.opacity = 0.7;
 }
 function addScore(base, x, z, label) {
@@ -779,7 +781,7 @@ function updatePlayer(dt) {
   } else {
     const k = Math.exp(-(P.state === 'fall' ? 2.6 : 5) * dt); P.vx *= k; P.vz *= k;
     P.t += dt;
-    if (P.state === 'fall' && P.t > 2.4) { P.state = 'rise'; P.t = 0; setDizzy(false); }
+    if (P.state === 'fall' && P.t > (P.water ? 1.4 : 2.4)) { P.state = 'rise'; P.t = 0; setDizzy(false); quakeRescue(); }
     else if (P.state === 'rise' && P.t > 0.8) { P.state = 'ok'; P.t = 0; P.inv = 1.3; }
   }
   // стрибок
@@ -799,6 +801,7 @@ function updatePlayer(dt) {
   P.x += P.vx * dt; P.z += P.vz * dt;
   speed = Math.hypot(P.vx, P.vz);
   const R = 0.5;
+  quakeCheckPlayer();
   if (arenaEdge(R)) return;
   if (P.x > HW - R) { P.x = HW - R; if (P.vx > 0) P.vx *= -0.35; }
   if (P.x < -HW + R) { P.x = -HW + R; if (P.vx < 0) P.vx *= -0.35; }
@@ -866,7 +869,7 @@ function freeMove(s, dt, t) {
 }
 function updateSkaters(dt, t) {
   for (const s of skaters) {
-    if (s.hockey) { const off = game.free; s.m.group.visible = !off; if (off) { s.x = 9999; s.z = 9999; continue; } }
+    if (s.hockey) { const off = game.free || game.quake; s.m.group.visible = !off; if (off) { s.x = 9999; s.z = 9999; continue; } }
     if (s.free) { freeMove(s, dt, t); }
     else {
     if (s.state === 'ok') { s.s += s.v * dt; }
@@ -897,7 +900,7 @@ function updateSkaters(dt, t) {
     const f = s.state === 'fall' ? Math.min(1, s.t * 6) : s.state === 'rise' ? Math.max(0, 1 - s.t / 0.8) : 0;
     s.pose += (f - s.pose) * Math.min(1, dt * 12);
     const m = s.m, ph = t * 2.6 + s.ph, sw = Math.sin(ph) * 0.5 * (1 - s.pose);
-    m.group.position.set(s.x, -0.55 * s.pose * m.sc, s.z);
+    m.group.position.set(s.x, -0.55 * s.pose * m.sc + (game.quake && QK.phase !== 'off' && !onIce(s.x, s.z) ? 0.9 : 0), s.z);
     m.group.rotation.y = Math.atan2(s.tx, s.tz);
     m.inner.rotation.x = 0.12 * (1 - s.pose) - 0.0 * s.pose;
     m.legL.rotation.x = sw * (1 - s.pose) - 1.45 * s.pose; m.legR.rotation.x = -sw * (1 - s.pose) - 1.45 * s.pose;
@@ -925,7 +928,7 @@ function updatePlayerModel(dt, t) {
   let yaw = P.spin;
   if (P.jumpT >= 0) yaw = P.spin + P.jumpT * P.jumpRot * TWO_PI;
   if (P.state !== 'ok') yaw = P.spin;
-  m.group.position.set(P.x, P.y - 0.62 * P.pose * m.sc, P.z);
+  m.group.position.set(P.x, P.y - 0.62 * P.pose * m.sc - (P.water ? 0.75 : 0), P.z);
   m.group.rotation.y = yaw;
   const sw = Math.sin(P.walk) * 0.55 * (1 - P.pose);
   const air = P.jumpT >= 0;
@@ -973,7 +976,7 @@ function frame(now) {
     if (game.time <= 0) { game.time = 0; showEnd(); }
   }
   if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
-  updateSkaters(dt, time); updateHunter(dt, time); updateOnline(dt, time);
+  updateSkaters(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
   updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
   blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
@@ -1328,7 +1331,7 @@ function updateRingObstacles(dt) {
   const run = game.mode === 'play', prog = Math.min(1, Q.rt / 40), t = time;
   if (run) while (spawnS < Q.s + 105) { spawnRowR(prog); spawnS += rSpeed() * (1.4 - 0.45 * prog + rr(0, 0.5)); }
   if (run) game.ringT = (game.ringT || 0) + dt;
-  if (run && !game.free && !game.zamDone && game.ringT > 22 && game.time > 20 && Q.state === 'ok') {
+  if (run && !game.free && !game.quake && !game.zamDone && game.ringT > 22 && game.time > 20 && Q.state === 'ok') {
     game.zamDone = true; zam.active = true; zam.hit = false; zam.s = Q.s + 100; zam.g.visible = true; siren(); zamEl.style.opacity = 1; setTimeout(() => { zamEl.style.opacity = 0; }, 4500);
   }
   if (zam.active) {
@@ -1561,7 +1564,7 @@ function huntTarget() {
 }
 function updateHunter(dt, t) {
   const m = hunterM, bq = blobList[hunterBlob];
-  if (game.mode !== 'play' || game.free) { if (hunter.on || m.group.visible) hunterReset(); return; }
+  if (game.mode !== 'play' || game.free || game.quake) { if (hunter.on || m.group.visible) hunterReset(); return; }
   const elapsed = ROUND - game.time, amHost = !net.on || net.host;
   if (!hunter.on && amHost && !game.huntDone && elapsed >= HUNT_AT && elapsed < HUNT_AT + HUNT_LEN) spawnHunter();
   if (hunter.on && amHost && !hunter.down && elapsed >= HUNT_AT + HUNT_LEN) { game.huntDone = true; hunterReset(); floatText('Червоний хокеїст пішов 😮‍💨', P.x, P.z, '#9bff9b', 3); }
@@ -1929,5 +1932,95 @@ function wrPose(dt) {
   }
   if (t >= 1) { WR.anim = null; for (const q of [L[1], L[-1], LT[1], LT[-1], AR[1], AR[-1], H, U.skirt]) { q.rotation.set(0, 0, 0); } U.skirt.scale.set(1, 1, 1); U.skirt.position.y = 0; WR.fig.position.y = 0.36; }
 }
+
+// ================= Подія «Землетрус»: лід розколюється на крижини =================
+const QK = { phase: 'off', t: 0, floes: [], water: null, crack: null, G: 3.2, at: 10 };
+const quakeEl = document.createElement('div');
+quakeEl.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;pointer-events:none;z-index:6;font:900 46px sans-serif;color:#fff;text-shadow:0 0 16px #ff4a1a,0 3px 0 #000;opacity:0;transition:opacity .4s';
+document.body.appendChild(quakeEl);
+function quakeBanner(t, ms) { quakeEl.textContent = t; quakeEl.style.opacity = 1; clearTimeout(quakeBanner.t); quakeBanner.t = setTimeout(() => quakeEl.style.opacity = 0, ms || 1800); }
+// вода під льодом
+{ const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 256, 256); g.addColorStop(0, '#0a3a6a'); g.addColorStop(1, '#0e5a8a'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  x.strokeStyle = 'rgba(160,220,255,.35)'; x.lineWidth = 3; for (let i = 0; i < 26; i++) { const yy = Math.random() * 256, xx = Math.random() * 256; x.beginPath(); x.moveTo(xx, yy); x.quadraticCurveTo(xx + 20, yy - 8, xx + 40, yy); x.stroke(); }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 6); tex.colorSpace = THREE.SRGBColorSpace;
+  QK.water = new THREE.Mesh(new THREE.PlaneGeometry(RINK_W, RINK_H), new THREE.MeshLambertMaterial({ map: tex, emissive: 0x0a3a6a, emissiveIntensity: 0.6 }));
+  QK.water.rotation.x = -Math.PI / 2; QK.water.position.y = -0.45; QK.water.visible = false; scene.add(QK.water); }
+// тріщини (канва поверх льоду)
+const crackCv = document.createElement('canvas'); crackCv.width = 1024; crackCv.height = Math.round(1024 * RINK_H / RINK_W);
+const crackTex = new THREE.CanvasTexture(crackCv);
+QK.crack = new THREE.Mesh(new THREE.PlaneGeometry(RINK_W, RINK_H), new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, depthWrite: false }));
+QK.crack.rotation.x = -Math.PI / 2; QK.crack.position.y = 0.02; QK.crack.visible = false; scene.add(QK.crack);
+const qkSkirt = new THREE.MeshLambertMaterial({ color: 0xbfe6ff, emissive: 0x4a7aa0, emissiveIntensity: 0.5 });
+// побудова сітки крижин
+function quakeLayout() {
+  const C = 5, Rw = 3, cw = RINK_W / C, ch = RINK_H / Rw, P = [];
+  for (let j = 0; j <= Rw; j++) { P.push([]); for (let i = 0; i <= C; i++) { let x = -HW + i * cw, z = -HH + j * ch;
+    const ex = i === 0 || i === C, ez = j === 0 || j === Rw; if (!ex) x += rnd(-0.22, 0.22) * cw; if (!ez) z += rnd(-0.22, 0.22) * ch; P[j].push([x, z]); } }
+  const cells = []; for (let j = 0; j < Rw; j++) for (let i = 0; i < C; i++) cells.push([P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]]);
+  return { cells, P };
+}
+function insetPoly(poly, d) { // зсув опуклого многокутника всередину на d
+  const n = poly.length, cx = poly.reduce((a, p) => a + p[0], 0) / n, cz = poly.reduce((a, p) => a + p[1], 0) / n, lines = [];
+  for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; let nx = -(b[1] - a[1]), nz = b[0] - a[0]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+    if ((cx - a[0]) * nx + (cz - a[1]) * nz < 0) { nx = -nx; nz = -nz; } lines.push({ px: a[0] + nx * d, pz: a[1] + nz * d, dx: b[0] - a[0], dz: b[1] - a[1] }); }
+  const out = []; for (let i = 0; i < n; i++) { const L1 = lines[(i + n - 1) % n], L2 = lines[i], den = L1.dx * L2.dz - L1.dz * L2.dx;
+    if (Math.abs(den) < 1e-6) { out.push([L2.px, L2.pz]); continue; } const t = ((L2.px - L1.px) * L2.dz - (L2.pz - L1.pz) * L2.dx) / den; out.push([L1.px + L1.dx * t, L1.pz + L1.dz * t]); }
+  return out; }
+function mkFloe(poly) { // верх (текстура льоду) + бічна стінка
+  const n = poly.length, pos = new Float32Array((n + 1) * 3 + n * 2 * 3), uv = new Float32Array((n + 1) * 2 + n * 2 * 2), idx = [];
+  const top = new THREE.BufferGeometry(); const tp = new Float32Array((n + 1) * 3), tu = new Float32Array((n + 1) * 2);
+  top.setAttribute('position', new THREE.BufferAttribute(tp, 3)); top.setAttribute('uv', new THREE.BufferAttribute(tu, 2));
+  const ti = []; for (let i = 0; i < n; i++) ti.push(0, (i + 1) % n + 1, i + 1); top.setIndex(ti);
+  const side = new THREE.BufferGeometry(); const sp = new Float32Array(n * 4 * 3); side.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const si = []; for (let i = 0; i < n; i++) { const a = i * 4; si.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } side.setIndex(si);
+  const g = new THREE.Group(); const mt = new THREE.Mesh(top, ice.material); const ms = new THREE.Mesh(side, qkSkirt); ms.material.side = THREE.DoubleSide; g.add(mt, ms); scene.add(g);
+  return { g, top, side, full: poly, inset: insetPoly(poly, QK.G / 2), cur: poly.map(p => p.slice()), ph: Math.random() * 6 };
+}
+function floeSet(f, k) {
+  const n = f.full.length; for (let i = 0; i < n; i++) { f.cur[i][0] = f.full[i][0] + (f.inset[i][0] - f.full[i][0]) * k; f.cur[i][1] = f.full[i][1] + (f.inset[i][1] - f.full[i][1]) * k; }
+  const cx = f.cur.reduce((a, p) => a + p[0], 0) / n, cz = f.cur.reduce((a, p) => a + p[1], 0) / n; f.cx = cx; f.cz = cz;
+  const tp = f.top.attributes.position.array, tu = f.top.attributes.uv.array; const UV = (x, z, o) => { tu[o] = (x + HW) / RINK_W; tu[o + 1] = (HH - z) / RINK_H; };
+  tp[0] = cx; tp[1] = 0.01; tp[2] = cz; UV(cx, cz, 0); for (let i = 0; i < n; i++) { tp[(i + 1) * 3] = f.cur[i][0]; tp[(i + 1) * 3 + 1] = 0.01; tp[(i + 1) * 3 + 2] = f.cur[i][1]; UV(f.cur[i][0], f.cur[i][1], (i + 1) * 2); }
+  f.top.attributes.position.needsUpdate = true; f.top.attributes.uv.needsUpdate = true; f.top.computeVertexNormals(); f.top.computeBoundingSphere();
+  const sp = f.side.attributes.position.array; for (let i = 0; i < n; i++) { const a = f.cur[i], b = f.cur[(i + 1) % n], o = i * 12; sp.set([a[0], 0.01, a[1], b[0], 0.01, b[1], a[0], -0.6, a[1], b[0], -0.6, b[1]], o); }
+  f.side.attributes.position.needsUpdate = true; f.side.computeVertexNormals(); f.side.computeBoundingSphere();
+}
+function inPoly(poly, x, z) { let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
+function onIce(x, z) { if (QK.phase !== 'split' && QK.phase !== 'done') return true; for (const f of QK.floes) if (inPoly(f.cur, x, z)) return true; return false; }
+function drawCracks(k, L) { const x = crackCv.getContext('2d'), sx = crackCv.width / RINK_W, sz = crackCv.height / RINK_H; x.clearRect(0, 0, crackCv.width, crackCv.height);
+  x.strokeStyle = 'rgba(20,40,70,.85)'; x.lineWidth = 3 + 3 * k; x.lineCap = 'round';
+  const T = (p) => [(p[0] + HW) * sx, (p[1] + HH) * sz];
+  for (let j = 0; j < L.P.length; j++) for (let i = 0; i < L.P[j].length; i++) { const p = L.P[j][i];
+    for (const q of [L.P[j][i + 1], L.P[j + 1] && L.P[j + 1][i]]) { if (!q) continue; const edge = (j === 0 && q === L.P[j][i + 1]) || (j === L.P.length - 1 && q === L.P[j][i + 1]) || (i === 0 && q !== L.P[j][i + 1]) || (i === L.P[j].length - 1 && q !== L.P[j][i + 1]); if (edge) continue;
+      const a = T(p), b = T(q); x.beginPath(); x.moveTo(a[0], a[1]); const steps = 6; for (let s = 1; s <= steps * k; s++) { const t = s / steps; x.lineTo(a[0] + (b[0] - a[0]) * t + Math.sin(i * 7 + j * 3 + s * 5) * 6, a[1] + (b[1] - a[1]) * t + Math.cos(i * 5 + j * 9 + s * 3) * 6); } x.stroke(); } }
+  crackTex.needsUpdate = true; }
+function quakeReset() { for (const f of QK.floes) scene.remove(f.g); QK.floes = []; QK.phase = 'off'; QK.t = 0; ice.visible = true; QK.water.visible = false; QK.crack.visible = false; floor.position.y = -0.05; }
+function quakeRumble() { for (let i = 0; i < 6; i++) tone(45 + Math.random() * 25, 0.5, 'sawtooth', 0.09, -10, i * 0.18); tone(70, 1.4, 'square', 0.05, -30); }
+function updateQuake(dt, time) {
+  if (!game.quake || game.mode !== 'play') return;
+  const el = (RUN ? 30 : 90) - game.time;
+  if (QK.phase === 'off' && el >= QK.at) { QK.phase = 'shake'; QK.t = 0; QK.L = quakeLayout(); QK.crack.visible = true; quakeBanner('🌋 ЗЕМЛЕТРУС!', 2200); quakeRumble(); }
+  if (QK.phase === 'shake') { QK.t += dt; addShake(dt * 3); drawCracks(Math.min(1, QK.t / 1.4), QK.L);
+    if (QK.t >= 1.6) { QK.phase = 'split'; QK.t = 0; QK.floes = QK.L.cells.map(mkFloe); QK.floes.forEach(f => floeSet(f, 0)); ice.visible = false; QK.crack.visible = false; QK.water.visible = true; floor.position.y = -1.2; tone(90, 0.8, 'sawtooth', 0.1, -40); } }
+  else if (QK.phase === 'split') { QK.t += dt; const k = Math.min(1, QK.t / 2.2), e = k * k * (3 - 2 * k); addShake(dt * 1.2); QK.floes.forEach(f => floeSet(f, e));
+    if (k >= 1) { QK.phase = 'done'; quakeBanner('🧊 Стрибай між крижинами!', 2000); } }
+  if (QK.water.visible) { QK.water.material.map.offset.x = time * 0.03; QK.water.material.map.offset.y = Math.sin(time * 0.6) * 0.05; QK.water.position.y = -0.45 + Math.sin(time * 1.8) * 0.04; }
+  for (const f of QK.floes) { f.g.position.y = Math.sin(time * 1.3 + f.ph) * 0.035; f.g.rotation.z = Math.sin(time * 0.9 + f.ph) * 0.004; f.g.rotation.x = Math.cos(time * 0.8 + f.ph) * 0.004; }
+}
+// гравець у воді: бризки, −50 і −3 с, повернення на найближчу крижину
+function quakeCheckPlayer() {
+  if (!game.quake || P.state !== 'ok' || P.jumpT >= 0 || game.zone !== 'arena') return;
+  if (onIce(P.x, P.z)) return;
+  if (QK.phase === 'split') { let best = null, bd = 1e9; for (const f of QK.floes) { const d = (f.cx - P.x) ** 2 + (f.cz - P.z) ** 2; if (d < bd) { bd = d; best = f; } } // поки крижини розходяться — зносить на крижину
+    if (best) { const d = Math.sqrt(bd) || 1; P.x += (best.cx - P.x) / d * 6 * (1 / 60); P.z += (best.cz - P.z) / d * 6 * (1 / 60); } return; }
+  P.state = 'fall'; P.t = 0; P.water = true; game.falls++; game.combo = 0; game.comboT = 0; addShake(0.4);
+  game.score = Math.max(0, game.score - 50); game.time = Math.max(1, game.time - 3);
+  floatText('Бульк! −50 · −3 с', P.x, P.z, '#7ad8ff', 1.6); tone(300, 0.3, 'sine', 0.1, -250); tone(800, 0.15, 'triangle', 0.06, -500, 0.05);
+  spray(P.x, P.z, 0, 0, 20, 4);
+}
+function quakeRescue() { // наприкінці падіння у воду — на найближчу крижину
+  if (!P.water) return; P.water = false; let best = null, bd = 1e9; for (const f of QK.floes) { const d = (f.cx - P.x) ** 2 + (f.cz - P.z) ** 2; if (d < bd) { bd = d; best = f; } }
+  if (best) { P.x = best.cx; P.z = best.cz; P.vx = P.vz = 0; } }
 
 </script></body></html>
