@@ -705,9 +705,9 @@ function addScore(base, x, z, label) {
   floatText((label ? label + ' ' : '') + '+' + pts + (game.combo > 1 ? ' ×' + game.combo : ''), x, z, game.combo > 2 ? '#ffd24a' : '#fff');
 }
 const comboEl = document.createElement('div');
-comboEl.style.cssText = 'position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;z-index:5;font:900 44px sans-serif;color:#ffd24a;text-shadow:0 0 14px #c34bff,0 3px 0 #000;opacity:0;transition:opacity .35s,transform .2s;transform:scale(1)';
+comboEl.style.cssText = 'position:fixed;left:0;right:0;top:13%;text-align:center;pointer-events:none;z-index:5;font:900 22px sans-serif;color:#ffd24a;text-shadow:0 0 14px #c34bff,0 3px 0 #000;opacity:0;transition:opacity .35s,transform .2s;transform:scale(1)';
 document.body.appendChild(comboEl);
-function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.25)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 1100); try { tone(520 + n * 80, 0.15, 'triangle', 0.06); } catch (e) { } }
+function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.12)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 750); try { tone(520 + n * 80, 0.15, 'triangle', 0.06); } catch (e) { } }
 function doJump() {
   if (game.zone !== 'arena') { ringJump(); return; }
   if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0) return;
@@ -1202,7 +1202,7 @@ const zam = { g: new THREE.Group(), active: false, s: 0, vs: -9, hit: false, bea
   g.visible = false; scene.add(g);
 })();
 const zamEl = document.createElement('div');
-zamEl.style.cssText = 'position:fixed;left:0;right:0;top:22%;text-align:center;pointer-events:none;z-index:6;font:900 34px sans-serif;color:#ff4d4d;text-shadow:0 0 14px #000,0 0 6px #000;opacity:0;transition:opacity .25s;padding:0 12px';
+zamEl.style.cssText = 'position:fixed;left:0;right:0;top:12%;text-align:center;pointer-events:none;z-index:6;font:900 18px sans-serif;color:#ff4d4d;text-shadow:0 0 14px #000,0 0 6px #000;opacity:0;transition:opacity .25s;padding:0 12px';
 zamEl.textContent = '🚨 ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК! ⬅'; document.body.appendChild(zamEl);
 function siren() { tone(620, 0.3, 'square', 0.05, 260); tone(880, 0.3, 'square', 0.05, -260, 0.3); tone(620, 0.3, 'square', 0.05, 260, 0.6); tone(880, 0.3, 'square', 0.05, -260, 0.9); }
 function zamOff() { zam.active = false; zam.g.visible = false; zamEl.style.opacity = 0; }
@@ -1362,7 +1362,7 @@ function updateRingObstacles(dt) {
   if (run) while (spawnS < Q.s + 105) { spawnRowR(prog); spawnS += rSpeed() * (1.4 - 0.45 * prog + rr(0, 0.5)); }
   if (run) game.ringT = (game.ringT || 0) + dt;
   if (run && !game.free && !game.quake && !game.zamDone && game.ringT > 22 && game.time > 20 && Q.state === 'ok') {
-    game.zamDone = true; zam.active = true; zam.hit = false; zam.s = Q.s + 100; zam.g.visible = true; siren(); zamEl.style.opacity = 1; setTimeout(() => { zamEl.style.opacity = 0; }, 4500);
+    game.zamDone = true; zam.active = true; zam.hit = false; zam.s = Q.s + 100; zam.g.visible = true; siren(); zamEl.style.opacity = 1; setTimeout(() => { zamEl.style.opacity = 0; }, 2500);
   }
   if (zam.active) {
     zam.s += zam.vs * dt;
@@ -1581,13 +1581,13 @@ hunterM.group.visible = false; scene.add(hunterM.group);
 { const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2020 }); for (const x of [-0.09, 0.09]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.05), eyeMat); e.position.set(x, 1.66, 0.17); hunterM.inner.add(e); } }
 const hunterBlob = blobList.length; blobList.push({ x: 0, z: 9999, r: 0.01 });
 const huntEl = document.createElement('div');
-huntEl.style.cssText = 'position:fixed;left:0;right:0;top:20%;text-align:center;pointer-events:none;z-index:6;font:900 30px sans-serif;color:#ff3b3b;text-shadow:0 0 12px #000,0 0 5px #000;opacity:0;transition:opacity .3s;padding:0 12px';
+huntEl.style.cssText = 'position:fixed;left:0;right:0;top:12%;text-align:center;pointer-events:none;z-index:6;font:900 18px sans-serif;color:#ff3b3b;text-shadow:0 0 12px #000,0 0 5px #000;opacity:0;transition:opacity .3s;padding:0 12px';
 huntEl.textContent = '🔴 ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!'; document.body.appendChild(huntEl);
 function hunterReset() { hunter.charge = 0; hunter.down = 0; hunter.on = false; hunter.stun = 0; hunter.lunge = 0; hunter.v = 0; hunterM.group.visible = false; huntEl.style.opacity = 0; blobList[hunterBlob].x = 0; blobList[hunterBlob].z = 9999; blobList[hunterBlob].r = 0.01; }
 function spawnHunter() {
   let best = GATES[0], bd = -1; for (const g of GATES) { const d = Math.hypot(g.ax - P.x, g.az - P.z); if (d > bd) { bd = d; best = g; } }
   hunter.on = true; hunter.x = best.ax; hunter.z = best.az; hunter.hd = Math.atan2(-best.ax, -best.az); hunter.v = 4; hunter.stun = 0; hunter.nextLunge = rnd(4, 7); hunter.lunge = 0;
-  huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; }, 3500); try { siren(); } catch (e) { }
+  huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; }, 2200); try { siren(); } catch (e) { }
 }
 function huntTarget() {
   let best = null, bd = 1e9;
@@ -1603,7 +1603,7 @@ function updateHunter(dt, t) {
   if (hunter.on && amHost && !hunter.down && elapsed >= HUNT_AT + HUNT_LEN) { game.huntDone = true; hunterReset(); floatText('Червоний хокеїст пішов 😮‍💨', P.x, P.z, '#9bff9b', 3); }
   if (hunter.down > 0 && amHost) { hunter.down -= dt; m.group.visible = true; m.group.position.set(hunter.x, 0, hunter.z); m.inner.rotation.x = -1.4; m.group.position.y = 0; if (hunter.down <= 0) { game.huntDone = true; hunterReset(); } return; }
   if (net.on && !amHost) {                                                // гість: беремо позицію хоста
-    const h = net.hunter; if (h && h.on) { if (!hunter.on) { hunter.on = true; hunter.x = h.x; hunter.z = h.z; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; }, 3500); try { siren(); } catch (e) { } }
+    const h = net.hunter; if (h && h.on) { if (!hunter.on) { hunter.on = true; hunter.x = h.x; hunter.z = h.z; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; }, 2200); try { siren(); } catch (e) { } }
       const k = Math.min(1, dt * 10); hunter.x += (h.x - hunter.x) * k; hunter.z += (h.z - hunter.z) * k; hunter.hd += wrapA(h.hd - hunter.hd) * k; hunter.stun = h.st ? 1 : 0; hunter.lunge = h.lg ? 1 : 0; hunter.v = h.v || 0; }
   } else if (hunter.on) {
     const tg = huntTarget(); hunter.nextLunge -= dt; if (hunter.charge > 0) hunter.charge -= dt; if (hunter.lunge > 0) hunter.lunge -= dt; if (hunter.stun > 0) hunter.stun -= dt;
@@ -1642,7 +1642,7 @@ function updateHunter(dt, t) {
 function pillarCrash() {
   hunter.charge = 0; hunter.down = 3; hunter.v = 0; game.slow = 1.0; addShake(0.9); sfx('fall'); spray(hunter.x, hunter.z, 0, 0, 30, 4);
   game.score += 450; floatText('💥 ВРІЗАВСЯ В КОЛОНУ! +450', hunter.x, hunter.z, '#ffd24a', 3.5); try { comboPop(Math.max(3, game.combo + 1)); game.combo = Math.min(8, game.combo + 1); game.comboT = 4; } catch (e) { }
-  huntEl.textContent = '💥 Червоний вибув!'; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; huntEl.textContent = '🔴 ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!'; }, 2200);
+  huntEl.textContent = '💥 Червоний вибув!'; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; huntEl.textContent = '🔴 ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!'; }, 1500);
 }
 // ---------- таблиця рекордів ----------
 const LB_KEY = 'cosmo_lb_v1', LB_M_OK = true;    // true — коли правила Firebase приймають поле m
