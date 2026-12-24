@@ -1759,11 +1759,15 @@ function swagaTex(big) { if (_swT[big]) return _swT[big]; const c = document.cre
 // кошечка на ковзанах (черепахова, пухнаста)
 function mkCat(lo) {
   const g = new THREE.Group(), b = new THREE.Group(); g.add(b); const S = lo ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial, mm = c => new S({ color: c });
-  const dark = mm(0x9a9ea6), brown = mm(0x777b84), cream = mm(0xf4f4f1), seg = lo ? 10 : 24;
+  const dark = mm(0x8c9098), brown = mm(0x70747c), cream = mm(0xf4f4f1), seg = lo ? 10 : 24;
   const sp = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, par = b) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg - 4), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
-  sp(0.2, dark, 0, 0.34, 0, 1, 0.9, 1.45); sp(0.09, brown, 0.08, 0.44, -0.08, 1.2, 0.6, 1.4); sp(0.08, cream, -0.1, 0.4, 0.1, 1, 0.7, 1.2); sp(0.07, brown, -0.06, 0.47, -0.18); sp(0.12, cream, 0, 0.3, 0.18, 1, 1, 0.9);
-  for (const [x, y, z, r] of [[0.15, 0.36, 0.05, 0.05], [-0.15, 0.32, -0.1, 0.055], [0.1, 0.48, 0.12, 0.04], [-0.04, 0.52, 0.02, 0.045], [0.16, 0.3, -0.18, 0.045], [-0.12, 0.44, -0.24, 0.04], [0.05, 0.4, -0.27, 0.035]]) sp(r, cream, x, y, z, 1, 0.7, 1.1);
-  for (const [x, y, z, r] of [[-0.16, 0.4, 0.08, 0.045], [0.13, 0.42, -0.2, 0.05], [0, 0.5, -0.12, 0.04]]) sp(r, brown, x, y, z, 1, 0.7, 1.1);
+  { // тіло: зверху попелясте, донизу світло-сіре й біле, плавний перехід
+    const gb = new THREE.SphereGeometry(0.2, seg + 8, seg), pa = gb.attributes.position, cols = [], cT = new THREE.Color(0x7c8088), cM = new THREE.Color(0xb4b8be), cB = new THREE.Color(0xf2f2f0), tc = new THREE.Color();
+    for (let k = 0; k < pa.count; k++) { const y = pa.getY(k) / 0.2, z = pa.getZ(k) / 0.2, n = Math.sin(pa.getX(k) * 40) * Math.sin(z * 9) * 0.06;
+      const h = Math.max(-1, Math.min(1, y + n - z * 0.15)); if (h > 0.15) tc.copy(cM).lerp(cT, Math.min(1, (h - 0.15) / 0.6)); else tc.copy(cB).lerp(cM, Math.max(0, (h + 0.55) / 0.7)); cols.push(tc.r, tc.g, tc.b); }
+    gb.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); const bm = new S({ color: 0xffffff, vertexColors: true, roughness: 0.9 });
+    const bd = new THREE.Mesh(gb, bm); bd.position.set(0, 0.34, 0); bd.scale.set(1, 0.9, 1.45); b.add(bd); }
+  sp(0.12, cream, 0, 0.3, 0.18, 1, 1, 0.9);
   const head = new THREE.Group(); head.position.set(0, 0.52, 0.27); b.add(head);
   sp(0.15, dark, 0, 0, 0, 1.05, 0.95, 0.95, head); sp(0.06, brown, 0.06, 0.07, 0.07, 1, 0.6, 0.6, head); sp(0.07, cream, 0, -0.06, 0.1, 1.1, 0.7, 0.8, head);
   for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.12, 4), dark); e.position.set(s * 0.08, 0.14, -0.01); e.rotation.z = -s * 0.25; head.add(e);
@@ -1771,7 +1775,7 @@ function mkCat(lo) {
     for (const k of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 4), mm(0xdddddd)); w.rotation.z = Math.PI / 2 + k * 0.12; w.position.set(s * 0.1, -0.04 + k * 0.012, 0.11); head.add(w); } }
   sp(0.016, mm(0x1a1010), 0, -0.02, 0.145, 1, 0.7, 0.7, head);
   const tail = new THREE.Group(); tail.position.set(0, 0.4, -0.26); b.add(tail);
-  for (let i = 0; i < 6; i++) sp(0.06 - i * 0.004, i % 2 ? brown : dark, 0, i * 0.055, -i * 0.03 + i * i * 0.008, 1, 1, 1, tail);
+  for (let i = 0; i < 14; i++) { const u = i / 13; sp(0.058 - u * 0.022, u > 0.8 ? brown : dark, 0, Math.sin(u * 1.6) * 0.34, -u * 0.12 + Math.pow(u, 2.2) * 0.2, 1, 1, 1, tail); }
   const legs = [];
   for (const [x, z] of [[-0.09, 0.15], [0.09, 0.15], [-0.09, -0.15], [0.09, -0.15]]) { const l = new THREE.Group(); l.position.set(x, 0.22, z); b.add(l);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.14, 8), z > 0 ? cream : dark); leg.position.y = -0.07; l.add(leg);
@@ -1875,7 +1879,6 @@ function wrBuildFigure() {
   const hs = SW ? -1 : LOOK.hair | 0;
   if (SW) { // волосся зачесане назад і спадає однією хвилею трохи нижче плечей
     const bk = add(new THREE.CapsuleGeometry(0.17, 0.34, 8, 22), hairM, 0, 2.2, -0.15, -0.18); bk.scale.set(1.2, 1, 0.48);
-    const tip = add(new THREE.CapsuleGeometry(0.13, 0.22, 8, 18), hairM, 0, 1.97, -0.33, -0.3); tip.scale.set(1.3, 1, 0.42);
     for (const s of [-1, 1]) { const sd = add(new THREE.CapsuleGeometry(0.07, 0.2, 6, 12), hairM, s * 0.16, 2.32, -0.1, -0.15, 0, s * 0.18); sd.scale.z = 0.6; } }
   const band = wrStd(br.accent === 0xd8262e ? 0xff6fb5 : 0xff6fb5);
   if (hs === 0) { add(new THREE.SphereGeometry(0.11, 20, 16), hairM, 0, 2.66, -0.12); add(new THREE.TorusGeometry(0.08, 0.018, 8, 20), band, 0, 2.6, -0.1, 1.1); }
