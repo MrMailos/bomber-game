@@ -884,9 +884,12 @@ function snowHit(s) { if (!s.snowMat) { s.snowMat = VMAT.clone(); s.snowMat.emis
 function snowTick(s, dt) { if (!(s.snow > 0)) return; s.snow -= dt / 3; if (Math.random() < dt * 8 * s.snow) spray(s.x, s.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), 1, 1.2, 0.5);
   if (s.snow <= 0) { s.snow = 0; for (const o of s.snowMeshes) o.material = VMAT; } else s.snowMat.emissive.setScalar(0.62 * Math.min(1, s.snow * 1.3)); }
 function updateSkaters(dt, t) {
+  if (!updateSkaters.marked) { updateSkaters.marked = true; skaters.forEach((s, i) => { s.qoff = !s.hockey && (i % 10 === 2 || i % 10 === 5 || i % 10 === 8); }); }
   for (const s of skaters) {
     snowTick(s, dt);
     if (s.hockey) { const off = game.free || game.quake; s.m.group.visible = !off; if (off) { s.x = 9999; s.z = 9999; continue; } }
+    if (game.quake && s.qoff) { s.m.group.visible = false; s.x = s.z = 9999; continue; }
+    else if (s.qoff && !s.hockey && !s.m.group.visible && !s.qs) s.m.group.visible = true;   // у челенджі людей на ~30% менше
     const qOn = game.quake && (QK.phase === 'split' || QK.phase === 'done') && !s.hockey && !s.free;
     if (!qOn && s.qs) { s.qs = null; s.fl = null; s.qy = 0; s.m.group.visible = true; }
     if (s.free) { freeMove(s, dt, t); }
@@ -2226,29 +2229,43 @@ function safePoint(f, m = 1.6) { const c = [[f.cx, f.cz]]; for (const v of f.cur
 
 // ---------- фігуристи на крижинах: катаються лише по льоду, перестрибують, тонуть разом із крижиною ----------
 function qRandIn(f) { for (let k = 0; k < 8; k++) { const v = f.cur[(Math.random() * f.cur.length) | 0], a = 0.15 + Math.random() * 0.6, x = f.cx + (v[0] - f.cx) * a, z = f.cz + (v[1] - f.cz) * a; if (inPoly(f.cur, x, z) && !nearPillar(x, z, 0.8)) return [x - f.cx, z - f.cz]; } return [0, 0]; }
-function qNeighbor(f) { const c = QK.floes.filter(o => o !== f && o.st === 'ok' && Math.hypot(o.cx - f.cx, o.cz - f.cz) < 16 && safePoint(o, 0.8)); return c.length ? c[(Math.random() * c.length) | 0] : null; }
+const qCount = f => { let n = 0; for (const o of skaters) if (o.fl === f && (o.qs === 'skate' || o.qs === 'edge' || o.qs === 'jump')) n++; return n; };   // скільки людей на крижині
+function qNeighbor(f) { const c = QK.floes.filter(o => o !== f && o.st === 'ok' && Math.hypot(o.cx - f.cx, o.cz - f.cz) < 26 && safePoint(o, 0.8)); if (!c.length) return null;
+  c.sort((a, b) => qCount(a) - qCount(b) + (Math.random() - 0.5)); return c[0]; }   // перевага — менш людній
+// край своєї крижини в бік сусідньої і точка приземлення одразу за щілиною
+function qEdge(f, nb, x, z) { const dx = nb.cx - x, dz = nb.cz - z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l; let ex = x, ez = z;
+  for (let t = 0; t < 30; t += 0.25) { const px = x + ux * t, pz = z + uz * t; if (!inPoly(f.cur, px, pz)) break; ex = px; ez = pz; }
+  ex -= ux * 0.5; ez -= uz * 0.5; let lx = ex, lz = ez, ok = false;
+  for (let t = 0.5; t < 14; t += 0.25) { const px = ex + ux * t, pz = ez + uz * t; if (inPoly(nb.cur, px, pz)) { lx = px + ux * 0.9; lz = pz + uz * 0.9; ok = inPoly(nb.cur, lx, lz) && !nearPillar(lx, lz, 0.6); if (!ok) { lx = px + ux * 0.4; lz = pz + uz * 0.4; ok = inPoly(nb.cur, lx, lz); } break; } }
+  return ok ? { ex, ez, lx, lz } : null; }
 function qRespawn(s) { // з'являється на крижині далеко від гравця (поза екраном)
   const ok = QK.floes.filter(f => f.st === 'ok' && safePoint(f, 0.8)); if (!ok.length) return false;
   let c = ok.filter(f => Math.hypot(f.cx - P.x, f.cz - P.z) > 20); if (!c.length) c = ok.slice().sort((a, b) => Math.hypot(b.cx - P.x, b.cz - P.z) - Math.hypot(a.cx - P.x, a.cz - P.z)).slice(0, 3);
-  const f = c[(Math.random() * c.length) | 0]; s.fl = f; [s.lx, s.lz] = qRandIn(f); s.tl = qRandIn(f); s.qs = 'skate'; s.qy = 0; s.m.group.visible = true; s.state = 'ok'; s.pose = 0; return true; }
+  c.sort((a, b) => qCount(a) - qCount(b) + (Math.random() - 0.5) * 0.5); const f = c[0]; s.fl = f; [s.lx, s.lz] = qRandIn(f); s.tl = qRandIn(f); s.qs = 'skate'; s.qy = 0; s.m.group.visible = true; s.state = 'ok'; s.pose = 0; return true; }
 function quakeSkater(s, dt) {
   if (!s.qs) { // старт: хто на льоду — прив'язується до своєї крижини
     let f = floeAt(s.x, s.z); if (!f) { let bd = 1e9; for (const o of QK.floes) { const d = (o.cx - s.x) ** 2 + (o.cz - s.z) ** 2; if (d < bd) { bd = d; f = o; } } }
     if (!f) return; s.fl = f; s.lx = s.x - f.cx; s.lz = s.z - f.cz; if (!inPoly(f.cur, s.x, s.z)) [s.lx, s.lz] = qRandIn(f); s.tl = qRandIn(f); s.qs = 'skate'; s.qy = 0; s.qv = 2.2 + Math.random() * 1.6; }
   const f = s.fl;
   if (s.qs === 'gone') { s.rt -= dt; if (s.rt <= 0 && !qRespawn(s)) s.rt = 1; s.x = s.z = 9999; return; }
-  if (s.qs === 'jump') { s.jt += dt / s.jd; const k = Math.min(1, s.jt), e = k * k * (3 - 2 * k), to = s.jf, tx = to.cx + s.tl[0], tz = to.cz + s.tl[1];
-    s.x = s.jx + (tx - s.jx) * e; s.z = s.jz + (tz - s.jz) * e; s.qy = Math.sin(Math.PI * k) * 1.3 + (to.g.position.y) * k;
-    if (k >= 1) { s.fl = to; s.lx = s.tl[0]; s.lz = s.tl[1]; s.tl = qRandIn(to); s.qs = to.st === 'ok' || to.st === 'crack' ? 'skate' : 'sink'; } return; }
+  if (s.qs === 'jump') { s.jt += dt / s.jd; const k = Math.min(1, s.jt), to = s.jf, tx = to.cx + s.jl[0], tz = to.cz + s.jl[1];
+    s.x = s.jx + (tx - s.jx) * k; s.z = s.jz + (tz - s.jz) * k; s.qy = Math.sin(Math.PI * k) * 0.75 + (to.g.position.y) * k;   // короткий стрибок через щілину, без зупинки
+    if (k >= 1) { s.fl = to; s.lx = s.jl[0]; s.lz = s.jl[1]; const a = Math.atan2(s.tx, s.tz); s.tl = qRandIn(to); s.qs = to.st === 'ok' || to.st === 'crack' ? 'skate' : 'sink'; spray(s.x, s.z, s.tx * 2, s.tz * 2, 3, 1.5); } return; }
+  if (s.qs === 'edge') { const to = s.jf; if (!walk(f) || to.st !== 'ok') { s.qs = 'skate'; s.tl = qRandIn(f); }
+    else { const dx = s.el[0] - s.lx, dz = s.el[1] - s.lz, d = Math.hypot(dx, dz), sp = Math.max(s.qv, 4.2), st = Math.min(d, sp * dt);
+      if (d > 0.05) { s.lx += dx / d * st; s.lz += dz / d * st; s.tx = dx / d; s.tz = dz / d; }
+      if (d < 0.25) { const e = qEdge(f, to, f.cx + s.lx, f.cz + s.lz); if (!e) { s.qs = 'skate'; s.tl = qRandIn(f); }
+        else { s.jx = f.cx + s.lx; s.jz = f.cz + s.lz; s.jl = [e.lx - to.cx, e.lz - to.cz]; const gap = Math.hypot(e.lx - s.jx, e.lz - s.jz); s.jd = Math.min(0.7, Math.max(0.32, gap / 8)); s.jt = 0; s.qs = 'jump';
+          const l = gap || 1; s.tx = (e.lx - s.jx) / l; s.tz = (e.lz - s.jz) / l; return; } } }
+    s.x = f.cx + s.lx; s.z = f.cz + s.lz; s.qy = f.g.position.y; return; }
   if (s.qs === 'sink' || f.st === 'sink' || f.st === 'under') { s.qs = 'sink'; s.qy = f.g.position.y - (f.st === 'under' ? 2 : 0) - 0.3 * (s.sk = (s.sk || 0) + dt);
     s.x = f.cx + s.lx; s.z = f.cz + s.lz; if (f.st === 'under' || s.qy < -1.3) { s.qs = 'gone'; s.sk = 0; s.rt = 1.5 + Math.random() * 2.5; s.m.group.visible = false; } return; }
   s.sk = 0;
   // крижина тріщить — тікає на сусідню
   const wantJump = f.st === 'crack' ? Math.random() < dt * 2.5 : false;
   if (s.state === 'ok') { const dx = s.tl[0] - s.lx, dz = s.tl[1] - s.lz, d = Math.hypot(dx, dz);
-    if (d < 0.3 || wantJump) { const nb = (wantJump || Math.random() < 0.3) ? qNeighbor(f) : null;
-      if (nb) { s.jf = nb; s.tl = qRandIn(nb); s.jx = f.cx + s.lx; s.jz = f.cz + s.lz; s.jt = 0; s.jd = Math.min(1.1, Math.max(0.55, Math.hypot(nb.cx + s.tl[0] - s.jx, nb.cz + s.tl[1] - s.jz) / 9)); s.qs = 'jump';
-        const tx = nb.cx + s.tl[0] - s.jx, tz = nb.cz + s.tl[1] - s.jz, l = Math.hypot(tx, tz) || 1; s.tx = tx / l; s.tz = tz / l; return; }
+    if (d < 0.3 || wantJump) { const nb = (wantJump || Math.random() < (qCount(f) > 2 ? 0.7 : 0.3)) ? qNeighbor(f) : null;
+      if (nb) { const e = qEdge(f, nb, f.cx + s.lx, f.cz + s.lz); if (e) { s.jf = nb; s.el = [e.ex - f.cx, e.ez - f.cz]; s.qs = 'edge'; return; } }   // спершу під'їхати до краю
       s.tl = qRandIn(f); }
     else { const st = Math.min(d, s.qv * dt); const nx = s.lx + dx / d * st, nz = s.lz + dz / d * st;
       if (inPoly(f.cur, f.cx + nx, f.cz + nz)) { s.lx = nx; s.lz = nz; s.tx = dx / d; s.tz = dz / d; } else s.tl = qRandIn(f); } }
