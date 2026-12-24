@@ -631,7 +631,7 @@ function showEnd() {
   if (RUN) { const sc = game.score, gold = Math.floor(sc / 12);
     overlayEl.innerHTML = `<div class="card"><h1>Браво! 👏</h1><canvas id="endCv" width="300" height="170" style="width:min(300px,80vw);display:block;margin:0 auto"></canvas><div class="stats">Рахунок: <b>${sc}</b> → <b style="color:#ffd24a">+${gold} 💰</b></div><div class="stats">Стрибків: <b>${game.jumps}</b> · Падінь: <b>${game.falls}</b></div><div class="stats small" id="runCnt">Повернення до міста через 5 с…</div><button class="big" id="runBack">↩ До міста</button></div>`;
     let left = 5; const tick = setInterval(() => { left--; const c = $('runCnt'); if (c) c.textContent = 'Повернення до міста через ' + left + ' с…'; if (left <= 0) { clearInterval(tick); runExit(sc); } }, 1000);
-    $('runBack').addEventListener('click', () => { clearInterval(tick); runExit(sc); }); sfx('end'); endAnim(sc >= 400); return; }
+    $('runBack').addEventListener('click', () => { clearInterval(tick); runExit(sc); }); sfx('end'); endFigure(sc >= 400) || endAnim(sc >= 400); return; }
   const WIN = game.score >= 800 || game.won; starHud.style.display = 'none';
   overlayEl.innerHTML = `<div class="card"><h1>${game.won ? 'Перемога! Усі зірки ⭐' : WIN ? 'Чемпіонка! 🏆' : 'Час вийшов!'}</h1><canvas id="endCv" width="300" height="170" style="width:min(300px,80vw);display:block;margin:0 auto"></canvas>
     <div class="stats">Рахунок: <b>${game.score}</b>${rec ? ' <span class="rec">· новий рекорд!</span>' : ''}</div>
@@ -646,7 +646,7 @@ function showEnd() {
   $('rndCode').addEventListener('click', () => { const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += abc[Math.floor(Math.random() * abc.length)]; inp.value = c; applyCode(); });
   $('shareBtn2').addEventListener('click', () => { applyCode(); copyText(shareLink(), $('shareBtn2'), '✓ Скопійовано'); });
   $('againBtn').addEventListener('click', () => { ac(); startRound(); });
-  sfx('end'); endAnim(WIN); onRoundEnd(); lbRender('lb', myNick(), game.score);
+  sfx('end'); endFigure(WIN) || endAnim(WIN); onRoundEnd(); lbRender('lb', myNick(), game.score);
 }
 function endAnim(win) {
   const cv = $('endCv'); if (!cv) return; const g = cv.getContext('2d'); const fw = []; let t0 = performance.now();
@@ -1928,6 +1928,31 @@ function wrPose(dt) {
     AR[1].rotation.z = 2.1 * env; AR[1].rotation.y = -0.5 * env;
   }
   if (t >= 1) { WR.anim = null; for (const q of [L[1], L[-1], LT[1], LT[-1], AR[1], AR[-1], H, U.skirt]) { q.rotation.set(0, 0, 0); } U.skirt.scale.set(1, 1, 1); U.skirt.position.y = 0; WR.fig.position.y = 0.36; }
+}
+// ================= Фінальний екран: фігуристка в поточному образі на п'єдесталі =================
+const ENDV = { r: null, raf: 0 };
+function endFigure(win) { try { return endFigure0(win); } catch (e) { const o = $('endCv'); if (o && o.style) o.style.display = ''; return false; } }
+function endFigure0(win) {
+  const old = $('endCv'); if (!old || !old.parentNode) return false;
+  try { if (!ENDV.r) { ENDV.r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); ENDV.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); ENDV.r.outputColorSpace = THREE.SRGBColorSpace; } } catch (e) { return false; }
+  const r = ENDV.r, cv = r.domElement; cv.style.cssText = 'width:min(300px,80vw);height:min(230px,60vw);display:block;margin:0 auto'; old.style.display = 'none'; old.parentNode.insertBefore(cv, old);
+  const w = Math.min(300, innerWidth * 0.8), h = Math.min(230, innerWidth * 0.6); r.setSize(w, h, false);
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 50); cam.position.set(0, 2.1, 7.2); cam.lookAt(0, 1.55, 0);
+  sc.add(new THREE.HemisphereLight(0xffeefc, 0x3a2050, 1.15)); const key = new THREE.SpotLight(0xffffff, 40, 20, 0.5, 0.6, 1.5); key.position.set(2.5, 6, 4); sc.add(key);
+  const rim = new THREE.PointLight(win ? 0xffd24a : 0x9bb0ff, 8, 10); rim.position.set(-2.5, 2.5, -2.5); sc.add(rim);
+  const ped = new THREE.Group(); const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.3, 48), wrStd(win ? 0xffd24a : 0xd8d4e4, { roughness: 0.25, metalness: win ? 0.6 : 0.1 })); base.position.y = 0.15; ped.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.97, 0.03, 10, 48), wrStd(0xf2c230, { roughness: 0.25, metalness: 0.9 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.3; ped.add(ring); sc.add(ped);
+  const fig = wrBuildFigure(); sc.add(fig); const U = fig.userData, hearts = [];
+  cancelAnimationFrame(ENDV.raf); const t0 = performance.now(); let last = t0;
+  const loop = now => { if (!cv.isConnected || game.mode === 'play') return; const t = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
+    fig.rotation.y = Math.sin(t * 0.6) * 0.5;
+    if (win) { const e = 0.5 + 0.5 * Math.sin(t * 2.2); for (const s of [-1, 1]) { U.arm[s].rotation.z = s * (1.0 + 0.5 * e); U.arm[s].rotation.y = -s * 0.3; }
+      U.head.rotation.x = -0.25; U.head.rotation.z = Math.sin(t * 3) * 0.15; fig.position.y = 0.36 + Math.max(0, Math.sin(t * 5)) * 0.12; U.skirt.rotation.y = Math.sin(t * 4) * 0.2;
+      if (Math.random() < dt * 4) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: [0xffd24a, 0xff6fcf, 0x9be0ff][Math.random() * 3 | 0] })); sp.scale.setScalar(0.12); sp.position.set(rnd(-1.2, 1.2), 3.2, rnd(-0.5, 0.5)); sp.userData.v = rnd(0.6, 1.2); sc.add(sp); hearts.push(sp); } }
+    else { U.head.rotation.x = 0.4; for (const s of [-1, 1]) { U.arm[s].rotation.z = -s * 0.95; U.arm[s].rotation.x = 0.15; } fig.position.y = 0.36; U.head.rotation.y = Math.sin(t * 1.2) * 0.25; }
+    for (let i = hearts.length - 1; i >= 0; i--) { const hh = hearts[i]; hh.position.y -= hh.userData.v * dt; hh.material.rotation += dt * 3; if (hh.position.y < 0.3) { sc.remove(hh); hearts.splice(i, 1); } }
+    r.render(sc, cam); ENDV.raf = requestAnimationFrame(loop); };
+  ENDV.raf = requestAnimationFrame(loop); return true;
 }
 
 // ================= Подія: лід розколюється на крижини =================
