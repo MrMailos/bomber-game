@@ -6,31 +6,42 @@ h1{text-align:center;margin:6px 0 4px;font-size:28px}p.s{text-align:center;margi
 .grid{max-width:520px;margin:0 auto;display:grid;gap:12px}
 a{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#3b2380,#1e1250);border:2px solid rgba(190,120,255,.5);border-radius:16px;padding:14px 16px;box-shadow:0 0 18px rgba(130,70,255,.25)}
 a:active{transform:scale(.98)}.e{font-size:34px;width:46px;text-align:center}.t{font-weight:700;font-size:20px}.d{font-size:14px;color:#cdd;margin-top:2px}
-button{display:block;margin:18px auto 0;font-size:19px;padding:12px 26px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#2f9e6a,#1b6a47);color:#fff;font-weight:700}#st{text-align:center;margin-top:10px;color:#9fe3bf;font-size:15px;min-height:20px}
+button{display:block;margin:0;font-size:19px;padding:12px 26px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:linear-gradient(#2f9e6a,#1b6a47);color:#fff;font-weight:700}#st{text-align:center;margin-top:10px;color:#9fe3bf;font-size:15px;min-height:20px}
 a{position:relative;overflow:hidden}a.locked{pointer-events:auto;cursor:default}a.locked::after{content:'IN DEVELOPMENT';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;letter-spacing:2px;font-size:16px;color:#fff;text-shadow:0 0 4px #000,0 0 8px #000;background:repeating-linear-gradient(-45deg,rgba(255,200,0,.88) 0 16px,rgba(20,20,20,.88) 16px 32px)}
-</style></head><body><h1>🎮 Мої ігри</h1><p class="s">Посилання не змінюється — ігри оновлюються самі</p>
+.top{max-width:520px;margin:6px auto 4px;display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}.tip{font-size:16px;font-weight:700;color:#ffd24a}#st{margin:6px 0 12px !important}
+.badge{position:absolute;right:8px;bottom:6px;background:#ff3d7f;color:#fff;font-size:12px;font-weight:800;padding:3px 8px;border-radius:10px;box-shadow:0 0 8px #ff3d7f;z-index:2}
+</style></head><body><h1>🎮 Мої ігри</h1><div class="top"><button id="upd">🔄 Оновити</button><div class="tip">👆 Оновіть перед тим, як заходити в гру</div></div><div id="st"></div>
 <div class="grid">
 <a href="cosmo2.html"><div class="e">⛸️</div><div><div class="t">Фігуристка: арена</div><div class="d">Забіг, мисливець, рекорди, гра разом</div></div></a>
 <a href="kyiv.html" data-lock="kyiv"><div class="e">⚡</div><div><div class="t">Енергофронт: Київ</div><div class="d">Тримай світло, воду й тепло 3 дні · телефон</div></div></a>
 <a href="knight_m.html" data-lock="knm"><div class="e">🗡️</div><div><div class="t">Лицар Вова: Підземелля 📱</div><div class="d">Рогалік — версія для телефона</div></div></a>
 <a href="knight.html" data-lock="knp"><div class="e">🗡️</div><div><div class="t">Лицар Вова: Підземелля 💻</div><div class="d">Рогалік — версія для комп’ютера</div></div></a>
-<a href="sharp.html"><div class="e">🔧</div><div><div class="t">Заточка ковзанів</div><div class="d">3 замовлення, іскри, заусенці, рекорди</div></div></a>
-<a href="konky.html"><div class="e">🏒</div><div><div class="t">Сортування ковзанів</div><div class="d">5 доріжок, кошики міняються</div></div></a>
-<a href="kovzany.html"><div class="e">🎨</div><div><div class="t">Ковзани олією</div><div class="d">Сортування в стилі живопису</div></div></a>
+<a href="sharp.html" data-lock="sharp"><div class="e">🔧</div><div><div class="t">Заточка ковзанів</div><div class="d">3 замовлення, іскри, заусенці, рекорди</div></div></a>
+<a href="konky.html" data-lock="konky"><div class="e">🏒</div><div><div class="t">Сортування ковзанів</div><div class="d">5 доріжок, кошики міняються</div></div></a>
+<a href="kovzany.html" data-lock="kovz"><div class="e">🎨</div><div><div class="t">Ковзани олією</div><div class="d">Сортування в стилі живопису</div></div></a>
 <a href="ball/index.html" data-lock="ball"><div class="e">⚽</div><div><div class="t">Мячик</div><div class="d">Катайся й збирай зірочки</div></div></a>
 <a href="vova.html" data-lock="vova"><div class="e">🧪</div><div><div class="t">Вова і колба</div><div class="d">Тапай, вибухай, збивай фігуриста</div></div></a>
 <a href="horror.html" data-lock="horror"><div class="e">👻</div><div><div class="t">Хорор на катку</div><div class="d">Тікай і не озирайся</div></div></a>
 <a href="shulyavska.html" data-lock="city"><div class="e">🏙️</div><div><div class="t">City Roam</div><div class="d">Прогулянка по місту в 3D</div></div></a>
 <a href="gps.html" data-lock="gps"><div class="e">🧭</div><div><div class="t">GPS-навігатор</div><div class="d">Карта та маршрути</div></div></a>
-<a href="kyivrun/index.html" style="border-color:#ffd24a"><div class="e">💡</div><div><div class="t">Світло і лід: Київ</div><div class="d">Окремий проєкт: Енергофронт + фігуристка + сортування · 10–15 хв</div></div></a>
-<a href="chaika.html" style="border-color:#ffb020"><div class="e">🕊</div><div><div class="t">Чайка на роликах</div><div class="d">Роллердром і окружна · тестова версія</div></div></a>
+<a href="kyivrun/index.html" data-lock="krun" style="border-color:#ffd24a"><div class="e">💡</div><div><div class="t">Світло і лід: Київ</div><div class="d">Окремий проєкт: Енергофронт + фігуристка + сортування · 10–15 хв</div></div></a>
+<a href="chaika.html" data-lock="chaika" style="border-color:#ffb020"><div class="e">🕊</div><div><div class="t">Чайка на роликах</div><div class="d">Роллердром і окружна · тестова версія</div></div></a>
 </div>
-<button id="upd">🔄 Оновити версії</button><div id="st"></div>
 <script>
+const MENU_V=1;
 const links=[...document.querySelectorAll('.grid a')], base=links.map(a=>a.getAttribute('href'));
-function stamp(){try{return localStorage.getItem('gv')||''}catch(e){return ''}}
-function apply(){const v=stamp();links.forEach((a,i)=>a.setAttribute('href',base[i]+(v?'?v='+v:'')))}
-apply();
+const st=document.getElementById('st');
+let VER={};
+const seen=b=>{try{return localStorage.getItem('gseen:'+b)||''}catch(e){return ''}}, setSeen=(b,v)=>{try{localStorage.setItem('gseen:'+b,v)}catch(e){}};
+function apply(){links.forEach((a,i)=>{const b=base[i],v=VER[b];a.setAttribute('href',b+(v?'?v='+v:''));let bd=a.querySelector('.badge');
+  const need=v&&seen(b)&&seen(b)!==v; if(need&&!bd){bd=document.createElement('span');bd.className='badge';bd.textContent='🆕 Потрібне оновлення';a.appendChild(bd);} if(!need&&bd)bd.remove();});}
+// перевірка версій: меню й ігри
+(async()=>{try{const r=await fetch('versions.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  if(j.menu>MENU_V){let f='';try{f=sessionStorage.getItem('menuReload')||''}catch(e){} if(f!==String(j.menu)){try{sessionStorage.setItem('menuReload',j.menu)}catch(e){} location.replace('games.html?m='+j.menu);return;}}
+  VER=j.files||{}; base.forEach(b=>{if(VER[b]&&!seen(b))setSeen(b,VER[b]);}); apply();
+  const n=document.querySelectorAll('.badge').length; st.textContent=n?'Є оновлення: '+n+' — натисни «Оновити»':'Усі ігри оновлені ✓';
+}catch(e){}})();
+links.forEach((a,i)=>a.addEventListener('click',()=>{const b=base[i];if(VER[b]&&!a.classList.contains('locked'))setSeen(b,VER[b]);}));
 const SEQ=[0,1,2,0,0];let pos=0,open=false;
 try{localStorage.removeItem('gopen')}catch(e){}
 const locked=links.filter(a=>a.dataset.lock);
@@ -43,10 +54,9 @@ locked.forEach(a=>a.addEventListener('click',e=>{
   if(pos===SEQ.length){open=true;pos=0;lock()}
 }));
 document.getElementById('upd').addEventListener('click',async()=>{
-  const st=document.getElementById('st'),v=Date.now();st.textContent='Оновлюю…';
-  try{localStorage.setItem('gv',v)}catch(e){}
-  apply();
-  let ok=0;await Promise.all(base.map(async b=>{try{const r=await fetch(b+'?v='+v,{cache:'reload'});if(r.ok)ok++}catch(e){}}));
-  st.textContent='Готово ✓ оновлено ігор: '+ok+' з '+base.length;
+  st.textContent='Оновлюю…';
+  try{const r=await fetch('versions.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();VER=j.files||{};if(j.menu>MENU_V){location.replace('games.html?m='+j.menu+'&t='+Date.now());return;}}catch(e){}
+  let ok=0;await Promise.all(base.map(async b=>{try{const r=await fetch(b+'?v='+(VER[b]||Date.now()),{cache:'reload'});if(r.ok){ok++;if(VER[b])setSeen(b,VER[b]);}}catch(e){}}));
+  apply(); st.textContent='Готово ✓ оновлено ігор: '+ok+' з '+base.length;
 });
 </script></body></html>
