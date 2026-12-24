@@ -2391,8 +2391,8 @@ if (window.__TUT) (() => {
   const h3 = mkHock(), h4m = mkHock();
   const pose = (m, sp, t, arms) => { const sw = Math.sin(t * 10) * Math.min(1, sp / 6) * 0.6; m.legL.rotation.x = sw; m.legR.rotation.x = -sw; m.armL.rotation.z = -(arms ?? 0.9); m.armR.rotation.z = arms ?? 0.9; };
   // --- смуга 4: справжній хокеїст
-  const H4 = { x: 17, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0 };
-  const h4reset = () => Object.assign(H4, { x: 17, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0 });
+  const H4 = { x: 17, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 };
+  const h4reset = () => Object.assign(H4, { x: 17, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0 });
   let T = 0, lastLane = -1;
   function tutTick(dt, t) {
     T += dt;
@@ -2429,8 +2429,10 @@ if (window.__TUT) (() => {
     // 4: справжній хокеїст — агриться лише коли ти в цій смузі
     { const m = h4m, inLane = lane === 3 && game.zone === 'arena';
       if (H4.down > 0) { H4.down -= dt; m.inner.rotation.x = -1.4; if (H4.down <= 0) h4reset(); }
+      else if (H4.back > 0) { H4.back -= dt; H4.v *= Math.exp(-4 * dt); H4.x += Math.sin(H4.hd) * H4.v * dt; H4.z += Math.cos(H4.hd) * H4.v * dt; H4.x = clamp(H4.x, 12.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); m.inner.rotation.x = -0.2;
+        if (H4.back <= 0) { spray(H4.x, H4.z, 0, 0, 10, 2); h4reset(); spray(H4.x, H4.z, 0, 0, 10, 2); } }   // промахнувся або збив — через секунду назад на старт
       else {
-        if (H4.charge > 0) H4.charge -= dt; if (H4.stun > 0) H4.stun -= dt;
+        if (H4.charge > 0) { H4.charge -= dt; if (H4.charge <= 0) H4.back = 1; } if (H4.stun > 0) H4.stun -= dt;
         const dx = P.x - H4.x, dz = P.z - H4.z, d = Math.hypot(dx, dz); let want = 0, aim = H4.hd;
         if (H4.charge > 0) want = 16;
         else if (inLane && H4.stun <= 0) { aim = Math.atan2(dx + P.vx * 0.3, dz + P.vz * 0.3); want = 7;
@@ -2441,8 +2443,8 @@ if (window.__TUT) (() => {
         for (const [px, pz] of tPil) if (Math.abs(H4.x - px) < PILLAR / 2 + 0.9 && Math.abs(H4.z - pz) < PILLAR / 2 + 0.9) {
           if (H4.charge > 0) { H4.charge = 0; H4.down = 3; H4.v = 0; addShake(0.8); sfx('fall'); spray(H4.x, H4.z, 0, 0, 30, 4); game.score += 450; floatText(RU ? '💥 Получилось! +450' : '💥 Вийшло! +450', H4.x, H4.z, '#ffd24a', 3); }
           else { const ux = H4.x - px, uz = H4.z - pz, ul = Math.hypot(ux, uz) || 1; H4.x = px + ux / ul * (PILLAR / 2 + 1); H4.z = pz + uz / ul * (PILLAR / 2 + 1); } }
-        if (H4.x < 12.8 || H4.x > AX - 0.8 || Math.abs(H4.z) > AZ - 0.8) { H4.x = clamp(H4.x, 12.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); if (H4.charge > 0) { H4.charge = 0; H4.stun = 1; } }
-        if (inLane && P.state === 'ok' && P.jumpT < 0 && P.inv <= 0 && H4.stun <= 0 && H4.charge <= 0 && d < 2.1) { fallPlayer(Math.hypot(P.vx, P.vz)); floatText(RU ? 'Сбил! Попробуй ещё' : 'Збив! Спробуй ще', P.x, P.z, '#ff4d4d'); P.vx = dx / (d || 1) * 8; P.vz = dz / (d || 1) * 8; H4.stun = 1.8; }
+        if (H4.x < 12.8 || H4.x > AX - 0.8 || Math.abs(H4.z) > AZ - 0.8) { H4.x = clamp(H4.x, 12.8, AX - 0.8); H4.z = clamp(H4.z, -AZ + 0.8, AZ - 0.8); if (H4.charge > 0) { H4.charge = 0; H4.back = 1; } }
+        if (inLane && P.state === 'ok' && P.jumpT < 0 && P.inv <= 0 && H4.stun <= 0 && H4.charge <= 0 && d < 2.1) { fallPlayer(Math.hypot(P.vx, P.vz)); floatText(RU ? 'Сбил! Попробуй ещё' : 'Збив! Спробуй ще', P.x, P.z, '#ff4d4d'); P.vx = dx / (d || 1) * 8; P.vz = dz / (d || 1) * 8; H4.back = 1; }
         m.inner.rotation.x = H4.stun > 0 ? -0.35 : H4.charge > 0 ? 0.5 : 0.2;
       }
       m.group.position.set(H4.x, 0, H4.z); m.group.rotation.y = H4.hd; pose(m, H4.down > 0 ? 0 : H4.v, t, 0.6);
