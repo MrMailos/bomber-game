@@ -1643,7 +1643,7 @@ function pillarCrash() {
   huntEl.textContent = '💥 Червоний вибув!'; huntEl.style.opacity = 1; setTimeout(() => { huntEl.style.opacity = 0; huntEl.textContent = '🔴 ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!'; }, 2200);
 }
 // ---------- таблиця рекордів ----------
-const LB_KEY = 'cosmo_lb_v1', LB_M_OK = false;   // true — коли правила Firebase приймають поле m
+const LB_KEY = 'cosmo_lb_v1', LB_M_OK = true;    // true — коли правила Firebase приймають поле m
 function lbLocalGet() { try { return JSON.parse(localStorage.getItem(LB_KEY) || '[]'); } catch (e) { return []; } }
 function lbLocalAdd(n, s, m) { const a = lbLocalGet(); a.push({ n, s, t: Date.now(), m }); a.sort((x, y) => y.s - x.s); try { localStorage.setItem(LB_KEY, JSON.stringify(a.slice(0, 60))); } catch (e) { } }
 async function lbSubmit(n, s, m) {
