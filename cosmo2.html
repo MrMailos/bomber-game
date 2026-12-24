@@ -475,7 +475,7 @@ function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
   const br = BRANDS[LOOK.brand] || BRANDS[0], aw = i === GOLD || i === FIRE, top = aw ? dressShade(c, 0.9) : DRESSES[LOOK.top ?? 3][1];
-  player = i === TEST ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x2b1a12, shirt: 0xeee2cf, skirt: 0x1f2740, pants: 0x1f2740, scale: 1.15, hs: -2, shorts: true, big: true, legC: 0x1f2740, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x1f2740, sleeve: true, glove: 0xf6d0b0 })
+  player = i === TEST ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x24150e, shirt: 0xc49a66, skirt: 0x141a2e, pants: 0x141a2e, scale: 1.15, hs: -2, shorts: true, big: true, legC: 0x141a2e, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x1f2740, sleeve: true, glove: 0xf6d0b0 })
     : i === SWAGA ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x3a2418, shirt: 0x16161a, skirt: 0x16161a, pants: 0x16161a, scale: 1.15, hs: -1, shorts: true, hood: 0x16161a, legC: 0x5a464a, chest: 0xd8263a, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x16161a, sleeve: true, glove: 0xf6d0b0 })
     : mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: aw ? 0xffffff : c, sleeve: true, glove: dressShade(c, 0.85) });
   if (i === GOLD) addWings(player); if (i === FIRE) addWings(player, true);
