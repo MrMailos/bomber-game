@@ -2137,4 +2137,15 @@ try {
   setInterval(() => { lb.style.display = (typeof game !== 'undefined' && game.mode === 'play') || (typeof WR !== 'undefined' && WR.open) || (typeof RUN !== 'undefined' && RUN) ? 'none' : 'flex'; }, 300);
 } catch (e) { }
 
+// ================= «Зараз грають»: відмітка для табло =================
+(() => {
+  if (!FB_URL) return; const id = 'p' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), st = Date.now(), url = FB_URL + '/live/' + id + '.json';
+  const ping = () => { if (document.hidden) return; try { fetch(url, { method: 'PUT', body: JSON.stringify({ n: String(myNick() || 'Гравець').slice(0, 30), g: RUN ? 'kyivrun' : 'cosmo', m: String(game.mode || ''), z: String(game.zone || ''), s: Math.floor(game.score || 0), st, t: Date.now() }) }).catch(() => { }); } catch (e) { } };
+  const bye = () => { try { fetch(url, { method: 'DELETE', keepalive: true }); } catch (e) { } };
+  try {
+  const t1 = setTimeout(ping, 1500), iv = setInterval(ping, 6000); for (const h of [t1, iv]) if (h && h.unref) h.unref();
+  addEventListener('pagehide', bye); document.addEventListener('visibilitychange', () => { if (document.hidden) bye(); else ping(); });
+  } catch (e) { }
+})();
+
 </script></body></html>

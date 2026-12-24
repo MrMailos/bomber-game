@@ -615,5 +615,10 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 showMenu(); requestAnimationFrame(frame);
+// «Зараз грають» — відмітка для табло
+(() => { const id = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36), st = Date.now(), url = FB + '/live/' + id + '.json';
+  const ping = () => { if (document.hidden) return; fetch(url, { method: 'PUT', body: JSON.stringify({ n: String(cleanNick(game.nick) || 'Гравець').slice(0, 30), g: 'chaika', m: String(game.mode), z: String(game.zone), s: Math.floor(game.score || 0), st, t: Date.now() }) }).catch(() => { }); };
+  const bye = () => { try { fetch(url, { method: 'DELETE', keepalive: true }); } catch (e) { } };
+  setTimeout(ping, 1500); setInterval(ping, 6000); addEventListener('pagehide', bye); document.addEventListener('visibilitychange', () => { if (document.hidden) bye(); else ping(); }); })();
 window.__dbg = { FLY, FLOCK, fallPlayer, addScore, game, P, cam, toRoad, toDrome, startTrans, PATH, pathAt, get OBJ() { return OBJ; }, get PEOPLE() { return PEOPLE; }, doJump, doDuck, laneMove };
 </script></body></html>

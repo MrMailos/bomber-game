@@ -18,12 +18,14 @@ h1{margin:0;font-size:30px;letter-spacing:1px}
 .n{color:var(--mut);font-weight:700}.nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc{font-weight:900;font-size:19px;font-variant-numeric:tabular-nums}.tm{color:var(--mut);font-size:13px;white-space:nowrap}
 .new{animation:fl 2.5s ease-out}@keyframes fl{0%{background:rgba(255,210,74,.75);transform:scale(1.03)}100%{background:transparent;transform:none}}
 .big{display:flex;gap:18px;flex-wrap:wrap;max-width:1240px;margin:0 auto 14px}.stat{background:var(--panel);border-radius:14px;padding:10px 16px;border:1px solid rgba(255,155,224,.25)}.stat b{display:block;font-size:30px;color:var(--gold);font-variant-numeric:tabular-nums}.stat span{color:var(--mut);font-size:14px}
+.nowg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}.pl{display:flex;align-items:center;gap:10px;background:rgba(46,224,106,.08);border:1px solid rgba(46,224,106,.35);border-radius:12px;padding:8px 10px}.pl .ic{font-size:24px}.pl .nm{font-size:17px}.pl .info{color:var(--mut);font-size:13px}.pl .sc{margin-left:auto}
 .empty{color:var(--mut);padding:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
 <div class="top"><h1>🏆 Табло рекордів</h1><div class="live" id="live"><span class="dot"></span><span id="liveT">Підключаюсь…</span></div></div>
 <div class="tabs" id="tabs"></div>
-<div class="big"><div class="stat"><b id="sToday">0</b><span>раундів сьогодні</span></div><div class="stat"><b id="sBest">0</b><span>рекорд дня</span></div><div class="stat"><b id="sOnline">0</b><span>зараз на спільній арені</span></div></div>
+<div class="big"><div class="stat"><b id="sToday">0</b><span>раундів сьогодні</span></div><div class="stat"><b id="sBest">0</b><span>рекорд дня</span></div><div class="stat"><b id="sPlaying">0</b><span>грають зараз</span></div><div class="stat"><b id="sOnline">0</b><span>на спільній арені</span></div></div>
+<div class="card" style="max-width:1240px;margin:0 auto 14px"><h2>🟢 Зараз грають <span id="liveN" style="color:#9bffb8"></span></h2><div id="now" class="nowg"></div></div>
 <div class="grid">
   <div class="card"><h2>⚡ Щойно зіграли</h2><div id="feed"></div></div>
   <div class="card"><h2>☀ Найкращі сьогодні</h2><div id="today"></div></div>
@@ -70,6 +72,20 @@ function connect() {
 // хто зараз на спільній арені
 let online = {};
 try { const pe = new EventSource(FB + '/arena/players.json'); const ph = e => { try { const m = JSON.parse(e.data); if (!m) return; if (m.path === '/') online = m.data || {}; else { const k = m.path.slice(1).split('/')[0]; if (m.data === null && m.path.split('/').length === 2) delete online[k]; else online[k] = online[k] || 1; } $('sOnline').textContent = Object.keys(online).length; } catch (x) { } }; pe.addEventListener('put', ph); pe.addEventListener('patch', ph); } catch (e) { }
+// хто зараз грає (будь-яка гра, навіть одиночна)
+const GI = { cosmo: '⛸', chaika: '🕊', kyivrun: '💡' }, GN = { cosmo: 'Фігуристка', chaika: 'Чайка', kyivrun: 'Світло і лід' };
+let live = {};
+function renderLive() { const now = Date.now(), act = Object.entries(live).filter(([k, o]) => o && o.t && now - o.t < 40000).map(([k, o]) => Object.assign({ k }, o)).sort((a, b) => (a.st || 0) - (b.st || 0));
+  $('sPlaying').textContent = act.length; $('liveN').textContent = act.length ? '· ' + act.length : '';
+  const st = o => o.m === 'play' ? (o.z && o.z !== 'arena' && o.z !== 'drome' ? 'забіг по колу' : 'у раунді') : o.m === 'end' ? 'дивиться результат' : o.m === 'sort' ? 'сортує ковзани' : 'у меню';
+  const dur = o => { const m = Math.floor((now - (o.st || now)) / 60000); return m < 1 ? 'щойно зайшов' : m + ' хв у грі'; };
+  $('now').innerHTML = act.length ? act.map(o => `<div class="pl"><span class="ic">${GI[o.g] || '🎮'}</span><div><div class="nm">${esc(o.n || 'Гравець')}</div><div class="info">${esc(GN[o.g] || '')} · ${st(o)} · ${dur(o)}</div></div>${o.m === 'play' ? `<span class="sc">${Number(o.s) || 0}</span>` : ''}</div>`).join('') : '<div class="empty">Зараз ніхто не грає</div>';
+  // прибираємо старі відмітки (вкладку закрили без прощання)
+  for (const [k, o] of Object.entries(live)) if (!o || !o.t || now - o.t > 600000) { delete live[k]; fetch(FB + '/live/' + k + '.json', { method: 'DELETE' }).catch(() => { }); } }
+try { const le = new EventSource(FB + '/live.json'); const lh = e => { try { const m = JSON.parse(e.data); if (!m) return; if (m.path === '/') live = m.data || {}; else { const parts = m.path.slice(1).split('/'), k = parts[0];
+    if (parts.length === 1) { if (m.data === null) delete live[k]; else live[k] = m.data; } else { live[k] = Object.assign({}, live[k] || {}); live[k][parts[1]] = m.data; } } renderLive(); } catch (x) { } };
+  le.addEventListener('put', lh); le.addEventListener('patch', e => { try { const m = JSON.parse(e.data); for (const k in m.data) lh({ data: JSON.stringify({ path: (m.path === '/' ? '' : m.path) + '/' + k, data: m.data[k] }) }); } catch (x) { } }); } catch (e) { }
+setInterval(renderLive, 5000);
 setInterval(render, 30000);
 connect();
 }
