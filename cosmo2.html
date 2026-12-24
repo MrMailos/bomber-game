@@ -223,16 +223,19 @@ function mkSkater(o) {
   const hk = o.kind === 'hockey', girl = o.kind === 'girl' || o.kind === 'player';
   const bw = hk ? 1.35 : 1;
   const body = [
-    B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
+    o.hood ? B(0.6, 0.74, 0.36, 0, 1.08, 0, o.shirt) : B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
     B(0.32, 0.34, 0.32, 0, 1.62, 0, o.skin),
     B(0.36, 0.13, 0.36, 0, 1.8, 0, o.hair), B(0.36, 0.32, 0.1, 0, 1.64, -0.19, o.hair)
   ];
-  if (girl) {
+  if (o.shorts) body.push(B(0.46, 0.2, 0.32, 0, 0.8, 0, o.skirt));
+  else if (girl) {
     body.push(Cy(0.18, o.kind === 'player' ? 0.7 : 0.5, 0.3, 14, 0, 0.82, 0, o.skirt));
     body.push(B(0.52, 0.1, 0.32, 0, 1.4, 0, o.skirt));
   } else body.push(B(0.46 * bw, 0.2, 0.3, 0, 0.85, 0, o.pants));
+  if (o.hood) body.push(B(0.42, 0.3, 0.16, 0, 1.56, -0.24, o.hood), B(0.16, 0.06, 0.01, 0.13, 1.3, 0.185, o.chest), B(0.36, 0.14, 0.01, 0, 1.2, -0.185, o.chest));
   if (o.kind === 'player') { const hs = o.hs || 0;
-    if (hs === 0) body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair));
+    if (hs === -1) body.push(B(0.08, 0.3, 0.14, -0.19, 1.58, 0.03, o.hair), B(0.08, 0.3, 0.14, 0.19, 1.58, 0.03, o.hair));
+    else if (hs === 0) body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair));
     else if (hs === 1) body.push(B(0.38, 0.62, 0.1, 0, 1.42, -0.2, o.hair), B(0.06, 0.42, 0.3, -0.19, 1.56, -0.04, o.hair), B(0.06, 0.42, 0.3, 0.19, 1.56, -0.04, o.hair));
     else if (hs === 2) body.push(B(0.14, 0.14, 0.12, 0, 1.78, -0.25, o.hair), B(0.12, 0.5, 0.12, 0, 1.5, -0.3, o.hair));
     else body.push(B(0.1, 0.12, 0.12, -0.24, 1.74, -0.06, o.hair), B(0.1, 0.12, 0.12, 0.24, 1.74, -0.06, o.hair), B(0.09, 0.4, 0.09, -0.27, 1.5, -0.08, o.hair), B(0.09, 0.4, 0.09, 0.27, 1.5, -0.08, o.hair));
@@ -240,7 +243,7 @@ function mkSkater(o) {
   if (hk) {
     body.push(B(0.42, 0.22, 0.42, 0, 1.8, 0, o.helmet), B(0.9, 0.18, 0.46, 0, 1.4, 0, o.shirt), B(0.4, 0.1, 0.44, 0, 1.15, 0, 0xf0f0f0));
   }
-  const leg = o.boot !== undefined ? [B(0.17, 0.62, 0.2, 0, -0.31, 0, 0xf2d8c8), B(0.2, 0.26, 0.22, 0, -0.6, 0, o.boot), B(0.2, 0.12, 0.32, 0, -0.69, 0.05, o.boot), B(0.21, 0.04, 0.23, 0, -0.47, 0, o.accent), B(0.06, 0.07, 0.48, 0, -0.79, 0.05, o.blade)] : [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
+  const leg = o.boot !== undefined ? [B(0.17, 0.62, 0.2, 0, -0.31, 0, o.legC || 0xf2d8c8), B(0.2, 0.26, 0.22, 0, -0.6, 0, o.boot), B(0.2, 0.12, 0.32, 0, -0.69, 0.05, o.boot), B(0.21, 0.04, 0.23, 0, -0.47, 0, o.accent), B(0.06, 0.07, 0.48, 0, -0.79, 0.05, o.blade)] : [B(0.17, 0.72, 0.2, 0, -0.36, 0, girl ? 0xf4e8f0 : o.pants), B(0.18, 0.14, 0.28, 0, -0.68, 0.03, 0x3a3038), B(0.06, 0.07, 0.46, 0, -0.78, 0.05, 0xaab4c0)];
   const arm = (sleeve) => [B(0.13, 0.6, 0.14, 0, -0.3, 0, hk || o.sleeve ? sleeve : o.skin), B(0.13, 0.14, 0.14, 0, -0.62, 0, o.glove || o.skin)];
   const armR = arm(o.shirt), armL = arm(o.shirt);
   if (hk) armR.push(B(0.05, 1.35, 0.06, 0.05, -0.75, 0.35, 0x8a6a3a, -0.95), B(0.05, 0.08, 0.32, 0.05, -1.3, 0.98, 0x222222));
@@ -391,7 +394,7 @@ const rr = (a, b) => a + SRR() * (b - a);
 const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
-const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418], ['Бірюзовий', 0x18b6b0], ['Смарагдовий', 0x1f8a4c], ['Бордовий', 0x7a1530]];
+const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418], ['Бірюзовий', 0x18b6b0], ['Смарагдовий', 0x1f8a4c], ['Бордовий', 0x7a1530], ['SWAGA', 0x16161a]];
 // --- роздягальня: ковзани (бренд × колір), фасон, зачіска ---
 const BRANDS = [{ n: 'Edea', blade: 0xd8dde6, accent: 0x1fb5c9 }, { n: 'Risport', blade: 0xe3c46a, accent: 0xd8262e }, { n: 'Jackson', blade: 0xb8c2d0, accent: 0x1b2f7a }];
 const BOOTC = [['Бежеві', 0xe3c9a3], ['Білі', 0xf7f7f9], ['Чорні', 0x18181c]];
@@ -399,9 +402,10 @@ const HAIRS = ['Гулька', 'Розпущене', 'Хвіст', 'Хвости
 const LOOK = { brand: 0, boot: 1, hair: 0, top: 3 };
 try { Object.assign(LOOK, JSON.parse(localStorage.getItem('cosmo_look') || '{}')); } catch (e) { }
 function saveLook() { try { localStorage.setItem('cosmo_look', JSON.stringify(LOOK)); } catch (e) { } }
-const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000; let goldOK = false, fireOK = false;
+const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000, SWAGA = 12, SWAGA_CODE = '2412'; let goldOK = false, fireOK = false;
+let swagaOK = false; try { swagaOK = localStorage.getItem('cosmo_swaga') === '1'; } catch (e) { }
 const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
-let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length) dressIdx = v; } catch (e) { }
+let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length && (v !== SWAGA || swagaOK)) dressIdx = v; } catch (e) { }
 let player;
 const stars = [];
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
@@ -470,7 +474,8 @@ function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
   const br = BRANDS[LOOK.brand] || BRANDS[0], aw = i === GOLD || i === FIRE, top = aw ? dressShade(c, 0.9) : DRESSES[LOOK.top ?? 3][1];
-  player = mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: aw ? 0xffffff : c, sleeve: true, glove: dressShade(c, 0.85) });
+  player = i === SWAGA ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x3a2418, shirt: 0x16161a, skirt: 0x16161a, pants: 0x16161a, scale: 1.15, hs: -1, shorts: true, hood: 0x16161a, legC: 0x2e252b, chest: 0xd8263a, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x16161a, sleeve: true, glove: 0xf6d0b0 })
+    : mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: aw ? 0xffffff : c, sleeve: true, glove: dressShade(c, 0.85) });
   if (i === GOLD) addWings(player); if (i === FIRE) addWings(player, true);
   scene.add(player.group);
   if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
@@ -909,7 +914,14 @@ function updateSkaters(dt, t) {
 }
 
 // ================= Поза фігуристки =================
+let _cat = null;
 function updatePlayerModel(dt, t) {
+  try { if (dressIdx === SWAGA) { if (!_cat) { _cat = mkCat(true); _cat.scale.setScalar(1.25); scene.add(_cat); _cat.position.copy(player.group.position); _cat.userData.a = 0; }
+      _cat.visible = true; const pp = player.group.position, sp = Math.hypot(P.vx, P.vz), C = _cat;
+      let tx, tz; if (sp > 1.5) { const k = 1.6 / sp; tx = pp.x - P.vx * k + Math.cos(t * 1.7) * 0.7; tz = pp.z - P.vz * k + Math.sin(t * 1.7) * 0.7; } else { C.userData.a += dt * 1.6; tx = pp.x + Math.cos(C.userData.a) * 1.4; tz = pp.z + Math.sin(C.userData.a) * 1.4; }
+      const dx = tx - C.position.x, dz = tz - C.position.z, d = Math.hypot(dx, dz); if (d > 12) { C.position.set(tx, 0, tz); } else { const f = Math.min(1, dt * 4); C.position.x += dx * f; C.position.z += dz * f; }
+      if (d > 0.05) { const ty = Math.atan2(dx, dz); let dy = ty - C.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); C.rotation.y += dy * Math.min(1, dt * 8); }
+      C.position.y = pp.y < 0 ? pp.y : 0; catAnim(C, t, d > 0.15); } else if (_cat) _cat.visible = false; } catch (e) { }
   const m = player, speed = Math.hypot(P.vx, P.vz);
   if (P.jumpT < 0 && (P.fat || 0) > 0) { P.fatRest = (P.fatRest || 0) + dt; if (P.fatRest > 1.7) { P.fatRest = 0; P.fat--; } }
   updateEnergy(t);
@@ -1639,7 +1651,7 @@ async function lbRender(elId, myName, myScore) {
   const el = $(elId); if (!el) return; const mode = LB_MODE; const { online, rows } = await lbTop(mode); if (!$(elId) || mode !== LB_MODE) return;
   let mine = false;
   const myN = String(game.nick || '').trim().toLowerCase(), own = r => myN && myN !== 'гравець' && String(r.n || '').trim().toLowerCase() === myN;
-  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` + (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>'  : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
+  el.innerHTML = `<div class="lbT">🏆 Таблиця рекордів${online ? ' (усі гравці)' : ' (на цьому пристрої)'}</div><div class="lbTabs"><span class="lbTab${mode === 'all' ? ' on' : ''}" data-m="all">За весь час</span><span class="lbTab${mode === 'day' ? ' on' : ''}" data-m="day">Сьогодні</span></div>` + (rows.length ? '<div class="lbScroll"><table class="lb">' + rows.map((r, i) => { const me = !mine && r.n === myName && r.s === myScore; if (me) mine = true; return `<tr class="${me ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td>${r.s}</td></tr>`; }).join('') + '</table></div>' : (mode === 'day' ? '<div class="small">Сьогодні ще ніхто не грав — будь першою!</div>' : '<div class="small">Поки що порожньо</div>'));
   if (el.querySelectorAll) el.querySelectorAll('.lbTab').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); if (LB_MODE === b.dataset.m) return; LB_MODE = b.dataset.m; lbRender(elId, myName, myScore); }));
 
 }
@@ -1736,10 +1748,44 @@ showMenu();
 const WR = { open: false, el: null, r: null, scene: null, cam: null, fig: null, rot: 0.4, drag: null, auto: true, raf: 0, aw: false };
 const REG_DRESS = [4, 0, 1, 5, 9, 10, 11, 6, 3, 2];
 function wrStd(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0 }, o || {})); }
+const _swT = {};
+function swagaTex(big) { if (_swT[big]) return _swT[big]; const c = document.createElement('canvas'); c.width = big ? 512 : 256; c.height = big ? 512 : 128; const x = c.getContext('2d');
+  const stitch = (txt, px, py, fs, rot) => { x.save(); x.translate(px, py); x.rotate(rot || 0); x.font = '900 ' + fs + 'px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = fs * 0.12; x.strokeStyle = '#7a0f1c'; x.strokeText(txt, 0, 0); x.fillStyle = '#ff3d5a'; x.fillText(txt, 0, 0);
+    x.setLineDash([3, 3]); x.lineWidth = 1.2; x.strokeStyle = 'rgba(255,200,210,.8)'; x.strokeText(txt, 0, 0); x.setLineDash([]); x.restore(); };
+  if (big) { // велика зірка-сніжинка в центрі + SWAGA навхрест
+    x.save(); x.translate(256, 256); x.fillStyle = '#c23ad0'; for (let i = 0; i < 8; i++) { x.rotate(Math.PI / 4); x.beginPath(); x.moveTo(0, 0); x.lineTo(-14, -50); x.lineTo(0, -64); x.lineTo(14, -50); x.closePath(); x.fill(); }
+    x.fillStyle = '#ffd24a'; x.beginPath(); x.arc(0, 0, 16, 0, 7); x.fill(); x.fillStyle = '#1f5fd0'; x.beginPath(); x.arc(0, 0, 9, 0, 7); x.fill(); x.restore();
+    stitch('S W A', 130, 256, 54); stitch('G A', 400, 256, 54); stitch('ICE', 256, 132, 46); stitch('GANG', 256, 392, 46);
+  } else stitch('SWAGA', 128, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return _swT[big] = t; }
+// кошечка на ковзанах (черепахова, пухнаста)
+function mkCat(lo) {
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); const S = lo ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial, mm = c => new S({ color: c });
+  const dark = mm(0x2b2422), brown = mm(0x7a4c2a), cream = mm(0xc9b08a), seg = lo ? 10 : 18;
+  const sp = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, par = b) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg - 4), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
+  sp(0.2, dark, 0, 0.34, 0, 1, 0.9, 1.45); sp(0.09, brown, 0.08, 0.44, -0.08, 1.2, 0.6, 1.4); sp(0.08, cream, -0.1, 0.4, 0.1, 1, 0.7, 1.2); sp(0.07, brown, -0.06, 0.47, -0.18);
+  const head = new THREE.Group(); head.position.set(0, 0.52, 0.27); b.add(head);
+  sp(0.15, dark, 0, 0, 0, 1.05, 0.95, 0.95, head); sp(0.06, brown, 0.06, 0.07, 0.07, 1, 0.6, 0.6, head); sp(0.07, cream, 0, -0.06, 0.1, 1.1, 0.7, 0.8, head);
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.12, 4), dark); e.position.set(s * 0.08, 0.14, -0.01); e.rotation.z = -s * 0.25; head.add(e);
+    const ey = sp(0.033, new S({ color: 0xc8e040, emissive: lo ? 0x000000 : 0x404800 }), s * 0.06, 0.02, 0.12, 1, 1.1, 0.6, head); sp(0.016, mm(0x111111), s * 0.06, 0.02, 0.137, 0.6, 1.2, 0.4, head);
+    for (const k of [-1, 1]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 4), mm(0xdddddd)); w.rotation.z = Math.PI / 2 + k * 0.12; w.position.set(s * 0.1, -0.04 + k * 0.012, 0.11); head.add(w); } }
+  sp(0.016, mm(0x1a1010), 0, -0.02, 0.145, 1, 0.7, 0.7, head);
+  const tail = new THREE.Group(); tail.position.set(0, 0.4, -0.26); b.add(tail);
+  for (let i = 0; i < 6; i++) sp(0.06 - i * 0.004, i % 2 ? brown : dark, 0, i * 0.055, -i * 0.03 + i * i * 0.008, 1, 1, 1, tail);
+  const legs = [];
+  for (const [x, z] of [[-0.09, 0.15], [0.09, 0.15], [-0.09, -0.15], [0.09, -0.15]]) { const l = new THREE.Group(); l.position.set(x, 0.22, z); b.add(l);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.14, 8), dark); leg.position.y = -0.07; l.add(leg);
+    const bt = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.1), mm(0xf6f2ea)); bt.position.set(0, -0.15, 0.01); l.add(bt);
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, 0.14), new S({ color: 0xc8d0da, metalness: lo ? 0 : 0.8, roughness: 0.3 })); bl.position.set(0, -0.19, 0.01); l.add(bl); legs.push(l); }
+  g.userData = { b, head, tail, legs }; return g;
+}
+function catAnim(cat, t, moving) { const U = cat.userData; U.tail.rotation.x = -0.3 + Math.sin(t * 3) * 0.25; U.tail.rotation.z = Math.sin(t * 2.2) * 0.3; U.head.rotation.y = Math.sin(t * 1.3) * 0.3;
+  U.legs.forEach((l, i) => l.rotation.x = moving ? Math.sin(t * 10 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5 : 0); U.b.position.y = moving ? Math.abs(Math.sin(t * 10)) * 0.02 : 0; }
 function wrBuildFigure() {
-  const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE;
-  const col = DRESSES[di][1], br = BRANDS[LOOK.brand] || BRANDS[0], boot = (BOOTC[LOOK.boot] || BOOTC[1])[1];
-  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(0xe0b85a, { roughness: 0.5 });
+  const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE, SW = di === SWAGA;
+  const col = DRESSES[di][1], br = SW ? { accent: 0xe8e2d8, blade: 0xc8d0da } : (BRANDS[LOOK.brand] || BRANDS[0]), boot = SW ? 0xf6f2ea : (BOOTC[LOOK.boot] || BOOTC[1])[1];
+  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = SW ? wrStd(0x2e252b, { roughness: 0.4, metalness: 0.05 }) : wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(SW ? 0x3a2418 : 0xe0b85a, { roughness: 0.5 });
+  const hoodM = wrStd(0x16161a, { roughness: 0.85 });
   const dressM = wrStd(col, { roughness: award ? 0.3 : 0.45, metalness: di === GOLD ? 0.55 : 0.05, side: THREE.DoubleSide });
   const topCol = award ? col : DRESSES[LOOK.top ?? 3][1], gloveM = wrStd(award ? dressShade(col, 0.8) : dressShade(col, 0.85), { roughness: 0.6 });
   const topM = wrStd(topCol, { roughness: 0.45, metalness: di === GOLD ? 0.55 : 0.05 });
@@ -1765,26 +1811,39 @@ function wrBuildFigure() {
   into(null);
   // спідниця з воланами
   U.skirt = piv(0, 0, 0); into(U.skirt, [0, 0, 0]);
+  if (SW) { add(new THREE.CylinderGeometry(0.27, 0.3, 0.22, 32), hoodM, 0, 1.27, 0).scale.z = 0.8; } else {
   const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.27 + t * t * 0.42 + (i === 10 ? 0.02 : 0), 1.55 - t * 0.42)); }
   const sk = add(new THREE.LatheGeometry(pts, 48), dressM, 0, 0, 0);
   const pa = sk.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x), k = (1.55 - y) / 0.42; pa.setY(i, y + Math.sin(a * 9) * 0.035 * k); } sk.geometry.computeVertexNormals();
   if (!award) { const pts2 = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pts2.push(new THREE.Vector2(0.3 + t * 0.36, 1.47 - t * 0.33)); } add(new THREE.LatheGeometry(pts2, 40), wrStd(dressShade(col, 1.25), { transparent: true, opacity: 0.55, side: THREE.DoubleSide }), 0, 0, 0); }
+  }
   into(null);
   // корпус
-  const tp = []; const prof = [[0.2, 1.5], [0.23, 1.6], [0.2, 1.75], [0.23, 1.92], [0.25, 2.02], [0.2, 2.1], [0.08, 2.14]]; for (const [r, y] of prof) tp.push(new THREE.Vector2(r, y));
-  const torso = add(new THREE.LatheGeometry(tp, 36), topM, 0, 0, 0); torso.scale.z = 0.72;
+  const tp = []; const prof = SW ? [[0.31, 1.36], [0.33, 1.48], [0.31, 1.7], [0.31, 1.9], [0.3, 2.02], [0.22, 2.1], [0.09, 2.15]] : [[0.2, 1.5], [0.23, 1.6], [0.2, 1.75], [0.23, 1.92], [0.25, 2.02], [0.2, 2.1], [0.08, 2.14]]; for (const [r, y] of prof) tp.push(new THREE.Vector2(r, y));
+  const torso = add(new THREE.LatheGeometry(tp, 36), SW ? hoodM : topM, 0, 0, 0); torso.scale.z = 0.72;
+  if (SW) { add(new THREE.TorusGeometry(0.305, 0.03, 8, 32), hoodM, 0, 1.37, 0, Math.PI / 2).scale.y = 0.72;
+    // капюшон
+    const hood = add(new THREE.SphereGeometry(0.27, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), hoodM, 0, 2.16, -0.12, -1.9); hood.scale.set(1.05, 0.95, 0.8);
+    add(new THREE.TorusGeometry(0.14, 0.03, 10, 24), hoodM, 0, 2.13, -0.03, Math.PI / 2 - 0.15);
+    // шнурки капюшона
+    for (const sx of [-0.06, 0.06]) add(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), wrStd(0xe8e2d8), sx, 2.0, 0.2);
+    // вишивка: груди й спина
+    const pr = (w, h, x, y, z, ry, big) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: swagaTex(big), transparent: true, roughness: 0.6, depthWrite: false })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); };
+    pr(0.18, 0.09, 0.1, 1.9, 0.226, 0.2, false); pr(0.5, 0.5, 0, 1.72, -0.228, Math.PI, true);
+  } else
   add(new THREE.TorusGeometry(0.205, 0.022, 8, 32), award ? wrStd(0xffffff, { metalness: 0.3, roughness: 0.3 }) : dressM, 0, 1.56, 0, Math.PI / 2).scale.y = 0.72;
   // стрази
   const gem = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbfe8ff, emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.4 }), gg = new THREE.SphereGeometry(0.014, 6, 6);
-  into(U.skirt, [0, 0, 0]); for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; add(gg, gem, Math.sin(a) * 0.67, 1.14, Math.cos(a) * 0.67); } into(null);
+  if (!SW) into(U.skirt, [0, 0, 0]); if (!SW) for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; add(gg, gem, Math.sin(a) * 0.67, 1.14, Math.cos(a) * 0.67); } into(null);
   // руки (друга позиція)
   for (const s of [-1, 1]) {
     U.arm[s] = piv(s * 0.22, 2.02, 0); into(U.arm[s], [s * 0.22, 2.02, 0]);
-    const up = add(new THREE.CapsuleGeometry(0.06, 0.34, 6, 12), topM, s * 0.38, 1.9, 0, 0, 0, s * 1.15);
-    const lo = add(new THREE.CapsuleGeometry(0.052, 0.3, 6, 12), topM, s * 0.67, 1.78, 0.02, 0, 0, s * 1.3);
-    add(new THREE.CylinderGeometry(0.056, 0.05, 0.07, 14), gloveM, s * 0.83, 1.745, 0.025, 0, 0, s * 1.3);
-    const hd = add(new THREE.SphereGeometry(0.058, 14, 12), gloveM, s * 0.89, 1.72, 0.03); hd.scale.set(1.15, 0.8, 0.75);
-    add(new THREE.CapsuleGeometry(0.016, 0.05, 4, 8), gloveM, s * 0.92, 1.72, 0.07, 0.4, 0, s * 1.2);
+    const slM = SW ? hoodM : topM, hM = SW ? skin : gloveM;
+    const up = add(new THREE.CapsuleGeometry(SW ? 0.085 : 0.06, 0.34, 6, 12), slM, s * 0.38, 1.9, 0, 0, 0, s * 1.15);
+    const lo = add(new THREE.CapsuleGeometry(SW ? 0.078 : 0.052, 0.32, 6, 12), slM, s * 0.67, 1.78, 0.02, 0, 0, s * 1.3);
+    add(new THREE.CylinderGeometry(SW ? 0.07 : 0.056, SW ? 0.066 : 0.05, 0.07, 14), SW ? hoodM : gloveM, s * 0.83, 1.745, 0.025, 0, 0, s * 1.3);
+    const hd = add(new THREE.SphereGeometry(0.058, 14, 12), hM, s * 0.89, 1.72, 0.03); hd.scale.set(1.15, 0.8, 0.75);
+    add(new THREE.CapsuleGeometry(0.016, 0.05, 4, 8), hM, s * 0.92, 1.72, 0.07, 0.4, 0, s * 1.2);
   }
   into(null);
   // шия й голова
@@ -1806,11 +1865,13 @@ function wrBuildFigure() {
   add(new THREE.SphereGeometry(0.013, 8, 8), wrStd(0xf0bfa0), 0, 2.385, 0.205);
   // волосся
   const cap = add(new THREE.SphereGeometry(0.215, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 2.44, -0.015); cap.scale.set(1.02, 1.14, 1.04); cap.rotation.x = -0.25;
-  const hs = LOOK.hair | 0, band = wrStd(br.accent === 0xd8262e ? 0xff6fb5 : 0xff6fb5);
+  const hs = SW ? -1 : LOOK.hair | 0;
+  if (SW) { for (const s of [-1, 1]) { const st = add(new THREE.CapsuleGeometry(0.06, 0.3, 6, 12), hairM, s * 0.19, 2.24, 0.03, 0.1, 0, s * 0.12); st.scale.z = 0.7; } add(new THREE.CapsuleGeometry(0.05, 0.12, 6, 10), hairM, 0.07, 2.56, 0.18, 1.2, 0, 0.6); }
+  const band = wrStd(br.accent === 0xd8262e ? 0xff6fb5 : 0xff6fb5);
   if (hs === 0) { add(new THREE.SphereGeometry(0.11, 20, 16), hairM, 0, 2.66, -0.12); add(new THREE.TorusGeometry(0.08, 0.018, 8, 20), band, 0, 2.6, -0.1, 1.1); }
   else if (hs === 1) { const lh = add(new THREE.CapsuleGeometry(0.17, 0.42, 8, 20), hairM, 0, 2.12, -0.12); lh.scale.set(1.15, 1, 0.55); for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(0.05, 0.38, 6, 10), hairM, s * 0.19, 2.2, 0.02, 0, 0, s * 0.08); }
   else if (hs === 2) { add(new THREE.TorusGeometry(0.04, 0.015, 8, 16), band, 0, 2.47, -0.22, 0.4); const pt = add(new THREE.CapsuleGeometry(0.065, 0.42, 8, 14), hairM, 0, 2.2, -0.27, -0.25); }
-  else { for (const s of [-1, 1]) { add(new THREE.TorusGeometry(0.035, 0.014, 8, 14), band, s * 0.21, 2.5, -0.06, 0, Math.PI / 2); add(new THREE.CapsuleGeometry(0.055, 0.3, 8, 12), hairM, s * 0.25, 2.32, -0.07, 0, 0, s * 0.18); } }
+  else if (hs === 3) { for (const s of [-1, 1]) { add(new THREE.TorusGeometry(0.035, 0.014, 8, 14), band, s * 0.21, 2.5, -0.06, 0, Math.PI / 2); add(new THREE.CapsuleGeometry(0.055, 0.3, 8, 12), hairM, s * 0.25, 2.32, -0.07, 0, 0, s * 0.18); } }
   into(null);
   // нагороди
   if (award) {
@@ -1846,7 +1907,8 @@ function wrInit() {
   addEventListener('resize', () => WR.open && wrSize());
 }
 function wrSize() { const v = $('wrView'); if (!WR.r || !v) return; const w = v.clientWidth, h = v.clientHeight; WR.r.setSize(w, h, false); WR.cam.aspect = w / Math.max(1, h); WR.cam.updateProjectionMatrix(); const d = WR.cam.aspect < 0.8 ? 7.4 : 6.6; WR.cam.position.set(0, 2.0, d); WR.cam.lookAt(0, 1.62, 0); }
-function wrRefresh() { if (!WR.scene) return; if (WR.fig) WR.scene.remove(WR.fig); WR.fig = wrBuildFigure(); WR.scene.add(WR.fig); }
+function wrRefresh() { if (!WR.scene) return; if (WR.fig) WR.scene.remove(WR.fig); WR.fig = wrBuildFigure(); WR.scene.add(WR.fig);
+  if (dressIdx === SWAGA && !WR.cat) { WR.cat = mkCat(false); WR.cat.scale.setScalar(0.72); WR.scene.add(WR.cat); } if (WR.cat) WR.cat.visible = dressIdx === SWAGA; }
 function wrPanel() {
   const p = $('wrPanel'); const hx = c => '#' + c.toString(16).padStart(6, '0'), di = dressIdx, award = di === GOLD || di === FIRE;
   const chip = (on, html, attr, extra) => `<button class="wrC${on ? ' on' : ''}${extra || ''}" ${attr}>${html}</button>`;
@@ -1855,8 +1917,10 @@ function wrPanel() {
     p.innerHTML = `<h2>🏅 Нагороди</h2>
     <div class="wrAwd${goldOK ? '' : ' lock'}${di === GOLD ? ' on' : ''}" data-aw="${GOLD}"><span class="dot gold${goldOK ? '' : ' lock'}"></span><div><b>Золоте плаття з крильцями</b><br><small>${goldOK ? (di === GOLD ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒 Нагорода за 20 000 очок'}</small></div></div>
     <div class="wrAwd${fireOK ? '' : ' lock'}${di === FIRE ? ' on' : ''}" data-aw="${FIRE}"><span class="dot fire${fireOK ? '' : ' lock'}"></span><div><b>Чорний вогонь</b><br><small>${fireOK ? (di === FIRE ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒'}</small></div></div>
-    ${award ? '<button class="wrC" id="wrTake">↩ Зняти нагороду</button>' : ''}<div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
-    p.querySelectorAll('[data-aw]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.aw; if ((i === GOLD && !goldOK) || (i === FIRE && !fireOK)) return; wantGold = i === GOLD; wantFire = i === FIRE; applyDress(i); wrAnim('dress'); wrRefresh(); wrPanel(); }));
+    <div class="wrAwd${swagaOK ? '' : ' lock'}${di === SWAGA ? ' on' : ''}" data-aw="${SWAGA}"><span class="dot" style="background:#16161a;border:2px solid #ff3d5a"></span><div><b>SWAGA</b> 🐈<br><small>${swagaOK ? (di === SWAGA ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒 Відкривається кодом'}</small>${swagaOK ? '' : '<div style="margin-top:6px;display:flex;gap:6px"><input id="swCode" inputmode="numeric" maxlength="8" placeholder="Код" style="width:90px;font-size:16px;text-align:center;border-radius:8px;border:1px solid #ff9be0;background:#120a24;color:#fff;padding:4px"><button class="wrC" id="swGo" style="padding:4px 10px">OK</button></div>'}</div></div>
+    ${award || di === SWAGA ? '<button class="wrC" id="wrTake">↩ Зняти нагороду</button>' : ''}<div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
+    const sc = $('swCode'); if (sc) { sc.addEventListener('click', e => e.stopPropagation()); sc.addEventListener('keydown', e => e.stopPropagation()); $('swGo').addEventListener('click', e => { e.stopPropagation(); if (sc.value.trim() === SWAGA_CODE) { swagaOK = true; try { localStorage.setItem('cosmo_swaga', '1'); } catch (x) { } wantGold = wantFire = false; applyDress(SWAGA); wrRefresh(); wrAnim('dress'); wrPanel(); } else { sc.value = ''; sc.placeholder = '✖ Ні'; sc.style.borderColor = '#ff4a4a'; } }); }
+    p.querySelectorAll('[data-aw]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.aw; if ((i === GOLD && !goldOK) || (i === FIRE && !fireOK) || (i === SWAGA && !swagaOK)) return; wantGold = i === GOLD; wantFire = i === FIRE; applyDress(i); wrAnim('dress'); wrRefresh(); wrPanel(); }));
     if ($('wrTake')) $('wrTake').addEventListener('click', () => { wantGold = wantFire = false; applyDress(LOOK.lastDress ?? 4); wrRefresh(); wrPanel(); });
   } else {
     const br = BRANDS[LOOK.brand] || BRANDS[0];
@@ -1882,7 +1946,8 @@ function wrPanel() {
 function openWardrobe() {
   wrInit(); WR.open = true; WR.aw = false; WR.el.style.display = 'flex'; overlayEl.style.display = 'none'; checkGold().then(() => { if (WR.open) { wrRefresh(); wrPanel(); } }).catch(() => { });
   wrRefresh(); wrPanel(); requestAnimationFrame(() => { wrSize(); }); let last = performance.now();
-  const loop = now => { if (!WR.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; wrPose(dt); if (WR.fig) WR.fig.rotation.y = WR.rot + (WR.spin || 0); if (WR.ped) WR.ped.rotation.y = WR.rot * 0.3;
+  const loop = now => { if (!WR.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; wrPose(dt); if (WR.fig) WR.fig.rotation.y = WR.rot + (WR.spin || 0);
+    if (WR.cat && WR.cat.visible) { WR.ca = (WR.ca || 0) + dt * 0.9; const a = WR.ca, r = 0.78; WR.cat.position.set(Math.cos(a) * r, 0.31, Math.sin(a) * r); WR.cat.rotation.y = -a; catAnim(WR.cat, now / 1000, true); } if (WR.ped) WR.ped.rotation.y = WR.rot * 0.3;
     if (WR.r) WR.r.render(WR.scene, WR.cam); WR.raf = requestAnimationFrame(loop); };
   cancelAnimationFrame(WR.raf); WR.raf = requestAnimationFrame(loop);
 }
@@ -2109,6 +2174,7 @@ const EN = [
   ['Обережно: після 3 стрибків поспіль фігуристка втомлюється', 'Careful: after 3 jumps in a row the skater gets tired'], ['Повернення до міста через', 'Back to the city in'], ['До міста', 'To the city'],
   ['крути фігуристку пальцем', 'spin the skater with your finger'], ['Нагороди', 'Awards'], ['Ковзани', 'Skates'], ['Одяг', 'Clothes'], ['Зачіска', 'Hairstyle'], ['Готово', 'Done'],
   ['зараз нагорода — обери колір, щоб зняти', 'award on — pick a colour to take it off'], ['Спідничка', 'Skirt'], ['Топ', 'Top'],
+  ['Відкривається кодом', 'Unlocked with a code'], ['✖ Ні', '✖ Nope'], ['Код', 'Code'],
   ['Золоте плаття з крильцями', 'Golden dress with wings'], ['Золотий з крильцями', 'Golden with wings'], ['Чорний вогонь', 'Black fire'], ['Вдягнуто', 'Wearing'], ['Торкнись, щоб вдягти', 'Tap to wear'], ['Нагорода за 20 000 очок', 'Award for 20 000 points'], ['Зняти нагороду', 'Take off award'],
   ['Бежеві', 'Beige'], ['бежеві', 'beige'], ['білі', 'white'], ['чорні', 'black'], ['Білі', 'White'], ['Чорні', 'Black'], ['Гулька', 'Bun'], ['Розпущене', 'Hair down'], ['Хвостики', 'Pigtails'], ['Хвіст', 'Ponytail'],
   ['Червоний', 'Red'], ['Синій', 'Blue'], ['Чорний', 'Black'], ['Білий', 'White'], ['Рожевий', 'Pink'], ['Фіолетовий', 'Purple'], ['Жовтий', 'Yellow'], ['Бірюзовий', 'Turquoise'], ['Смарагдовий', 'Emerald'], ['Бордовий', 'Burgundy'],
