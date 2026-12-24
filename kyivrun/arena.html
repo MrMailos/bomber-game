@@ -223,7 +223,7 @@ function mkSkater(o) {
   const hk = o.kind === 'hockey', girl = o.kind === 'girl' || o.kind === 'player';
   const bw = hk ? 1.35 : 1;
   const body = [
-    o.hood ? B(0.6, 0.74, 0.36, 0, 1.08, 0, o.shirt) : B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
+    (o.hood || o.big) ? B(0.6, 0.74, 0.36, 0, 1.08, 0, o.shirt) : B(0.5 * bw, 0.62, hk ? 0.42 : 0.3, 0, 1.12, 0, o.shirt),
     B(0.32, 0.34, 0.32, 0, 1.62, 0, o.skin),
     B(0.36, 0.13, 0.36, 0, 1.8, 0, o.hair), B(0.36, 0.32, 0.1, 0, 1.64, -0.19, o.hair)
   ];
@@ -234,7 +234,8 @@ function mkSkater(o) {
   } else body.push(B(0.46 * bw, 0.2, 0.3, 0, 0.85, 0, o.pants));
   if (o.hood) body.push(B(0.42, 0.3, 0.16, 0, 1.56, -0.24, o.hood), B(0.16, 0.06, 0.01, 0.13, 1.3, 0.185, o.chest), B(0.36, 0.14, 0.01, 0, 1.2, -0.185, o.chest));
   if (o.kind === 'player') { const hs = o.hs || 0;
-    if (hs === -1) body.push(B(0.34, 0.42, 0.1, 0, 1.6, -0.2, o.hair));
+    if (hs === -2) body.push(B(0.46, 0.56, 0.16, 0, 1.56, -0.16, o.hair), B(0.1, 0.42, 0.16, -0.22, 1.6, 0.02, o.hair), B(0.1, 0.42, 0.16, 0.22, 1.6, 0.02, o.hair));
+    else if (hs === -1) body.push(B(0.34, 0.42, 0.1, 0, 1.6, -0.2, o.hair));
     else if (hs === 0) body.push(B(0.16, 0.16, 0.16, 0, 1.96, -0.05, o.hair));
     else if (hs === 1) body.push(B(0.38, 0.62, 0.1, 0, 1.42, -0.2, o.hair), B(0.06, 0.42, 0.3, -0.19, 1.56, -0.04, o.hair), B(0.06, 0.42, 0.3, 0.19, 1.56, -0.04, o.hair));
     else if (hs === 2) body.push(B(0.14, 0.14, 0.12, 0, 1.78, -0.25, o.hair), B(0.12, 0.5, 0.12, 0, 1.5, -0.3, o.hair));
@@ -394,7 +395,7 @@ const rr = (a, b) => a + SRR() * (b - a);
 const rri = (a, b) => Math.floor(rr(a, b + 1));
 
 // ================= Фігуристка (гравець) =================
-const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418], ['Бірюзовий', 0x18b6b0], ['Смарагдовий', 0x1f8a4c], ['Бордовий', 0x7a1530], ['SWAGA', 0x16161a]];
+const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Чорний', 0x1a1a1f], ['Білий', 0xf4f4f8], ['Рожевий', 0xff6fb5], ['Фіолетовий', 0x8e44d8], ['Жовтий', 0xf7d51d], ['Золотий з крильцями', 0xf2c230], ['Чорний вогонь', 0x1c1418], ['Бірюзовий', 0x18b6b0], ['Смарагдовий', 0x1f8a4c], ['Бордовий', 0x7a1530], ['SWAGA', 0x16161a], ['Куперен', 0xeee2cf]];
 // --- роздягальня: ковзани (бренд × колір), фасон, зачіска ---
 const BRANDS = [{ n: 'Edea', blade: 0xd8dde6, accent: 0x1fb5c9 }, { n: 'Risport', blade: 0xe3c46a, accent: 0xd8262e }, { n: 'Jackson', blade: 0xb8c2d0, accent: 0x1b2f7a }];
 const BOOTC = [['Бежеві', 0xe3c9a3], ['Білі', 0xf7f7f9], ['Чорні', 0x18181c]];
@@ -402,10 +403,10 @@ const HAIRS = ['Гулька', 'Розпущене', 'Хвіст', 'Хвости
 const LOOK = { brand: 0, boot: 1, hair: 0, top: 3 };
 try { Object.assign(LOOK, JSON.parse(localStorage.getItem('cosmo_look') || '{}')); } catch (e) { }
 function saveLook() { try { localStorage.setItem('cosmo_look', JSON.stringify(LOOK)); } catch (e) { } }
-const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000, SWAGA = 12, SWAGA_CODE = '6767'; let goldOK = false, fireOK = false;
-let swagaOK = false; try { swagaOK = localStorage.getItem('cosmo_swaga') === '1'; } catch (e) { }
+const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000, SWAGA = 12, SWAGA_CODE = '6767', TEST = 13, TEST_CODE = '67'; let goldOK = false, fireOK = false;
+let swagaOK = false, testOK = false; try { swagaOK = localStorage.getItem('cosmo_swaga') === '1'; testOK = localStorage.getItem('cosmo_test') === '1'; } catch (e) { }
 const dressShade = (h, k) => { const r = Math.min(255, Math.round(((h >> 16) & 255) * k)), g = Math.min(255, Math.round(((h >> 8) & 255) * k)), b = Math.min(255, Math.round((h & 255) * k)); return (r << 16) | (g << 8) | b; };
-let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length && (v !== SWAGA || swagaOK)) dressIdx = v; } catch (e) { }
+let dressIdx = 4, wantGold = false, wantFire = false; try { const v = parseInt(localStorage.getItem('cosmo_dress')); if (v === GOLD) wantGold = true; else if (v === FIRE) wantFire = true; else if (v >= 0 && v < DRESSES.length && (v !== SWAGA || swagaOK) && (v !== TEST || testOK)) dressIdx = v; } catch (e) { }
 let player;
 const stars = [];
 const starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
@@ -474,7 +475,8 @@ function applyDress(i) {
   dressIdx = i; try { localStorage.setItem('cosmo_dress', i); } catch (e) { }
   const c = DRESSES[i][1], old = player;
   const br = BRANDS[LOOK.brand] || BRANDS[0], aw = i === GOLD || i === FIRE, top = aw ? dressShade(c, 0.9) : DRESSES[LOOK.top ?? 3][1];
-  player = i === SWAGA ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x3a2418, shirt: 0x16161a, skirt: 0x16161a, pants: 0x16161a, scale: 1.15, hs: -1, shorts: true, hood: 0x16161a, legC: 0x5a464a, chest: 0xd8263a, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x16161a, sleeve: true, glove: 0xf6d0b0 })
+  player = i === TEST ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x2b1a12, shirt: 0xeee2cf, skirt: 0x1f2740, pants: 0x1f2740, scale: 1.15, hs: -2, shorts: true, big: true, legC: 0x1f2740, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x1f2740, sleeve: true, glove: 0xf6d0b0 })
+    : i === SWAGA ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x3a2418, shirt: 0x16161a, skirt: 0x16161a, pants: 0x16161a, scale: 1.15, hs: -1, shorts: true, hood: 0x16161a, legC: 0x5a464a, chest: 0xd8263a, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x16161a, sleeve: true, glove: 0xf6d0b0 })
     : mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: aw ? 0xffffff : c, sleeve: true, glove: dressShade(c, 0.85) });
   if (i === GOLD) addWings(player); if (i === FIRE) addWings(player, true);
   scene.add(player.group);
@@ -914,9 +916,10 @@ function updateSkaters(dt, t) {
 }
 
 // ================= Поза фігуристки =================
-let _cat = null;
+let _cat = null, _petK = null;
 function updatePlayerModel(dt, t) {
-  try { if (dressIdx === SWAGA) { if (!_cat) { _cat = mkCat(true); _cat.scale.setScalar(1.25); scene.add(_cat); _cat.position.copy(player.group.position); _cat.userData.a = 0; }
+  try { const pk = dressIdx === SWAGA ? 'cat' : dressIdx === TEST ? 'dog' : null; if (pk !== _petK && _cat) { scene.remove(_cat); _cat = null; } _petK = pk;
+    if (pk) { if (!_cat) { _cat = pk === 'dog' ? mkDog(true) : mkCat(true); _cat.scale.setScalar(1.25); scene.add(_cat); _cat.position.copy(player.group.position); _cat.userData.a = 0; }
       _cat.visible = true; const pp = player.group.position, sp = Math.hypot(P.vx, P.vz), C = _cat;
       let tx, tz; if (sp > 1.5) { const k = 1.6 / sp; tx = pp.x - P.vx * k + Math.cos(t * 1.7) * 0.7; tz = pp.z - P.vz * k + Math.sin(t * 1.7) * 0.7; } else { C.userData.a += dt * 1.6; tx = pp.x + Math.cos(C.userData.a) * 1.4; tz = pp.z + Math.sin(C.userData.a) * 1.4; }
       const dx = tx - C.position.x, dz = tz - C.position.z, d = Math.hypot(dx, dz); if (d > 12) { C.position.set(tx, 0, tz); } else { const f = Math.min(1, dt * 4); C.position.x += dx * f; C.position.z += dz * f; }
@@ -1783,16 +1786,39 @@ function mkCat(lo) {
     const bl = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, 0.14), new S({ color: 0xc8d0da, metalness: lo ? 0 : 0.8, roughness: 0.3 })); bl.position.set(0, -0.19, 0.01); l.add(bl); legs.push(l); }
   g.userData = { b, head, tail, legs }; return g;
 }
-function catAnim(cat, t, moving) { const U = cat.userData; U.tail.rotation.x = -0.3 + Math.sin(t * 3) * 0.25; U.tail.rotation.z = Math.sin(t * 2.2) * 0.3; U.head.rotation.y = Math.sin(t * 1.3) * 0.3;
+function mkDog(lo) {
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); const S = lo ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial, mm = c => new S({ color: c });
+  const fur = mm(0xe6c99a), white = mm(0xfbf6ee), ear = mm(0x9a6638), seg = lo ? 10 : 22;
+  const sp = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, par = b) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg - 4), m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); par.add(o); return o; };
+  { const gb = new THREE.SphereGeometry(0.19, seg + 6, seg), pa = gb.attributes.position, cols = [], cT = new THREE.Color(0xd9b67e), cB = new THREE.Color(0xfbf6ee), tc = new THREE.Color();
+    for (let k = 0; k < pa.count; k++) { const h = pa.getY(k) / 0.19; tc.copy(cB).lerp(cT, Math.max(0, Math.min(1, (h + 0.1) / 0.7))); cols.push(tc.r, tc.g, tc.b); }
+    gb.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); const bd = new THREE.Mesh(gb, new S({ color: 0xffffff, vertexColors: true })); bd.position.set(0, 0.34, 0); bd.scale.set(1, 0.92, 1.35); b.add(bd); }
+  sp(0.11, white, 0, 0.32, 0.17, 1, 1.05, 0.85);
+  const head = new THREE.Group(); head.position.set(0, 0.55, 0.26); b.add(head);
+  sp(0.15, fur, 0, 0, 0, 1.05, 0.98, 0.98, head); sp(0.08, white, 0, -0.05, 0.12, 1.15, 0.8, 1.05, head); sp(0.025, mm(0x1a1210), 0, -0.01, 0.205, 1.2, 0.9, 0.8, head);
+  sp(0.03, mm(0xff7a8a), 0, -0.1, 0.16, 0.8, 0.5, 0.9, head);
+  for (const s of [-1, 1]) { const e = sp(0.075, ear, s * 0.13, 0.02, -0.02, 0.45, 1.1, 0.8, head); e.rotation.z = s * 0.35;
+    sp(0.03, mm(0x1a1210), s * 0.06, 0.04, 0.125, 1, 1.15, 0.6, head); sp(0.01, mm(0xffffff), s * 0.065, 0.055, 0.145, 1, 1, 0.5, head); }
+  sp(0.05, ear, 0.06, 0.08, 0.06, 1, 0.5, 0.9, head);
+  const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.24); b.add(tail);
+  for (let i = 0; i < 8; i++) { const u = i / 7; sp(0.04 - u * 0.012, u > 0.75 ? white : fur, 0, u * 0.16, -u * 0.06 + u * u * 0.08, 1, 1, 1, tail); }
+  const legs = [];
+  for (const [x, z] of [[-0.09, 0.14], [0.09, 0.14], [-0.09, -0.14], [0.09, -0.14]]) { const l = new THREE.Group(); l.position.set(x, 0.22, z); b.add(l);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.14, 8), z > 0 ? white : fur); leg.position.y = -0.07; l.add(leg);
+    const bt = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.1), mm(0x7fb8e8)); bt.position.set(0, -0.15, 0.01); l.add(bt);
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.02, 0.14), new S({ color: 0xc8d0da, metalness: lo ? 0 : 0.8, roughness: 0.3 })); bl.position.set(0, -0.19, 0.01); l.add(bl); legs.push(l); }
+  g.userData = { b, head, tail, legs, dog: true }; return g;
+}
+function catAnim(cat, t, moving) { const U = cat.userData; U.tail.rotation.x = -0.3 + Math.sin(t * 3) * 0.25; U.tail.rotation.z = U.dog ? Math.sin(t * 14) * 0.5 : Math.sin(t * 2.2) * 0.3; U.head.rotation.y = Math.sin(t * 1.3) * 0.3;
   U.legs.forEach((l, i) => l.rotation.x = moving ? Math.sin(t * 10 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5 : 0); U.b.position.y = moving ? Math.abs(Math.sin(t * 10)) * 0.02 : 0; }
 function sheerTights() { const m = wrStd(0xc8a094, { roughness: 0.36 });
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  float frT = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.3);\n  gl_FragColor.rgb = mix(gl_FragColor.rgb * vec3(0.66, 0.6, 0.62), vec3(0.04, 0.035, 0.04), clamp(frT * 1.1, 0.0, 1.0));'); };
   return m; }
 function wrBuildFigure() {
-  const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE, SW = di === SWAGA;
-  const col = DRESSES[di][1], br = SW ? { accent: 0xe8e2d8, blade: 0xc8d0da } : (BRANDS[LOOK.brand] || BRANDS[0]), boot = SW ? 0xf6f2ea : (BOOTC[LOOK.boot] || BOOTC[1])[1];
-  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = SW ? sheerTights() : wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(SW ? 0x3a2418 : 0xe0b85a, { roughness: 0.5 });
-  const hoodM = wrStd(0x16161a, { roughness: 0.85 });
+  const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE, SW = di === SWAGA, TS = di === TEST, CAS = SW || TS;
+  const col = DRESSES[di][1], br = CAS ? { accent: 0xe8e2d8, blade: 0xc8d0da } : (BRANDS[LOOK.brand] || BRANDS[0]), boot = CAS ? 0xf6f2ea : (BOOTC[LOOK.boot] || BOOTC[1])[1];
+  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = SW ? sheerTights() : TS ? wrStd(0x222b46, { roughness: 0.85 }) : wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(TS ? 0x2e1c13 : SW ? 0x3a2418 : 0xe0b85a, { roughness: 0.5 });
+  const hoodM = TS ? wrStd(0xeee2cf, { roughness: 0.62 }) : wrStd(0x16161a, { roughness: 0.85 });
   const dressM = wrStd(col, { roughness: award ? 0.3 : 0.45, metalness: di === GOLD ? 0.55 : 0.05, side: THREE.DoubleSide });
   const topCol = award ? col : DRESSES[LOOK.top ?? 3][1], gloveM = wrStd(award ? dressShade(col, 0.8) : dressShade(col, 0.85), { roughness: 0.6 });
   const topM = wrStd(topCol, { roughness: 0.45, metalness: di === GOLD ? 0.55 : 0.05 });
@@ -1806,6 +1832,7 @@ function wrBuildFigure() {
     const hp = piv(s * 0.12, 1.36, 0), tw = piv(0, 0, 0, hp); U.legP[s] = hp; U.legT[s] = tw; into(tw, [s * 0.12, 1.36, 0]);
     add(new THREE.CapsuleGeometry(0.1, 0.62, 6, 14), tights, s * 0.12, 1.02, 0);
     add(new THREE.CapsuleGeometry(0.085, 0.52, 6, 14), tights, s * 0.12, 0.55, 0);
+    if (TS) { const fl = add(new THREE.CylinderGeometry(0.1, 0.16, 0.34, 22, 1, true), wrStd(0x222b46, { roughness: 0.85, side: THREE.DoubleSide }), s * 0.12, 0.42, 0.01); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; add(new THREE.BoxGeometry(0.012, 0.035, 0.008), wrStd(0x4a5578), s * 0.12 + Math.cos(a) * 0.158, 0.245, 0.01 + Math.sin(a) * 0.158, 0, -a, 0); } }
     add(new THREE.CylinderGeometry(0.115, 0.125, 0.36, 20), bootM, s * 0.12, 0.27, 0.0);
     add(new THREE.CapsuleGeometry(0.1, 0.2, 6, 14), bootM, s * 0.12, 0.13, 0.08, Math.PI / 2);
     add(new THREE.BoxGeometry(0.17, 0.05, 0.12), wrStd(0x3a2a20), s * 0.12, 0.04, -0.08);
@@ -1818,7 +1845,7 @@ function wrBuildFigure() {
   into(null);
   // спідниця з воланами
   U.skirt = piv(0, 0, 0); into(U.skirt, [0, 0, 0]);
-  if (SW) { const shM = wrStd(0x1c1c22, { roughness: 0.8, side: THREE.DoubleSide }); add(new THREE.CylinderGeometry(0.265, 0.27, 0.07, 32), shM, 0, 1.33, 0).scale.z = 0.8;
+  if (TS) { add(new THREE.CylinderGeometry(0.255, 0.265, 0.12, 32), tights, 0, 1.33, 0).scale.z = 0.8; } else if (SW) { const shM = wrStd(0x1c1c22, { roughness: 0.8, side: THREE.DoubleSide }); add(new THREE.CylinderGeometry(0.265, 0.27, 0.07, 32), shM, 0, 1.33, 0).scale.z = 0.8;
     g.userData.shorts = []; for (const s of [-1, 1]) { const pv = new THREE.Group(); pv.position.set(s * 0.12, 1.31, 0); g.add(pv);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.175, 0.15, 24, 1, true), shM); leg.position.y = -0.075; leg.scale.z = 0.85; pv.add(leg);
       const hem = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.008, 6, 24), wrStd(0xd8263a)); hem.rotation.x = Math.PI / 2; hem.position.y = -0.148; hem.scale.y = 0.85; pv.add(hem); g.userData.shorts.push(pv); } } else {
@@ -1829,9 +1856,13 @@ function wrBuildFigure() {
   }
   into(null);
   // корпус
-  const tp = []; const prof = SW ? [[0.31, 1.36], [0.33, 1.48], [0.31, 1.7], [0.31, 1.9], [0.3, 2.02], [0.22, 2.1], [0.09, 2.15]] : [[0.2, 1.5], [0.23, 1.6], [0.2, 1.75], [0.23, 1.92], [0.25, 2.02], [0.2, 2.1], [0.08, 2.14]]; for (const [r, y] of prof) tp.push(new THREE.Vector2(r, y));
-  const torso = add(new THREE.LatheGeometry(tp, 36), SW ? hoodM : topM, 0, 0, 0); torso.scale.z = 0.72;
-  if (SW) { add(new THREE.TorusGeometry(0.305, 0.03, 8, 32), hoodM, 0, 1.37, 0, Math.PI / 2).scale.y = 0.72;
+  const tp = []; const prof = CAS ? [[0.31, 1.36], [0.33, 1.48], [0.31, 1.7], [0.31, 1.9], [0.3, 2.02], [0.22, 2.1], [0.09, 2.15]] : [[0.2, 1.5], [0.23, 1.6], [0.2, 1.75], [0.23, 1.92], [0.25, 2.02], [0.2, 2.1], [0.08, 2.14]]; for (const [r, y] of prof) tp.push(new THREE.Vector2(r, y));
+  const torso = add(new THREE.LatheGeometry(tp, 36), CAS ? hoodM : topM, 0, 0, 0); torso.scale.z = 0.72;
+  if (TS) { const rib = wrStd(0xe2d3bb, { roughness: 0.8 }); add(new THREE.CylinderGeometry(0.315, 0.31, 0.08, 36, 1, true), rib, 0, 1.38, 0).scale.z = 0.72;
+    add(new THREE.TorusGeometry(0.125, 0.032, 10, 24), rib, 0, 2.11, 0, Math.PI / 2 - 0.1);
+    add(new THREE.BoxGeometry(0.012, 0.66, 0.006), wrStd(0xb8a888, { metalness: 0.4, roughness: 0.4 }), 0.04, 1.75, 0.229);
+    for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.11, 0.018, 0.01), rib, s * 0.17, 1.58, 0.222, 0, s * 0.35, 0);
+  } else if (SW) { add(new THREE.TorusGeometry(0.305, 0.03, 8, 32), hoodM, 0, 1.37, 0, Math.PI / 2).scale.y = 0.72;
     // капюшон
     // капюшон, що лежить на спині
     const hood = add(new THREE.SphereGeometry(0.19, 24, 16), hoodM, 0, 1.99, -0.215, 0.25); hood.scale.set(1.15, 1.05, 0.42);
@@ -1845,14 +1876,14 @@ function wrBuildFigure() {
   add(new THREE.TorusGeometry(0.205, 0.022, 8, 32), award ? wrStd(0xffffff, { metalness: 0.3, roughness: 0.3 }) : dressM, 0, 1.56, 0, Math.PI / 2).scale.y = 0.72;
   // стрази
   const gem = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xbfe8ff, emissiveIntensity: 0.9, roughness: 0.1, metalness: 0.4 }), gg = new THREE.SphereGeometry(0.014, 6, 6);
-  if (!SW) into(U.skirt, [0, 0, 0]); if (!SW) for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; add(gg, gem, Math.sin(a) * 0.67, 1.14, Math.cos(a) * 0.67); } into(null);
+  if (!CAS) into(U.skirt, [0, 0, 0]); if (!CAS) for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; add(gg, gem, Math.sin(a) * 0.67, 1.14, Math.cos(a) * 0.67); } into(null);
   // руки (друга позиція)
   for (const s of [-1, 1]) {
     U.arm[s] = piv(s * 0.22, 2.02, 0); into(U.arm[s], [s * 0.22, 2.02, 0]);
-    const slM = SW ? hoodM : topM, hM = SW ? skin : gloveM;
-    const up = add(new THREE.CapsuleGeometry(SW ? 0.085 : 0.06, 0.34, 6, 12), slM, s * 0.38, 1.9, 0, 0, 0, s * 1.15);
-    const lo = add(new THREE.CapsuleGeometry(SW ? 0.078 : 0.052, 0.32, 6, 12), slM, s * 0.67, 1.78, 0.02, 0, 0, s * 1.3);
-    add(new THREE.CylinderGeometry(SW ? 0.07 : 0.056, SW ? 0.066 : 0.05, 0.07, 14), SW ? hoodM : gloveM, s * 0.83, 1.745, 0.025, 0, 0, s * 1.3);
+    const slM = CAS ? hoodM : topM, hM = CAS ? skin : gloveM;
+    const up = add(new THREE.CapsuleGeometry(CAS ? 0.085 : 0.06, 0.34, 6, 12), slM, s * 0.38, 1.9, 0, 0, 0, s * 1.15);
+    const lo = add(new THREE.CapsuleGeometry(CAS ? 0.078 : 0.052, 0.32, 6, 12), slM, s * 0.67, 1.78, 0.02, 0, 0, s * 1.3);
+    add(new THREE.CylinderGeometry(CAS ? 0.07 : 0.056, CAS ? 0.066 : 0.05, 0.07, 14), TS ? wrStd(0xe2d3bb, { roughness: 0.8 }) : SW ? hoodM : gloveM, s * 0.83, 1.745, 0.025, 0, 0, s * 1.3);
     const hd = add(new THREE.SphereGeometry(0.058, 14, 12), hM, s * 0.89, 1.72, 0.03); hd.scale.set(1.15, 0.8, 0.75);
     add(new THREE.CapsuleGeometry(0.016, 0.05, 4, 8), hM, s * 0.92, 1.72, 0.07, 0.4, 0, s * 1.2);
   }
@@ -1876,8 +1907,14 @@ function wrBuildFigure() {
   add(new THREE.SphereGeometry(0.013, 8, 8), wrStd(0xf0bfa0), 0, 2.385, 0.205);
   // волосся
   const cap = add(new THREE.SphereGeometry(0.215, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM, 0, 2.44, -0.015); cap.scale.set(1.02, 1.14, 1.04); cap.rotation.x = -0.25;
-  const hs = SW ? -1 : LOOK.hair | 0;
-  if (SW) { // волосся зачесане назад і спадає однією хвилею трохи нижче плечей
+  const hs = CAS ? -1 : LOOK.hair | 0;
+  if (TS) { // довге кучеряве волосся: багато кучериків, об'єм з боків і ззаду
+    let sd = 7; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280, cg = new THREE.SphereGeometry(1, 12, 10), cM = [hairM, wrStd(0x3a2418, { roughness: 0.55 }), wrStd(0x24150e, { roughness: 0.5 })];
+    const curl = (x, y, z, r) => { const o = add(cg, cM[(rnd() * 3) | 0], x, y, z); o.scale.set(r, r * 1.15, r * 0.9); };
+    for (let i = 0; i < 70; i++) { const t = rnd(), a = (rnd() - 0.5) * Math.PI * 1.5, y = 2.52 - t * 0.66, rr = 0.2 + t * 0.09 + rnd() * 0.03; curl(Math.sin(a) * rr, y, -0.06 - Math.cos(a) * rr * 0.75, 0.06 + rnd() * 0.035); }
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const t = i / 8; curl(s * (0.2 + t * 0.07 + rnd() * 0.02), 2.44 - t * 0.5, 0.02 + rnd() * 0.05 - t * 0.04, 0.055 + rnd() * 0.02); }
+    for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.2; curl(Math.sin(a) * 0.2, 2.6 + Math.cos(a) * 0.04, Math.cos(a) * 0.1 - 0.02, 0.06); }
+  } else if (SW) { // волосся зачесане назад і спадає однією хвилею трохи нижче плечей
     const bk = add(new THREE.CapsuleGeometry(0.17, 0.34, 8, 22), hairM, 0, 2.2, -0.15, -0.18); bk.scale.set(1.2, 1, 0.48);
     for (const s of [-1, 1]) { const sd = add(new THREE.CapsuleGeometry(0.07, 0.2, 6, 12), hairM, s * 0.16, 2.32, -0.1, -0.15, 0, s * 0.18); sd.scale.z = 0.6; } }
   const band = wrStd(br.accent === 0xd8262e ? 0xff6fb5 : 0xff6fb5);
@@ -1921,7 +1958,8 @@ function wrInit() {
 }
 function wrSize() { const v = $('wrView'); if (!WR.r || !v) return; const w = v.clientWidth, h = v.clientHeight; WR.r.setSize(w, h, false); WR.cam.aspect = w / Math.max(1, h); WR.cam.updateProjectionMatrix(); const d = WR.cam.aspect < 0.8 ? 7.4 : 6.6; WR.cam.position.set(0, 2.0, d); WR.cam.lookAt(0, 1.62, 0); }
 function wrRefresh() { if (!WR.scene) return; if (WR.fig) WR.scene.remove(WR.fig); WR.fig = wrBuildFigure(); WR.scene.add(WR.fig);
-  if (dressIdx === SWAGA && !WR.cat) { WR.cat = mkCat(false); WR.cat.scale.setScalar(0.72); WR.scene.add(WR.cat); } if (WR.cat) WR.cat.visible = dressIdx === SWAGA; }
+  const pk = dressIdx === SWAGA ? 'cat' : dressIdx === TEST ? 'dog' : null; if (pk !== WR.petK && WR.pet) { WR.scene.remove(WR.pet); WR.pet = null; } WR.petK = pk;
+  if (pk && !WR.pet) { WR.pet = pk === 'dog' ? mkDog(false) : mkCat(false); WR.pet.scale.setScalar(0.72); WR.scene.add(WR.pet); } }
 function wrPanel() {
   const p = $('wrPanel'); const hx = c => '#' + c.toString(16).padStart(6, '0'), di = dressIdx, award = di === GOLD || di === FIRE;
   const chip = (on, html, attr, extra) => `<button class="wrC${on ? ' on' : ''}${extra || ''}" ${attr}>${html}</button>`;
@@ -1931,9 +1969,11 @@ function wrPanel() {
     <div class="wrAwd${goldOK ? '' : ' lock'}${di === GOLD ? ' on' : ''}" data-aw="${GOLD}"><span class="dot gold${goldOK ? '' : ' lock'}"></span><div><b>Золоте плаття з крильцями</b><br><small>${goldOK ? (di === GOLD ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒 Нагорода за 20 000 очок'}</small></div></div>
     <div class="wrAwd${fireOK ? '' : ' lock'}${di === FIRE ? ' on' : ''}" data-aw="${FIRE}"><span class="dot fire${fireOK ? '' : ' lock'}"></span><div><b>Чорний вогонь</b><br><small>${fireOK ? (di === FIRE ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒'}</small></div></div>
     <div class="wrAwd${swagaOK ? '' : ' lock'}${di === SWAGA ? ' on' : ''}" data-aw="${SWAGA}"><span class="dot" style="background:#16161a;border:2px solid #ff3d5a"></span><div><b>SWAGA</b> 🐈<br><small>${swagaOK ? (di === SWAGA ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒 Відкривається кодом'}</small>${swagaOK ? '' : '<div style="margin-top:6px;display:flex;gap:6px"><input id="swCode" inputmode="numeric" maxlength="8" placeholder="Код" style="width:90px;font-size:16px;text-align:center;border-radius:8px;border:1px solid #ff9be0;background:#120a24;color:#fff;padding:4px"><button class="wrC" id="swGo" style="padding:4px 10px">OK</button></div>'}</div></div>
-    ${award || di === SWAGA ? '<button class="wrC" id="wrTake">↩ Зняти нагороду</button>' : ''}<div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
+    <div class="wrAwd${testOK ? '' : ' lock'}${di === TEST ? ' on' : ''}" data-aw="${TEST}"><span class="dot" style="background:#eee2cf;border:2px solid #222b46"></span><div><b>🧚 Куперен</b> 🐶<br><small>${testOK ? (di === TEST ? 'Вдягнуто ✓' : 'Торкнись, щоб вдягти') : '🔒 Відкривається кодом'}</small>${testOK ? '' : '<div style="margin-top:6px;display:flex;gap:6px"><input id="tsCode" inputmode="numeric" maxlength="8" placeholder="Код" style="width:90px;font-size:16px;text-align:center;border-radius:8px;border:1px solid #ff9be0;background:#120a24;color:#fff;padding:4px"><button class="wrC" id="tsGo" style="padding:4px 10px">OK</button></div>'}</div></div>
+    ${award || di === SWAGA || di === TEST ? '<button class="wrC" id="wrTake">↩ Зняти нагороду</button>' : ''}<div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
     const sc = $('swCode'); if (sc) { sc.addEventListener('click', e => e.stopPropagation()); sc.addEventListener('keydown', e => e.stopPropagation()); $('swGo').addEventListener('click', e => { e.stopPropagation(); if (sc.value.trim() === SWAGA_CODE) { swagaOK = true; try { localStorage.setItem('cosmo_swaga', '1'); } catch (x) { } wantGold = wantFire = false; applyDress(SWAGA); wrRefresh(); wrAnim('dress'); wrPanel(); } else { sc.value = ''; sc.placeholder = '✖ Ні'; sc.style.borderColor = '#ff4a4a'; } }); }
-    p.querySelectorAll('[data-aw]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.aw; if ((i === GOLD && !goldOK) || (i === FIRE && !fireOK) || (i === SWAGA && !swagaOK)) return; wantGold = i === GOLD; wantFire = i === FIRE; applyDress(i); wrAnim('dress'); wrRefresh(); wrPanel(); }));
+    const tc = $('tsCode'); if (tc) { tc.addEventListener('click', e => e.stopPropagation()); tc.addEventListener('keydown', e => e.stopPropagation()); $('tsGo').addEventListener('click', e => { e.stopPropagation(); if (tc.value.trim() === TEST_CODE) { testOK = true; try { localStorage.setItem('cosmo_test', '1'); } catch (x) { } wantGold = wantFire = false; applyDress(TEST); wrRefresh(); wrAnim('dress'); wrPanel(); } else { tc.value = ''; tc.placeholder = '✖ Ні'; tc.style.borderColor = '#ff4a4a'; } }); }
+    p.querySelectorAll('[data-aw]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.aw; if ((i === GOLD && !goldOK) || (i === FIRE && !fireOK) || (i === SWAGA && !swagaOK) || (i === TEST && !testOK)) return; wantGold = i === GOLD; wantFire = i === FIRE; applyDress(i); wrAnim('dress'); wrRefresh(); wrPanel(); }));
     if ($('wrTake')) $('wrTake').addEventListener('click', () => { wantGold = wantFire = false; applyDress(LOOK.lastDress ?? 4); wrRefresh(); wrPanel(); });
   } else {
     const br = BRANDS[LOOK.brand] || BRANDS[0];
@@ -1961,7 +2001,7 @@ function openWardrobe() {
   wrRefresh(); wrPanel(); requestAnimationFrame(() => { wrSize(); }); let last = performance.now();
   const loop = now => { if (!WR.open) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; wrPose(dt); if (WR.fig) WR.fig.rotation.y = WR.rot + (WR.spin || 0);
     if (WR.fig && WR.fig.userData.shorts) { const t = now / 1000; WR.fig.userData.shorts.forEach((pv, i) => { pv.rotation.x = Math.sin(t * 2.1 + i * 1.7) * 0.07; pv.rotation.z = (i ? 1 : -1) * (0.04 + Math.sin(t * 1.6 + i) * 0.03); }); }
-    if (WR.cat && WR.cat.visible) { WR.ca = (WR.ca || 0) + dt * 0.9; const a = WR.ca, r = 0.78; WR.cat.position.set(Math.cos(a) * r, 0.31, Math.sin(a) * r); WR.cat.rotation.y = -a; catAnim(WR.cat, now / 1000, true); } if (WR.ped) WR.ped.rotation.y = WR.rot * 0.3;
+    if (WR.pet && WR.pet.visible) { WR.ca = (WR.ca || 0) + dt * 0.9; const a = WR.ca, r = 0.78; WR.pet.position.set(Math.cos(a) * r, 0.31, Math.sin(a) * r); WR.pet.rotation.y = -a; catAnim(WR.pet, now / 1000, true); } if (WR.ped) WR.ped.rotation.y = WR.rot * 0.3;
     if (WR.r) WR.r.render(WR.scene, WR.cam); WR.raf = requestAnimationFrame(loop); };
   cancelAnimationFrame(WR.raf); WR.raf = requestAnimationFrame(loop);
 }
