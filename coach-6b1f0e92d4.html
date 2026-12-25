@@ -779,7 +779,7 @@ function fwBurst() {
   tone(180, 0.3, 'triangle', 0.07, -120); tone(1500, 0.25, 'sine', 0.025, -700, 0.05);
 }
 function updateTasks(dt) {
-  const on = game.free && game.mode === 'play', panel = on && !game.road; if (panel !== TK.panel) { TK.panel = panel; tasksEl.style.display = panel ? 'block' : 'none'; comboEl.style.paddingLeft = panel ? '158px' : 0; }   // на дорозі пригод панель не заважає
+  const on = game.free && game.mode === 'play', panel = on && !game.road && !CO.cur; if (panel !== TK.panel) { TK.panel = panel; tasksEl.style.display = panel ? 'block' : 'none'; comboEl.style.paddingLeft = panel ? '158px' : 0; }   // на дорозі пригод панель не заважає
   if (on !== TK.shown) { TK.shown = on; if (!on) taskMsgEl.style.opacity = 0; }
   if (!on) { FW.left = 0; FW.m.visible = false; FW.life.fill(0); return; }
   if (FW.left > 0) { FW.t -= dt; if (FW.t <= 0) { FW.left--; FW.t = rnd(0.35, 0.6); FW.m.visible = true; fwBurst(); } }
@@ -1282,7 +1282,7 @@ function updateCoaches(dt, t) {
     m.armL.rotation.set(-sw, 0, -0.18 - 0.4 * Math.min(1, c.v / 4)); m.armR.rotation.set(sw, 0, 0.18 + 0.4 * Math.min(1, c.v / 4));
     if (dig > 0.7 && Math.random() < dt * 5) spray(c.x - Math.sin(c.hd) * 0.4, c.z - Math.cos(c.hd) * 0.4, -Math.sin(c.hd), -Math.cos(c.hd), 1, 0.9, 0.35);
     applyPose(m, c.pw, k, dt, q);
-    c.sg.position.set(c.x, 3.9 + c.y * 0.4, c.z); c.sg.visible = c.sg.visible && !demo; c.sh.position.set(c.x, 0.05, c.z);
+    c.sg.position.set(c.x, 3.9 + c.y * 0.4, c.z); c.sg.visible = c.sg.visible && !CO.cur; c.sh.position.set(c.x, 0.05, c.z);
     for (const s of skaters) if (s.cap && s.x < 900) { const dx = s.x - c.x, dz = s.z - c.z, d = Math.hypot(dx, dz) || 1; if (d < 1.6) { s.x += dx / d * (1.6 - d); s.z += dz / d * (1.6 - d); } }
     if (!CO.cur && dP < 1.2 && P.y < 1.5 && P.state === 'ok') { const ux = (P.x - c.x) / (dP || 1), uz = (P.z - c.z) / (dP || 1), into = -(P.vx * ux + P.vz * uz); P.x += ux * (1.2 - dP); P.z += uz * (1.2 - dP); if (into > 0) { P.vx += ux * into * 1.1; P.vz += uz * into * 1.1; } }
     if (dP > 4.5) c.away = true;
