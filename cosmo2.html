@@ -55,6 +55,8 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 .tb.on{background:rgba(255,160,230,.85)}
 #bal{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:5;width:180px;height:14px;border-radius:9px;border:2px solid #fff;background:linear-gradient(90deg,#ff3b6b 0,#ffb13b 22%,#22b868 30%,#22b868 70%,#ffb13b 78%,#ff3b6b 100%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
 #bal i{position:absolute;left:84px;top:-7px;width:12px;height:28px;border-radius:6px;border:2px solid #1b1030;box-sizing:border-box}
+#chg{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:5;width:186px;height:16px;border-radius:9px;border:2px solid #fff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#1b1030}
+#chg i{position:absolute;top:0;bottom:0;opacity:.35;font:900 12px/16px sans-serif;text-align:center;color:#120a24;font-style:normal}#chg i.on{opacity:1}#chg b{position:absolute;top:0;bottom:0;left:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 5px #000}
 #coach{display:none;position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);width:min(94vw,460px);max-height:50vh;overflow:auto;box-sizing:border-box;background:rgba(31,21,54,.96);border:2px solid #7ad0ff;border-radius:14px;padding:12px 14px;z-index:7;text-align:left;box-shadow:0 8px 30px rgba(0,0,0,.6);touch-action:pan-y}
 #coach h2{margin:0 0 6px;font-size:18px;color:#7ad0ff}#coach p{margin:4px 0 8px;font-size:16px;line-height:1.35}
 #coach ol{margin:0 0 6px;padding:0;list-style:none}#coach li{font-size:15px;line-height:1.3;padding:5px 9px;margin:3px 0;border-radius:8px;border:1px solid transparent;color:#cfc3ea}#coach li.on{background:rgba(255,210,74,.2);border-color:#ffd24a;color:#fff;font-weight:700}
@@ -574,14 +576,14 @@ addEventListener('keydown', ev => {
   if (ev.repeat) return;
   keys[ev.code] = true;
   if (game.zone !== 'arena' && game.mode === 'play') { ringKey(ev.code); if (ev.code === 'KeyR') startRound(); return; }
-  if (ev.code === 'Space') { if (game.mode === 'menu') startRound(); else doJump(); }
+  if (ev.code === 'Space') { if (game.mode === 'menu') startRound(); else JC.press(); }
   if (ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') EL.down();
   if (ev.code === 'Escape') coClose();
   if (ev.code === 'KeyR') startRound();
   if (ev.code === 'KeyM') muted = !muted;
 });
-addEventListener('keyup', ev => { keys[ev.code] = false; if (ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') EL.held = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; EL.held = false; });
+addEventListener('keyup', ev => { keys[ev.code] = false; if (ev.code === 'Space') JC.release(); if (ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') EL.held = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; EL.held = false; JC.t = -1; });
 canvasEl.addEventListener('contextmenu', ev => ev.preventDefault());
 canvasEl.addEventListener('mousedown', ev => {
   ac();
@@ -652,7 +654,7 @@ function showMenu() {
     <div class="stats" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false" style="width:120px"> <button class="big" id="wardBtn" style="margin-top:0;padding:8px 14px;font-size:15px">👗 Роздягальня</button></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b></div>
     <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
-    <div class="stats small">Вільне: без таймера, хокеїстів і машини · у центрі катка — тренери 🎓 · дорога пригод і сортування поки на ремонті 🚧</div>
+    <div class="stats small">Вільне: без таймера, хокеїстів і машини · тримай ⤴, щоб крутити 1–4 оберти · у центрі катка — тренери 🎓 · дорога пригод і сортування поки на ремонті 🚧</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="lockBtn" title="Закритий режим">🔒</button>`;
   $('lockBtn').addEventListener('click', openLock);
@@ -822,14 +824,14 @@ const comboEl = document.createElement('div');
 comboEl.style.cssText = 'position:fixed;left:0;right:0;top:13%;text-align:center;pointer-events:none;z-index:5;font:900 22px sans-serif;color:#ffd24a;text-shadow:0 0 14px #c34bff,0 3px 0 #000;opacity:0;transition:opacity .35s,transform .2s;transform:scale(1)';
 document.body.appendChild(comboEl);
 function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.12)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 750); try { tone(520 + n * 80, 0.15, 'triangle', 0.06); } catch (e) { } }
-function doJump() {
+function doJump(z = -1) {                                         // z — зона шкали (вільне катання): 0–2 оберти 1–3, 3 — розкрилась, 4 — четверний
   if (game.zone !== 'arena') { ringJump(); return; }
   if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0 || RD.tr || CO.cur) return;
   if (EL.pose) EL.end(true);
-  const fl = BK.bk > 0, bf = !fl && game.free && !game.road && EL.turnT > 0 && !(P.scratchT > 0), j = fl ? ['Сальто назад', 0, 150] : bf ? ['Метелик', 1, 45] : pick(JUMPS); BK.flip = fl; EL.bfly = bf; P.jumpH = fl ? 2 : bf ? 0.9 : 1.5;
+  const fl = BK.bk > 0, bf = !fl && z < 1 && game.free && !game.road && EL.turnT > 0 && !(P.scratchT > 0), L = !fl && !bf && z >= 0 ? JC.Z[z] : null, j = fl ? ['Сальто назад', 0, 150] : bf ? ['Метелик', 1, 45] : L ? [L.w + ' ' + pick(JC.N), L.rot, L.pts] : pick(JUMPS); P.pop = z === 3 && !!L; BK.flip = fl; EL.bfly = bf; P.jumpH = fl ? 2 : bf ? 0.9 : L ? L.h : 1.5;
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
   P.tiredJump = !fl && !bf && (P.fat || 0) >= 3; if (!fl && !bf) { P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
-  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : bf ? 0.9 : 0.7 + 0.12 * j[1]; sfx('jump');
+  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : bf ? 0.9 : L ? L.dur : 0.7 + 0.12 * j[1]; sfx('jump');
   if (fl) { BK.bk = 0.7; clapStart(P.jumpDur + 4.2); }
 }
 function fallPlayer(speed) {
@@ -860,6 +862,7 @@ function updatePlayer(dt) {
   const boost = !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
   if (game.mode !== 'play') mag = 0;
   let speed = Math.hypot(P.vx, P.vz);
+  if (JC.step(dt, speed)) mag = 0;
   if (CO.cur) { const k = Math.exp(-5 * dt); P.vx *= k; P.vz *= k; mag = 0; EL.pose = null; BK.bk = BK.rv = 0; }
   else if (EL.step(dt, mag, mx, mz, speed) || BK.step(dt, mag, mx, mz, speed, boost)) mag = 0;
 
@@ -917,6 +920,7 @@ function updatePlayer(dt) {
     P.y = 4 * (P.jumpH || 1.5) * t * (1 - t);
     if (t >= 1) {
       P.jumpT = -1; P.y = 0; P.cd = 0.35; game.jumps++; sfx('land');
+      if (P.pop) { P.pop = P.tiredJump = P.fromScratch = false; fallPlayer(speed); taskMsg('Розкрилась у повітрі — зрив!', 2000); return; }
       if (P.tiredJump) { P.tiredJump = false; P.fromScratch = false; fallPlayer(speed); game.score = Math.max(0, game.score - 50); if (!game.free) game.time = Math.max(1, game.time - 5); floatText('Втомилася! −50 · −5 с', P.x, P.z, '#ff6a6a', 2.5); return; }
       addScore(P.jumpPts, P.x, P.z, P.jumpName + '!'); if (BK.flip) coDone('flip'); else if (EL.bfly) coDone('bfly');
       spray(P.x, P.z, 0, 0, 8, 3);
@@ -1089,7 +1093,7 @@ function updatePlayerModel(dt, t) {
     else if (P.idleT > 1) P.spin += dt * 2.2;                   // красива піруетка на місці
   }
   let yaw = P.spin;
-  if (P.jumpT >= 0) yaw = P.spin + P.jumpT * P.jumpRot * TWO_PI;
+  if (P.jumpT >= 0) yaw = P.spin + (P.pop ? P.jumpT * (2 - P.jumpT) : P.jumpT) * P.jumpRot * TWO_PI;   // розкрилась — обертання гасне
   if (P.state !== 'ok') yaw = P.spin;
   m.group.position.set(P.x, P.y - 0.62 * P.pose * m.sc - (P.water ? 0.75 : 0), P.z);
   m.group.rotation.y = yaw;
@@ -1125,7 +1129,7 @@ function updatePlayerModel(dt, t) {
 // ================= Сальто назад (вільне катання) =================
 // На ходу різко смикни джойстик назад і відпусти — їде спиною вперед; ⤴ у цей час — сальто.
 const BK = {
-  bk: 0, rv: 0, used: false, flip: false, w: 0, ui: false,
+  bk: 0, rv: 0, used: false, flip: false, w: 0, ui: '⤴',
   face() { this.bk = 0; if (Math.hypot(P.vx, P.vz) > 0.5) P.hd = Math.atan2(P.vx, P.vz); },
   step(dt, mag, mx, mz, speed, boost) {                            // true — джойстик поки не діє
     if (!game.free || game.road || game.mode !== 'play' || P.state !== 'ok' || P.scratchT > 0) { this.bk = this.rv = 0; return false; }
@@ -1150,7 +1154,9 @@ const PZ = {   // a, лівa нога x z y довжина, права нога 
   spiral: [1.1, 0, 0, 0, 1, 1.95, 0, 0, 1, 0, 1.5, 1, 0, 0],
   boat: [-0.2, 0, -0.48, -1.35, 1, 0, 0.48, 1.35, 1, 0, 1.6, 1, -0.09, Math.PI / 2],
   bfly: [1.25, 1.5, -0.35, 0, 1, 1.5, 0.35, 0, 1, 0, 1.5, 1, 0, 0],
-  flip: [0, -1.1, 0, 0, 0.8, -1.1, 0, 0, 0.8, -1.2, 0.2, 1, 0, 0]
+  flip: [0, -1.1, 0, 0, 0.8, -1.1, 0, 0, 0.8, -1.2, 0.2, 1, 0, 0],
+  crouch: [0.42, -0.1, 0, 0, 0.78, 0.15, 0, 0, 0.78, 0.75, 0.35, 1, -0.17, 0],
+  pop: [0.2, 0.1, -0.75, 0, 1, 0.1, 0.75, 0, 1, 0, 1.9, 1, 0, 0]
 };
 const newPose = () => ({ c: PZ.spiral.slice(), w: 0 }), PW = newPose();
 function applyPose(m, W, k, dt, q, tilt = 0) {                      // q — частка стрибка 0..1
@@ -1173,7 +1179,7 @@ const EL = {
   kx() { return (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); },
   down() {
     this.held = true; const now = performance.now(), dbl = now - this.tapAt < 330; this.tapAt = dbl ? -1e9 : now;
-    if (!dbl || !game.free || game.road || game.zone !== 'arena' || CO.cur || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.scratchT > 0 || this.pose || this.cd > 0) return;
+    if (!dbl || !game.free || game.road || game.zone !== 'arena' || CO.cur || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.scratchT > 0 || this.pose || this.cd > 0) return; JC.t = -1;
     if (Math.hypot(P.vx, P.vz) < 3.5) { floatText('Спершу розженись!', P.x, P.z, '#7ad0ff'); return; }
     if (BK.bk > 0) BK.face();
     P.camelT = 0; this.pose = this.turnT > 0 ? 'boat' : 'spiral'; this.pt = this.sum = this.bv = this.nzT = this.nz = this.av = 0; this.b = Math.random() < 0.5 ? -0.1 : 0.1; this.raw0 = touchRawX; this.k0 = this.kx(); this.named = false; sfx('kick');
@@ -1214,10 +1220,10 @@ const EL = {
 };
 const balEl = document.createElement('div'); balEl.id = 'bal'; balEl.innerHTML = '<i></i>'; document.body.append(balEl); const balI = balEl.firstChild; let balOn = false;
 function elemModel(dt) {
-  const ar = game.zone === 'arena', ui = BK.bk > 0 && P.jumpT < 0 && ar; if (ui !== BK.ui) { BK.ui = ui; $('btnJump').textContent = ui ? '🤸' : '⤴'; }
+  const ar = game.zone === 'arena', ui = BK.bk > 0 && P.jumpT < 0 && ar ? '🤸' : JC.t >= 0.08 ? ['×1', '×2', '×3', '✖', '×4'][JC.z] : '⤴'; if (ui !== BK.ui) { BK.ui = ui; $('btnJump').textContent = ui; } JC.draw(ar);
   const bal = !!EL.pose && ar; if (bal !== balOn) { balOn = bal; balEl.style.display = bal ? 'block' : 'none'; }
   if (bal) { _pv.set(P.x, 3.4, P.z).project(camera); balEl.style.transform = `translate(${((_pv.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_pv.y * 0.5 + 0.5) * innerHeight - 26).toFixed(1)}px) translate(-50%,-50%)`; balI.style.transform = `translateX(${(EL.b * 78).toFixed(1)}px)`; balI.style.background = Math.abs(EL.b) < 0.45 ? '#9bff9b' : '#ff6b8a'; }
-  const air = P.jumpT >= 0, k = !ar || game.road || P.state !== 'ok' ? null : air ? (BK.flip ? 'flip' : EL.bfly ? 'bfly' : null) : EL.pose;
+  const air = P.jumpT >= 0, k = !ar || game.road || P.state !== 'ok' ? null : air ? (P.pop ? 'pop' : BK.flip ? 'flip' : EL.bfly ? 'bfly' : null) : JC.t >= 0 ? 'crouch' : EL.pose;
   if (!ar && PW.w > 0) dt = 1;                                     // вийшла з катка — одразу звичайна поза
   applyPose(player, PW, k, dt, air ? P.jumpT : 0, EL.pose ? EL.b * 0.28 : 0);
 }
@@ -1248,7 +1254,7 @@ function coPick(k) { const c = CO.cur; if (!c) return; const E = CO_EL[k]; CO.el
   coHtml(`<h2>${E.n}</h2><div class="coI"><div class="j"><i></i></div><div class="k" id="coKb">⚡</div><div class="k" id="coKj">⤴</div><small>Дивись, що натискає тренер</small></div><ol>${E.st.map((x, i) => `<li>${i + 1}. ${x}</li>`).join('')}</ol><div class="coR"><button class="go" data-a="try">⛸ Спробую!</button><button class="no" data-a="list">⬅ Інший</button></div>`);
   CO.li = [...coEl.querySelectorAll('li')]; CO.jk = coEl.querySelector('.j i'); CO.kb = $('coKb'); CO.kj = $('coKj'); }
 function coClose() { if (!CO.cur) return; CO.cur.away = false; CO.cur = null; CO.el = null; CO.home = false; coEl.style.display = 'none'; $('touchui').style.visibility = ''; $('joyZone').style.pointerEvents = ''; }
-function coReset() { coClose(); CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = 0; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
+function coReset() { coClose(); JC.t = -1; P.pop = false; CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = 0; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
 function coDone(k) { if (CO.learn !== k) return; CO.learn = null; taskMsg('✅ Вийшло! Молодець!', 2600); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09)); }
 const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 function coHome(c, dt) {                                            // їде на своє місце; true — уже там
@@ -1293,6 +1299,35 @@ function updateCoaches(dt, t) {
     if (!CO.cur && c.away && dP < 3 && idle && game.mode === 'play' && P.state === 'ok' && P.jumpT < 0 && !EL.pose && !(BK.bk > 0) && !(P.scratchT > 0) && Math.hypot(P.vx, P.vz) < 8) coOpen(c);
   }
 }
+// --- сила стрибка: тримай ⤴ — що довше, то більше обертів ---
+const JC = {
+  t: -1, z: 0, on: false, MAX: 1.55, E: [0, 0.28, 0.65, 1, 1.3, 1.55],   // межі зон, секунди
+  Z: [{ w: 'Одинарний', rot: 1, dur: 0.8, h: 1.2, pts: 25 }, { w: 'Подвійний', rot: 2, dur: 0.98, h: 1.7, pts: 60 }, { w: 'Потрійний', rot: 3, dur: 1.18, h: 2.4, pts: 120 },
+    { w: 'Зрив', rot: 1.4, dur: 1.05, h: 1.9, pts: 0 }, { w: 'Четверний', rot: 4, dur: 1.38, h: 3.1, pts: 250 }],
+  N: ['тулуп', 'сальхов', 'рітбергер', 'фліп', 'лутц'],
+  press() {
+    if (!game.free || game.road || game.zone !== 'arena' || BK.bk > 0) { doJump(); return; }   // спиною вперед — одразу сальто
+    if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || CO.cur || this.t >= 0) return;
+    if (EL.pose) EL.end(true); this.t = 0; this.z = 0;
+  },
+  release() { if (this.t < 0) return; const z = this.z; this.t = -1; doJump(z); },
+  step(dt, speed) {                                                // true — зірвалась із ребра
+    if (this.t < 0) return false;
+    if (!game.free || game.road || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || CO.cur) { this.t = -1; return false; }
+    this.t += dt; if (P.scratchT > 0) P.scratchT = Math.max(P.scratchT, 0.2);   // присіла перед стрибком з обертання
+    if (this.t >= this.MAX) { this.t = -1; P.scratchT = 0; const q = Math.random() < 0.5 ? 1 : -1, sx = Math.cos(P.hd) * q, sz = -Math.sin(P.hd) * q; P.vx += sx * 3; P.vz += sz * 3; fallPlayer(speed); taskMsg('Передержала — зірвалась із ребра!', 2000); return true; }
+    let z = 0; while (z < 4 && this.t >= this.E[z + 1]) z++;
+    if (z !== this.z) { this.z = z; if (z === 3) tone(170, 0.16, 'square', 0.04); else tone(520 + z * 170, 0.09, 'triangle', 0.06); }
+    return false;
+  },
+  draw(ar) {
+    const on = ar && this.t >= 0.08; if (on !== this.on) { this.on = on; chgEl.style.display = on ? 'block' : 'none'; } if (!on) return;
+    _pv.set(P.x, 3.4, P.z).project(camera); chgEl.style.transform = `translate(${((_pv.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_pv.y * 0.5 + 0.5) * innerHeight - 26).toFixed(1)}px) translate(-50%,-50%)`;
+    chgI.forEach((q, i) => q.className = i === this.z ? 'on' : ''); chgB.style.left = (this.t / this.MAX * 100).toFixed(1) + '%';
+  }
+};
+const chgEl = document.createElement('div'); chgEl.id = 'chg'; chgEl.innerHTML = JC.Z.map((q, i) => `<i style="left:${JC.E[i] / JC.MAX * 100}%;width:${(JC.E[i + 1] - JC.E[i]) / JC.MAX * 100}%;background:${['#9fd8ff', '#4fb4ff', '#4be08a', '#ff3b5c', '#ffd24a'][i]}">${['1', '2', '3', '✖', '4'][i]}</i>`).join('') + '<b></b>';
+document.body.append(chgEl); const chgI = [...chgEl.querySelectorAll('i')], chgB = chgEl.querySelector('b');
 // --- оплески: усі на льоду зупиняються, повертаються до гравця й плещуть ---
 const CL = { t: 0, k: 0, buf: null, src: null };
 const clapTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.font = '72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('👏', 48, 52); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; })();
@@ -1452,7 +1487,7 @@ function frame(now) {
     const u = ev => { ev.preventDefault(); el.classList.remove('on'); up && up(); };
     el.addEventListener('touchend', u); el.addEventListener('touchcancel', u);
   };
-  btn('btnJump', () => { if (game.mode === 'menu') return; doJump(); });
+  btn('btnJump', () => { if (game.mode === 'menu') return; JC.press(); }, () => JC.release());
   btn('btnBoost', () => { touchBoost = true; EL.down(); }, () => { touchBoost = false; EL.held = false; });
   let pd = 0;
   addEventListener('touchmove', ev => {
@@ -1469,7 +1504,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
@@ -3015,7 +3050,7 @@ const EN = [
   ['Збери всі зірки!', 'Collect all the stars!'], ['Усі зірки!', 'All stars!'], ['Бульк!', 'Splash!'], ['Втомилася!', 'Tired!'], ['Ой!', 'Oops!'],
   ['ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!', 'THE RED HOCKEY PLAYER IS HUNTING YOU!'], ['ВРІЗАВСЯ В КОЛОНУ!', 'CRASHED INTO THE PILLAR!'], ['Червоний хокеїст пішов', 'The red hockey player left'], ['Червоний вибув!', 'Red is out!'], ['Він кинувся!', 'He charged!'], ['Червоний!', 'Red!'],
   ['ЗЕМЛЕТРУС!', 'EARTHQUAKE!'], ['ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК!', 'ZAMBONI! RUN BACK TO THE RINK!'], ['Втекла від машини!', 'Escaped the zamboni!'], ['Розчавила!', 'Squashed!'], ['Слизько!', 'Slippery!'], ['Ухилилась', 'Dodged'],
-  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['Привіт! Я Катя. Можу навчити тебе ластівки й кораблика. Хочеш?', "Hi! I'm Katya. I can teach you the spiral and the spread eagle. Want to?"], ['Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?', "Hi! I'm Max. I can teach you the backflip and the butterfly. Want to?"], ['Так, навчи!', 'Yes, teach me!'], ['Ні, дякую', 'No, thanks'], ['Обирай, що вчимо. Я покажу!', "Pick what to learn. I'll show you!"], ['Дивись, що натискає тренер', 'Watch what the coach presses'], ['Спробую!', "I'll try!"], ['Інший', 'Other'], ['Закрити', 'Close'], ['Твоя черга:', 'Your turn:'], ['Вийшло! Молодець!', 'You did it! Well done!'],
+  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['тримай ⤴, щоб крутити 1–4 оберти', 'hold ⤴ to spin 1–4 turns'], ['Розкрилась у повітрі — зрив!', 'Opened up in the air — popped!'], ['Передержала — зірвалась із ребра!', 'Held too long — slipped off the edge!'], ['Одинарний', 'Single'], ['Подвійний', 'Double'], ['Потрійний', 'Triple'], ['Четверний', 'Quad'], [' тулуп', ' toe loop'], [' сальхов', ' Salchow'], [' рітбергер', ' loop'], [' фліп', ' flip'], [' лутц', ' Lutz'], ['Привіт! Я Катя. Можу навчити тебе ластівки й кораблика. Хочеш?', "Hi! I'm Katya. I can teach you the spiral and the spread eagle. Want to?"], ['Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?', "Hi! I'm Max. I can teach you the backflip and the butterfly. Want to?"], ['Так, навчи!', 'Yes, teach me!'], ['Ні, дякую', 'No, thanks'], ['Обирай, що вчимо. Я покажу!', "Pick what to learn. I'll show you!"], ['Дивись, що натискає тренер', 'Watch what the coach presses'], ['Спробую!', "I'll try!"], ['Інший', 'Other'], ['Закрити', 'Close'], ['Твоя черга:', 'Your turn:'], ['Вийшло! Молодець!', 'You did it! Well done!'],
   ['Розженись і їдь рівно', 'Speed up and go straight'], ['На повороті двічі швидко натисни ⚡ і тримай', 'While turning, double-tap ⚡ and hold'], ['Двічі швидко натисни ⚡ і тримай', 'Double-tap ⚡ and hold'], ['Води палець вліво-вправо: тримай смужку в зеленому', 'Slide your finger left-right: keep the marker in the green'], ['Відпусти ⚡, щоб випрямитись', 'Let go of ⚡ to stand up'], ['Розженись і почни повертати', 'Speed up and start turning'], ['Розженись і відпусти ⚡', 'Speed up and let go of ⚡'], ['Різко смикни джойстик назад і одразу відпусти', 'Flick the joystick back and let go at once'], ['Їдеш спиною вперед — тисни ⤴', 'Skating backwards — press ⤴'], ['Сальто! Усі плещуть', 'Backflip! Everyone claps'], ['Різко поверни джойстик убік', 'Turn the joystick sharply to the side'], ['Одразу коротко натисни ⤴', 'Tap ⤴ right away'], ['Спершу розженись!', 'Speed up first!'], ['Не втримала рівновагу!', 'Lost balance!'], ['Перекрито, на ремонті!', 'Closed for repairs!'], ['ПЕРЕКРИТО', 'CLOSED'], ['на ремонті', 'for repairs'], ['ластівка · кораблик', 'spiral · spread eagle'], ['сальто · метелик', 'backflip · butterfly'], ['ластівка і кораблик', 'spiral and spread eagle'], ['сальто і метелик', 'backflip and butterfly'], ['Ластівка', 'Spiral'], ['Кораблик', 'Spread eagle'], ['Метелик', 'Butterfly'], ['Тренер ', 'Coach '], ['Катя', 'Katya'], ['Макс', 'Max'], ['Сальто назад', 'Backflip'], ['Спиною вперед!', 'Skating backwards!'], ['БРАВО!', 'BRAVO!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
   ['ЗАБІГ!', 'RUN!'], ['НА КРИЖИНУ!', 'TO THE ICE!'], ['До сортування!', 'To sorting!'], ['Сортування', 'Sorting'],
   ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
