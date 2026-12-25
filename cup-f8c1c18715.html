@@ -3120,7 +3120,7 @@ function updateSharks(dt, time) {
 
 // ================= ЗМАГАННЯ: кімната на двох, програма 40 с, оцінки, п'єдестал =================
 const BPM = 104, BEAT = 60 / BPM, CP_LEN = 40, CP_LEAD = 4 * BEAT;   // програма триває CP_LEN секунд, перед нею відлік у чотири такти
-const CP_G = 0.6, CP_BASE = 12, CP_COND = 4;                      // частка гри в підсумку; бали за елемент і за його умову
+const CP_G = 0.6, CP_BASE = 12, CP_COND = 4, CP_RATE = 10;                      // частка гри в підсумку; бали за елемент і за його умову
 Object.assign(PZ, {
   lunge: [0.18, -1.15, 0, 0, 0.72, 0.95, 0, 0, 1, 0, 1.5, 1, -0.36, 0],
   arab: [0.62, 0, 0, 0, 1, 1.35, 0, 0, 1, 0, 1.6, 1, 0, 0],
@@ -3190,7 +3190,7 @@ neonStripMat.color.set(0xd9b45a); stripMat.color.set(0x1c2f5e); padMat.color.set
 ice.material.emissive.set(0x767a84); standMat.color.set(0x2c3a58); gateMat.color.set(0xd9b45a); followBeam.material.opacity = 0.025; followPool.material.opacity = 0; followSpot.color.set(0xffffff);
 { const w = new THREE.DirectionalLight(0xffffff, 0.45); w.position.set(-30, 50, -10); scene.add(w); }
 // суддівський стіл за бортом
-const JT = { z: -(HH + 3.1), g: new THREE.Group(), m: null };
+const JT = { z: -(HH + 3.1), g: new THREE.Group(), ms: [] };
 { const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#1c2f5e'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#d9b45a'; g.fillRect(0, 0, 1024, 8); g.fillRect(0, 120, 1024, 8); g.fillStyle = '#fff'; g.font = '900 74px "Segoe UI",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '14px'; let en = false; try { en = localStorage.getItem('cosmo_lang') === 'en'; } catch (e) { } g.fillText(en ? 'JUDGE' : 'СУДДЯ', 519, 68);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const side = new THREE.MeshLambertMaterial({ color: 0x1c2f5e }), top = new THREE.MeshLambertMaterial({ color: 0xf2f4f8 });
   const t = new THREE.Mesh(new THREE.BoxGeometry(12, 1.5, 1.4), [side, side, top, side, new THREE.MeshBasicMaterial({ map: tx }), side]); t.position.y = 1.35; JT.g.add(t);
@@ -3202,16 +3202,17 @@ const znM = [0, 1, 2].map(i => { const col = [EL_C[0], EL_C[1], EL_C[3]][i], g =
   const n = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   r.position.y = 0.045; d.position.y = 0.04; n.position.y = 0.055; r.renderOrder = d.renderOrder = 1; n.renderOrder = 2; g.add(r, d, n); g.visible = false; scene.add(g); return { g, r, d, n }; });
 // п'єдестал
-const PD = { g: new THREE.Group(), f: [], t: 0, on: false, tie: false };
+const PD = { g: new THREE.Group(), f: [], t: 0, on: false, n: 2, H: [1.5, 0.95, 0.6, 0.05], st: {}, b: [] };
 { const face = (n, bg, w, h) => { const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * h / w); const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, c.height); g.fillStyle = '#101a30'; g.font = '900 ' + Math.round(c.height * 0.62) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 128, c.height * 0.54); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); };
   const top = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  for (const [n, x, h, bg, s] of [['1', -1.15, 1.5, '#e8bd4d', 0xc79a2e], ['2', 1.15, 0.9, '#c9d1de', 0x9aa5b8]]) { const sm = new THREE.MeshLambertMaterial({ color: s }), b = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2), [sm, sm, top, sm, face(n, bg, 2.2, h), sm]); b.position.set(x, h / 2, 0); PD.g.add(b); PD['b' + n] = b; PD['m' + n] = b.material; }
+  for (const w of [2.2, 1.55]) PD.st[w] = [['1', PD.H[0], '#e8bd4d', 0xc79a2e], ['2', PD.H[1], '#c9d1de', 0x9aa5b8], ['3', PD.H[2], '#d99a63', 0xa8703f]].map(([n, h, bg, c]) => { const sm = new THREE.MeshLambertMaterial({ color: c }); return [sm, sm, top, sm, face(n, bg, w, h), sm]; });
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 2), PD.st[2.2][i]); PD.g.add(b); PD.b.push(b); }
   const carpet = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x24407c })); carpet.position.y = 0.05; PD.g.add(carpet);
   PD.g.visible = false; const l = new THREE.PointLight(0xfff4e6, 55, 16, 1.6); l.position.set(0.5, 3.4, 5.5); PD.g.add(l);
   scene.add(PD.g); }
 const CF_N = 140, cfM = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CF_N), cf = [], cfO = new THREE.Object3D();
 { const c = new THREE.Color(); for (let i = 0; i < CF_N; i++) { cf.push({ x: rnd(-5, 5), y: rnd(0, 9), z: rnd(-4, 2.5), v: rnd(0.9, 1.9), a: rnd(0, 6), w: rnd(2, 5) }); cfM.setColorAt(i, c.set(pick(['#e8bd4d', '#ffffff', '#3fa9ff', '#ff5fa8']))); } cfM.frustumCulled = false; cfM.visible = false; scene.add(cfM); }
-const medalM = [0xf2c230, 0xc8d0dc].map(c => new THREE.MeshBasicMaterial({ color: c })), ribbonM = new THREE.MeshLambertMaterial({ color: 0x2b5fd0 });
+const medalM = [0xf2c230, 0xc8d0dc, 0xc07a42].map(c => new THREE.MeshBasicMaterial({ color: c })), ribbonM = new THREE.MeshLambertMaterial({ color: 0x2b5fd0 });
 function addMedal(m, i) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 20).rotateX(Math.PI / 2), medalM[i]); d.position.set(0, 1.1, 0.2); for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.32, 0.015), ribbonM); r.position.set(s * 0.065, 1.27, 0.175); r.rotation.z = -s * 0.4; m.inner.add(r); } m.inner.add(d); }
 
 // ---------- екран ----------
@@ -3223,6 +3224,7 @@ button.big{background:#e8bd4d;color:#141d36}button.big.alt{background:#3fa9ff;co
 .cpRow{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:14px 0}
 .cpSep{height:1px;background:#2b3c66;margin:18px 0}
 .cpP{display:flex;align-items:center;gap:12px;background:#1a2747;border-radius:10px;padding:12px 14px;margin:8px 0;text-align:left;font-size:18px;font-weight:700}.cpP span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpP em{font-style:normal;font-size:14px;font-weight:600;color:#9fb0d6}.cpP.ok em{color:#7fe3a0}.cpP.off{color:#8292b8}
+.cpChk{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:6px 4px;border:0;background:none;color:#fff;font:700 16px/1.25 "Segoe UI",Arial,sans-serif;text-align:left;cursor:pointer}.cpChk small{display:block;font-size:14px;font-weight:400;color:#c4d0ee}.cpChk i{flex:none;width:26px;height:26px;box-sizing:border-box;border-radius:7px;border:2px solid #e8bd4d;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;color:#141d36}.cpChk.on i{background:#e8bd4d}
 .cpH{font-size:17px;margin:20px 0 6px;text-align:left}#cpList{max-height:190px;overflow:auto;touch-action:pan-y}#cpList .cpP{padding:8px 8px 8px 14px;margin:6px 0}#cpList .mini{background:#3fa9ff;color:#081528;border:0;font-weight:800;padding:10px 16px;margin:0}#cpList .note{text-align:left}
 .cpCode{font-size:32px;font-weight:900;letter-spacing:7px;margin:4px 0 10px;color:#e8bd4d;user-select:text;-webkit-user-select:text}
 .cpRdy{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;box-sizing:border-box;margin-top:14px;padding:14px;border-radius:10px;border:2px solid #e8bd4d;background:transparent;color:#fff;font:800 20px "Segoe UI",Arial,sans-serif;cursor:pointer}.cpRdy i{width:28px;height:28px;box-sizing:border-box;border-radius:7px;border:2px solid #e8bd4d;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;color:#141d36}.cpRdy.on{background:rgba(232,189,77,.16)}.cpRdy.on i{background:#e8bd4d}
@@ -3243,7 +3245,7 @@ button.big{background:#e8bd4d;color:#141d36}button.big.alt{background:#3fa9ff;co
 .pad{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 34px);width:76px;height:76px;margin-left:-38px;box-sizing:border-box;border-radius:22px;border:4px solid var(--c);color:var(--c);background:rgba(12,20,40,.7);display:flex;align-items:center;justify-content:center;font:900 38px/1 sans-serif;pointer-events:none}.ln.on .pad{background:var(--c);color:#0c1428;transform:scale(1.08)}
 .nt{position:absolute;left:50%;top:0;width:68px;height:68px;margin-left:-34px;box-sizing:border-box;border-radius:20px;background:var(--c);border:3px solid #fff;color:#0c1428;display:none;align-items:center;justify-content:center;font:900 36px/1 sans-serif;pointer-events:none;will-change:transform}
 #overlay.fin{background:none;align-items:flex-end;pointer-events:none}#overlay.fin .card{pointer-events:auto;width:min(100vw,520px);max-width:none;max-height:56vh;box-sizing:border-box;border-radius:14px 14px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}#overlay.fin h1{font-size:23px;margin-bottom:6px}
-table.sc{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 8px;font-variant-numeric:tabular-nums}.sc td,.sc th{padding:5px 4px;text-align:right;border-top:1px solid #2b3c66}.sc tr:first-child th{border-top:0}.sc td:first-child,.sc th:first-child{text-align:left}.sc th{font-size:15px;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc .tot td{font-weight:900;font-size:21px;color:#e8bd4d}.sc small{color:#9fb0d6}
+table.sc{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0 8px;font-variant-numeric:tabular-nums}.sc td,.sc th{padding:5px 4px;text-align:right;border-top:1px solid #2b3c66}.sc tr:first-child th{border-top:0}.sc td:first-child,.sc th:first-child{text-align:left}.sc th{font-size:15px;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc .tot td{font-weight:900;font-size:21px;color:#e8bd4d}.sc small{color:#9fb0d6}.sc.mn th{font-size:13px;color:#9fb0d6}.sc.mn td{padding:8px 4px}.sc.mn td:first-child{font-weight:700;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc.mn .t{font-weight:900;font-size:19px;color:#e8bd4d}.sc.mn .me td:first-child{color:#8ff0ae}
 @media (orientation:landscape) and (max-height:520px){.card{padding:12px 18px}.prg{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.prg div,.prg div:first-child{border-top:1px solid #2b3c66}#hw{left:auto;right:0;transform:none;height:100%;width:min(46vw,400px)}.pad{bottom:16px;width:66px;height:66px;margin-left:-33px}.nt{width:60px;height:60px;margin-left:-30px}
 #cpR{left:auto;right:0;transform:none;width:min(44vw,400px);border-radius:14px 0 0 0}.mk button{height:34px}#overlay.fin{justify-content:flex-end}#overlay.fin .card{width:min(50vw,430px);max-height:100vh}#cpWho{right:auto;left:66px;top:12px;max-width:180px}}
 `; document.head.appendChild(cpCss); document.body.classList.add('cup');
@@ -3256,10 +3258,10 @@ let bigT = 0; function big(t, c = '#fff', d = 0.7) { cpBig.textContent = t; cpBi
 const setTxt = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } };
 
 // ---------- кімната у Firebase ----------
-const RM = { code: '', me: '', id: '', d: null, es: null, seen: 0, hb: 0, hbT: 0, q: [], busy: false, bad: 0 };
+const RM = { code: '', me: '', id: '', d: null, es: null, seen: {}, closed: false, hb: 0, hbT: 0, q: [], busy: false, bad: 0 };
 { try { RM.id = sessionStorage.getItem('cosmo_cup_id') || ''; } catch (e) { } if (!RM.id) { RM.id = 'u' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { sessionStorage.setItem('cosmo_cup_id', RM.id); } catch (e) { } } }
 const rmUrl = p => FB_URL + '/rooms/' + RM.code + (p ? '/' + p : '') + '.json';
-const other = s => s === 'A' ? 'B' : 'A';
+const SEATS = ['A', 'B', 'C', 'D'];
 const myLook = () => ({ d: dressIdx, b: LOOK.brand | 0, o: LOOK.boot | 0, h: LOOK.hair | 0, t: LOOK.top ?? 3 });
 const cleanLook = l => { l = l || {}; const f = (v, n, d) => Number.isInteger(v) && v >= 0 && v < n ? v : d; return { d: f(l.d, DRESSES.length, 4), b: f(l.b, BRANDS.length, 0), o: f(l.o, BOOTC.length, 1), h: f(l.h, HAIRS.length, 0), t: f(l.t, DRESSES.length, 3) }; };
 const lookArg = l => ({ brand: l.b, boot: l.o, hair: l.h, top: l.t });
@@ -3271,37 +3273,45 @@ async function rmPump() {
 }
 function rmApply(path, data) {
   const s = path.split('/').filter(Boolean); if (!RM.d) RM.d = {};
-  if (!s.length) { RM.d = data || {}; RM.seen = performance.now(); }
+  if (!s.length) { RM.d = data || {}; for (const k of SEATS) RM.seen[k] = performance.now(); }
   else { let o = RM.d; for (let i = 0; i < s.length - 1; i++) { if (typeof o[s[i]] !== 'object' || o[s[i]] === null) o[s[i]] = {}; o = o[s[i]]; } if (data === null) delete o[s[s.length - 1]]; else o[s[s.length - 1]] = data; }
-  if (s[1] === other(RM.me)) RM.seen = performance.now();
-  const lv = RM.d.live && RM.d.live[other(RM.me)]; if (lv) CP.feed(lv);
-  CP.sync();
+  if (s[1]) RM.seen[s[1]] = performance.now(); else if (s[0] === 'p') for (const k of SEATS) RM.seen[k] = performance.now();
+  CP.sync(); const lv = RM.d && RM.d.live && RM.d.live[CP.who]; if (lv) CP.feed(lv);
 }
 function rmOpen() {
-  RM.seen = performance.now(); RM.es = new EventSource(rmUrl(''));
+  RM.es = new EventSource(rmUrl(''));
   RM.es.addEventListener('put', e => { try { const j = JSON.parse(e.data); rmApply(j.path, j.data); } catch (_) { } });
   RM.es.addEventListener('patch', e => { try { const j = JSON.parse(e.data); for (const k in j.data || {}) rmApply(j.path.replace(/\/$/, '') + '/' + k, j.data[k]); } catch (_) { } });
 }
 const meRec = () => ({ id: RM.id, n: myNick(), l: myLook(), rd: 0, hb: ++RM.hb });
 const DENY = 'База поки не пускає в кімнати: треба оновити правила Firebase';
+async function rmTidy(c) {                                          // стара кімната: прибираємо, тільки якщо в ній нікого, крім мене
+  const u = FB_URL + '/rooms/' + c; try { const p = await (await fetch(u + '/p.json')).json(); if (Object.values(p || {}).some(q => q && q.id && q.id !== RM.id)) return; await fetch(u + '.json', { method: 'DELETE' }); } catch (e) { }
+}
 async function rmCreate() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += abc[Math.floor(Math.random() * abc.length)];
-  RM.code = c; RM.me = 'A'; let r; try { r = await fetch(rmUrl(''), { method: 'PUT', body: JSON.stringify({ t: Date.now(), p: { A: meRec() } }) }); } catch (e) { return 'Немає зв’язку з базою'; }
+  RM.code = c; RM.me = 'A'; let r; try { r = await fetch(rmUrl(''), { method: 'PUT', body: JSON.stringify({ t: Date.now(), x: RM.closed ? 1 : 0, p: { A: meRec() } }) }); } catch (e) { return 'Немає зв’язку з базою'; }
   if (r.status === 401 || r.status === 403) return DENY; if (!r.ok) return 'База не відповіла, спробуй ще раз';
-  try { const old = localStorage.getItem('cosmo_cup_room'); if (old && old !== c) fetch(FB_URL + '/rooms/' + old + '.json', { method: 'DELETE' }).catch(() => { }); localStorage.setItem('cosmo_cup_room', c); } catch (e) { }
+  try { const old = localStorage.getItem('cosmo_cup_room'); if (old && old !== c) rmTidy(old); localStorage.setItem('cosmo_cup_room', c); } catch (e) { }
   return '';
 }
 async function rmJoin(code) {
   RM.code = code; let j, r; try { r = await fetch(rmUrl('p')); j = r.ok ? await r.json() : null; } catch (e) { return 'Немає зв’язку з базою'; }
   if (r.status === 401 || r.status === 403) return DENY; if (!r.ok) return 'База не відповіла, спробуй ще раз';
-  if (!j || !(j.A || j.B)) return 'Такої кімнати немає';
-  if (j.A && j.A.id === RM.id) { RM.me = 'A'; return ''; } if (j.B && j.B.id === RM.id) { RM.me = 'B'; return ''; }   // повернулась після перезавантаження
-  if (j.A && j.B) return 'У кімнаті вже двоє'; RM.me = j.A ? 'B' : 'A';
-  try { r = await fetch(rmUrl('p/' + RM.me), { method: 'PUT', body: JSON.stringify(meRec()) }); await new Promise(q => setTimeout(q, 500)); const k = await (await fetch(rmUrl('p/' + RM.me + '/id'))).json(); if (!r.ok) return r.status === 401 || r.status === 403 ? DENY : 'База не відповіла, спробуй ще раз'; if (k !== RM.id) return 'У кімнаті вже двоє'; } catch (e) { return 'Немає зв’язку з базою'; }
-  return '';
+  const has = s => j && j[s] && j[s].id, on = SEATS.filter(has); if (!on.length) return 'Такої кімнати немає';
+  const back = on.find(s => j[s].id === RM.id); if (back) { RM.me = back; return ''; }   // повернулась після перезавантаження
+  try {
+    if (await (await fetch(rmUrl('m/r'))).json()) return 'Там уже йде матч';
+    for (let i = 0; i < 6; i++) {                                 // двоє могли сісти на одне місце одночасно: хто не встиг, бере наступне
+      const free = SEATS.find(s => !has(s)); if (!free) return 'У кімнаті вже четверо'; RM.me = free;
+      r = await fetch(rmUrl('p/' + free), { method: 'PUT', body: JSON.stringify(meRec()) }); if (!r.ok) return r.status === 401 || r.status === 403 ? DENY : 'База не відповіла, спробуй ще раз';
+      await new Promise(q => setTimeout(q, 500)); j = await (await fetch(rmUrl('p'))).json(); if (j && j[free] && j[free].id === RM.id) return '';
+    }
+  } catch (e) { return 'Немає зв’язку з базою'; }
+  return 'База не відповіла, спробуй ще раз';
 }
 
-// ---------- список відкритих кімнат: рядок живе, поки творець чекає на екрані кімнати ----------
+// ---------- список відкритих кімнат: рядок живе, поки в кімнаті чекають і є місце ----------
 const LB = { es: null, d: {}, seen: {}, tick: 0, annT: 0, ann: '' };
 const lobUrl = c => FB_URL + '/lobby' + (c ? '/' + c : '') + '.json';
 function lobOpen() {
@@ -3313,12 +3323,12 @@ function lobClose() { if (LB.es) LB.es.close(); LB.es = null; clearInterval(LB.t
 function lobDraw() {
   const el = $('cpList'); if (!el) return; const now = performance.now();
   const rows = Object.entries(LB.d).filter(([c, o]) => /^[A-Z0-9]{6}$/.test(c) && o && typeof o.t === 'number' && (LB.seen[c] ? now - LB.seen[c] < 30000 : Math.abs(Date.now() - o.t) < 45000)).sort((a, b) => b[1].t - a[1].t).slice(0, 20).sort((a, b) => a[0] < b[0] ? -1 : 1);
-  const h = rows.length ? rows.map(([c, o]) => `<div class="cpP"><span>${esc(cleanNick(o.n) || 'Гравець')}</span><button class="mini" data-c="${c}">Зайти</button></div>`).join('') : '<p class="note">Поки що ніхто не чекає. Створи кімнату, і тебе побачать тут.</p>';
+  const h = rows.length ? rows.map(([c, o]) => `<div class="cpP"><span>${esc(cleanNick(o.n) || 'Гравець')}</span><em>${clamp(o.c | 0, 1, 4)}/4</em><button class="mini" data-c="${c}">Зайти</button></div>`).join('') : '<p class="note">Поки що ніхто не чекає. Створи кімнату, і тебе побачать тут.</p>';
   if (el._h === h) return; el._h = h; el.innerHTML = h; if (LB.off) for (const b of el.querySelectorAll('button')) b.disabled = true;
 }
-function lobAnnounce(on, dt = 0) {                                  // on — чекаю суперника сам
+function lobAnnounce(on, dt = 0) {                                  // on — рядок веде перший у кімнаті
   if (!on) { if (LB.ann) { fetch(lobUrl(LB.ann), { method: 'DELETE', keepalive: true }).catch(() => { }); LB.ann = ''; } LB.annT = 0; return; }
-  LB.annT -= dt; if (LB.annT > 0) return; LB.annT = 10; LB.ann = RM.code; fetch(lobUrl(RM.code), { method: 'PUT', body: JSON.stringify({ n: myNick(), t: Date.now() }) }).catch(() => { });
+  const c = CP.here().length; LB.annT -= dt; if (LB.annT > 0 && LB.annC === c) return; LB.annC = c; LB.annT = 10; LB.ann = RM.code; fetch(lobUrl(RM.code), { method: 'PUT', body: JSON.stringify({ n: myNick(), t: Date.now(), c: CP.here().length }) }).catch(() => { });
 }
 addEventListener('pagehide', () => lobAnnounce(false));
 
@@ -3331,13 +3341,15 @@ const CP = {
   menu(msg = '') {
     this.leaveScene(); this.view = 'menu'; this.solo = false; this.key = ''; let inv = ''; try { inv = normCode(new URLSearchParams(location.search).get('room')); } catch (e) { }
     this.prepare(); cpX.style.display = 'none'; overlayEl.className = ''; overlayEl.style.display = 'flex';
-    overlayEl.innerHTML = `<div class="card" style="width:min(92vw,420px);box-sizing:border-box"><h1>Змагання на двох</h1><p class="note">Кожен катає програму 40 секунд. Суперник ставить три оцінки, гра рахує свої бали.</p>
+    overlayEl.innerHTML = `<div class="card" style="width:min(92vw,420px);box-sizing:border-box"><h1>Змагання</h1><p class="note">Від двох до чотирьох гравців. Кожен катає програму 40 секунд, решта ставить оцінки, гра рахує свої бали.</p>
       <div class="cpRow"><input class="cpIn" id="cpNick" style="width:150px" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" aria-label="Нік" autocomplete="off" spellcheck="false"><button class="mini" id="cpWard" style="padding:11px 14px">👗 Роздягальня</button></div>
       ${inv ? `<button class="big" id="cpJoinInv" style="width:100%">Увійти до кімнати ${inv}</button><div class="cpSep"></div><button class="mini" id="cpNew">Створити нову кімнату</button>`
         : `<button class="big" id="cpNew" style="width:100%">Створити кімнату</button><div class="cpRow"><input class="cpIn" id="cpCodeIn" style="width:150px;text-transform:uppercase" maxlength="6" placeholder="Код" aria-label="Код кімнати" autocomplete="off" spellcheck="false"><button class="big alt" id="cpJoin" style="margin:0;padding:11px 20px">Увійти</button></div>`}
+      <button class="cpChk${RM.closed ? ' on' : ''}" id="cpCl" role="checkbox" aria-checked="${RM.closed}"><i>${RM.closed ? '✓' : ''}</i><span>Закрита кімната<small>її не видно у списку, вхід за кодом або посиланням</small></span></button>
       <h2 class="cpH">Відкриті кімнати</h2><div id="cpList"></div><div class="cpSep"></div>
-      <button class="mini" id="cpSolo">Потренуватися без суперника</button><p class="note" id="cpMsg" style="color:#ffb0a0;min-height:18px">${msg}</p></div>`;
+      <button class="mini" id="cpSolo">Потренуватися без суперників</button><p class="note" id="cpMsg" style="color:#ffb0a0;min-height:18px">${msg}</p></div>`;
     lobOpen(); lobDraw(); LB.off = false; const nk = $('cpNick'), save = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } }; nk.addEventListener('input', save);
+    $('cpCl').addEventListener('click', () => { RM.closed = !RM.closed; const b = $('cpCl'); b.classList.toggle('on', RM.closed); b.setAttribute('aria-checked', RM.closed); b.firstChild.textContent = RM.closed ? '✓' : ''; });
     $('cpWard').addEventListener('click', () => { save(); openWardrobe(); }); $('cpSolo').addEventListener('click', () => { save(); ac(); this.startSolo(); });
     const go = async f => { if (LB.off) return; LB.off = true; save(); ac(); for (const b of overlayEl.querySelectorAll('button')) b.disabled = true; $('cpMsg').textContent = 'З’єднуюсь…'; const e = await f(); if (e) { LB.off = false; RM.code = ''; for (const b of overlayEl.querySelectorAll('button')) b.disabled = false; $('cpMsg').textContent = e; } else this.enter(); };
     $('cpList').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) go(() => rmJoin(b.dataset.c)); });
@@ -3346,39 +3358,46 @@ const CP = {
   },
   enter() { lobClose(); RM.d = null; RM.q = []; this.view = 'lobby'; this.key = ''; this.gone = 0; try { history.replaceState(null, '', this.link()); } catch (e) { } cpX.style.display = 'block'; overlayEl.innerHTML = ''; rmOpen(); },
   link() { const u = new URL(location.href); u.searchParams.set('room', RM.code); u.hash = ''; return u.toString(); },
-  exit() { if (RM.code) { const o = this.pl(other(RM.me)); fetch(rmUrl(o ? 'p/' + RM.me : ''), { method: 'DELETE', keepalive: true }).catch(() => { }); } this.close(); this.menu(); },
+  exit() { if (RM.code) { const o = this.here().length > 1; fetch(rmUrl(o ? 'p/' + RM.me : ''), { method: 'DELETE', keepalive: true }).catch(() => { }); } this.close(); this.menu(); },
   close() { lobAnnounce(false); if (RM.es) RM.es.close(); RM.es = null; RM.code = ''; RM.d = null; RM.q = []; try { const u = new URL(location.href); u.searchParams.delete('room'); history.replaceState(null, '', u.toString()); } catch (e) { } },
   pl(s) { const p = RM.d && RM.d.p && RM.d.p[s]; return p && p.id ? p : null; },
+  here() { return SEATS.filter(s => this.pl(s)); },                    // хто зараз у кімнаті
+  order() { const m = RM.d && RM.d.m; return String(m && m.o || '').split('').filter(s => SEATS.includes(s)); },
+  seats() { return this.order().filter(s => this.pl(s)); },          // учасники матчу, які не вийшли
+  judges(w) { return this.seats().filter(s => s !== w); },
+  quiet(s, ms) { return s !== RM.me && performance.now() - (RM.seen[s] || 0) > ms; },
+  lead() { return this.here().find(s => !this.quiet(s, 13000)) === RM.me; },   // перший, хто на зв'язку, веде кімнату
   name(s) { if (this.solo) return myNick(); const p = this.pl(s); return cleanNick(p && p.n) || 'Гравець'; },
   look(s) { return this.solo || s === RM.me ? myLook() : cleanLook((this.pl(s) || {}).l); },
   // --- що зараз відбувається: виводиться з даних кімнати, однаково на обох телефонах ---
   sync() {
-    if (this.solo || !RM.d || !RM.code) return; const d = RM.d, m = d.m, me = this.pl(RM.me), op = this.pl(other(RM.me));
-    if (!me) { if (d.p === undefined) { this.close(); this.menu('Кімнату закрито'); } return; }
-    if (!op && m) { if (this.key !== 'left') { this.key = 'left'; this.leaveScene(); this.view = 'left'; overlayEl.className = ''; overlayEl.style.display = 'flex'; overlayEl.innerHTML = `<div class="card"><h1>Суперник вийшов</h1><button class="big" id="cpBack">Меню</button></div>`; $('cpBack').addEventListener('click', () => this.exit()); } return; }
-    const r = (m && m.r) || 0;
-    if (RM.me === 'A' && op && me.rd === r + 1 && op.rd === r + 1 && this.asked !== r + 1) { this.asked = r + 1; rmSet('m', { r: r + 1, seed: Math.random().toString(36).slice(2, 9), f: Math.random() < 0.5 ? 'A' : 'B' }); }
-    let key = 'lobby', turn = -1; if (r) { turn = this.done(r, 0) ? this.done(r, 1) ? 2 : 1 : 0; key = r + '_' + turn; }
-    if (key !== this.key) { this.key = key; if (turn < 0) this.lobby(); else if (turn === 2) this.final(); else this.turn(m, turn); }
+    if (this.solo || !RM.d || !RM.code) return; const d = RM.d, m = d.m, me = this.pl(RM.me), all = this.here();
+    if (!me) { this.close(); this.menu(d.p === undefined ? 'Кімнату закрито' : 'Тебе довго не було, кімната пішла далі'); return; }
+    const r = (m && m.r) || 0, ord = this.order(), inM = r && ord.includes(RM.me);
+    if (inM && this.seats().length < 2 && this.view !== 'final') { if (this.key !== 'left') { this.key = 'left'; this.leaveScene(); this.view = 'left'; overlayEl.className = ''; overlayEl.style.display = 'flex'; overlayEl.innerHTML = `<div class="card"><h1>${ord.length > 2 ? 'Усі вийшли' : 'Суперник вийшов'}</h1><button class="big" id="cpBack">Меню</button></div>`; $('cpBack').addEventListener('click', () => this.exit()); } return; }
+    if (all.length > 1 && this.lead() && all.every(s => this.pl(s).rd === r + 1) && this.asked !== RM.code + r) { this.asked = RM.code + r; const o = [...all]; for (let i = o.length - 1; i > 0; i--) { const k = rndi(0, i);[o[i], o[k]] = [o[k], o[i]]; } rmSet('m', { r: r + 1, seed: Math.random().toString(36).slice(2, 9), o: o.join('') }); }
+    let key = 'lobby', turn = -1; if (inM) { turn = ord.findIndex((s, i) => !this.done(r, i)); key = r + '_' + (turn < 0 ? 'fin' : turn); }
+    const sig = key + (inM ? m.seed : ''); if (sig !== this.sig || key !== this.key) { this.key = key; this.sig = sig; this.resT = 0; if (!inM) this.lobby(); else if (turn < 0) this.final(); else this.turn(m, turn); }
     else if (this.view === 'lobby') this.lobby(); else if (this.view === 'final') this.finalReady();
   },
-  done(r, i) { const k = r + '_' + i, d = RM.d; return !!(d.res && d.res[k] && d.mk && d.mk[k]); },
+  done(r, i) { const k = r + '_' + i, d = RM.d, w = this.order()[i]; return !this.pl(w) || !!(d.res && d.res[k] && this.judges(w).every(s => d.mk && d.mk[k] && d.mk[k][s])); },   // хто вийшов до виступу, того пропускаємо
   lobby() {
-    this.view = 'lobby'; const me = this.pl(RM.me), op = this.pl(other(RM.me)), row = (p, own) => p ? `<div class="cpP${p.rd ? ' ok' : ''}"><span>${esc(cleanNick(p.n) || 'Гравець')}</span><em>${p.rd ? 'готовий ✓' : own ? 'це ти' : 'ще не готовий'}</em></div>` : `<div class="cpP off"><span>Чекаємо суперника…</span></div>`;
-    const k = JSON.stringify([me.rd, op && [op.n, op.rd]]); if (this.lobK === k && overlayEl.querySelector('.cpCode')) return; if (op && !this.hadOp) { tone(660, 0.14, 'triangle', 0.07); tone(990, 0.18, 'triangle', 0.07, 0, 0.12); } this.hadOp = !!op; this.lobK = k;
-    overlayEl.className = ''; overlayEl.style.display = 'flex'; overlayEl.innerHTML = `<div class="card" style="width:min(92vw,400px);box-sizing:border-box"><h1>Кімната</h1><div class="cpCode">${RM.code}</div>${op ? '' : '<button class="big alt" id="cpShare" style="margin:0 0 10px">Надіслати посилання</button>'}${row(me, true)}${row(op)}
-      <button class="cpRdy${me.rd ? ' on' : ''}" id="cpRdy"><i>${me.rd ? '✓' : ''}</i>Готовий</button><p class="note">Раунд почнеться, коли обидва поставлять галочку</p></div>`;
-    const s = $('cpShare'); if (s) s.addEventListener('click', () => { const u = this.link(); if (navigator.share) navigator.share({ title: 'Змагання на двох', url: u }).catch(() => { }); else copyText(u, s, '✓ Скопійовано'); });
-    $('cpRdy').addEventListener('click', () => { ac(); this.setReady(me.rd ? 0 : 1); });
+    this.view = 'lobby'; const all = this.here(), me = this.pl(RM.me), n = all.length, x = !!RM.d.x, w = ((RM.d.m && RM.d.m.r) || 0) + 1;
+    const row = s => { const p = this.pl(s), ok = p.rd === w; return `<div class="cpP${ok ? ' ok' : ''}"><span>${esc(cleanNick(p.n) || 'Гравець')}</span><em>${ok ? 'готовий ✓' : s === RM.me ? 'це ти' : 'ще не готовий'}</em></div>`; };
+    const k = JSON.stringify([RM.me, x, w, all.map(s => [s, this.pl(s).n, this.pl(s).rd])]); if (this.lobK === k && overlayEl.querySelector('.cpCode')) return; if (this.hadN && n > this.hadN) { tone(660, 0.14, 'triangle', 0.07); tone(990, 0.18, 'triangle', 0.07, 0, 0.12); } this.hadN = n; this.lobK = k;
+    overlayEl.className = ''; overlayEl.style.display = 'flex'; overlayEl.innerHTML = `<div class="card" style="width:min(92vw,400px);box-sizing:border-box"><h1>${x ? 'Закрита кімната' : 'Кімната'}</h1><div class="cpCode">${RM.code}</div>${n < 4 ? '<button class="big alt" id="cpShare" style="margin:0 0 10px">Надіслати посилання</button>' : ''}${all.map(row).join('')}${n < 4 ? `<div class="cpP off"><span>${n < 2 ? 'Чекаємо суперників…' : 'Є ще місце'}</span><em>${n}/4</em></div>` : ''}
+      <button class="cpRdy${me.rd === w ? ' on' : ''}" id="cpRdy"><i>${me.rd === w ? '✓' : ''}</i>Готовий</button><p class="note">Матч почнеться, коли всі в кімнаті поставлять галочку</p></div>`;
+    const s = $('cpShare'); if (s) s.addEventListener('click', () => { const u = this.link(); if (navigator.share) navigator.share({ title: 'Змагання', url: u }).catch(() => { }); else copyText(u, s, '✓ Скопійовано'); });
+    $('cpRdy').addEventListener('click', () => { ac(); this.setReady(me.rd === w ? 0 : w); });
   },
   setReady(v) { const me = this.pl(RM.me); me.rd = v; rmSet('p/' + RM.me + '/rd', v); sfx('land'); this.sync(); },
   // --- вихід одного з гравців ---
-  turn(m, i) { this.who = i ? other(m.f) : m.f; this.mine = this.who === RM.me; this.i = i; this.seed = m.seed; this.card(); },
+  turn(m, i) { this.who = this.order()[i]; this.mine = this.who === RM.me; this.i = i; this.seed = m.seed; this.card(); },
   startSolo() { lobClose(); this.solo = true; this.who = 'A'; this.mine = true; this.i = 0; this.seed = Math.random().toString(36).slice(2, 9); this.key = 'solo' + this.seed; cpX.style.display = 'block'; this.card(); },
   card() {
-    this.leaveScene(); this.prepare(); this.view = 'card'; this.prog = makeProgram(this.seed); this.showZones(true); this.cardT = this.solo || this.i ? 14 : 22; this.outfit(this.who); this.judge(this.solo ? null : other(this.who));
+    this.leaveScene(); this.prepare(); this.view = 'card'; this.prog = makeProgram(this.seed); this.showZones(true); this.cardT = this.solo || this.i ? 14 : 22; this.outfit(this.who); this.judge(this.solo ? null : this.judges(this.who));
     const nm = esc(this.name(this.who)); overlayEl.className = ''; overlayEl.style.display = 'flex';
-    overlayEl.innerHTML = `<div class="card" style="width:min(94vw,560px);max-width:none;box-sizing:border-box"><h1>${this.mine ? 'Твій вихід!' : `На льоду ${nm}`}</h1><div class="prg">${this.prog.map((e, i) => `<div><i style="background:${EL_C[i]}">${i + 1}</i><b>${e.h}</b><small>${e.s ? e.s + ' · ' : ''}<u>+${CP_COND}</u> ${e.c}</small></div>`).join('')}</div>
+    overlayEl.innerHTML = `<div class="card" style="width:min(94vw,560px);max-width:none;box-sizing:border-box"><h1>${this.mine ? 'Твій вихід!' : `На льоду ${nm}`}</h1>${this.solo || this.order().length < 3 ? '' : `<p class="note" style="margin:2px 0">Виступ ${this.i + 1}/${this.order().length}</p>`}<div class="prg">${this.prog.map((e, i) => `<div><i style="background:${EL_C[i]}">${i + 1}</i><b>${e.h}</b><small>${e.s ? e.s + ' · ' : ''}<u>+${CP_COND}</u> ${e.c}</small></div>`).join('')}</div>
       ${this.mine ? `<button class="big" id="cpGo">Почати</button>` : `<p class="note">Дивись виступ і став оцінки внизу екрана</p>`}<p class="note" id="cpCd"></p><p class="note">Порядок довільний. Проїдь увесь каток: це ще до 10 балів. Без падінь — теж 10.</p></div>`;
     if (this.mine) $('cpGo').addEventListener('click', () => { ac(); this.go(); });
     if (!this.mine) { this.buf = []; this.live = null; this.ct = this.lt = -9; this.jA = this.kA = null; this.jSeen = this.kSeen = 0; this.marks = [0, 0, 0]; this.sentMk = false; this.rateT = 0; this.resAt = 0; }
@@ -3390,7 +3409,7 @@ const CP = {
   },
   leaveScene() { this.run = false; muStop(); hwEl.style.display = cpR.style.display = cpHud.style.display = 'none'; this.showZones(false); this.podium(null); this.outfit(null); this.judge(null); this.pz = null; clapHush(); },
   outfit(s) { const l = s && !(s === RM.me || this.solo) ? this.look(s) : null, k = JSON.stringify(l); if (k === this.oK) return; this.oK = k; if (!this.myDress && l) this.myDress = dressIdx + 1; if (l) wearLook(l.d, lookArg(l)); else { wearLook(this.myDress ? this.myDress - 1 : dressIdx, LOOK); this.myDress = 0; } },
-  judge(s) { if (JT.m) { scene.remove(JT.m.group); JT.m = null; } if (!s) return; const l = this.look(s); JT.m = mkPlayer(l.d, lookArg(l)); JT.m.group.position.set(0, 0.62, JT.z - 1.5); scene.add(JT.m.group); },
+  judge(a) { for (const m of JT.ms) scene.remove(m.group); JT.ms = []; (a || []).forEach((s, i) => { const l = this.look(s), m = mkPlayer(l.d, lookArg(l)); m.group.position.set((i - (a.length - 1) / 2) * 3.4, 0.62, JT.z - 1.5); scene.add(m.group); JT.ms.push(m); }); },
   showZones(on) { const z = this.prog; [0, 1, 3].forEach((e, i) => { const q = znM[i], v = on && z[e] && z[e].z !== undefined; q.g.visible = !!v; if (v) { const [x, zz, r] = ZN[z[e].z]; q.g.position.set(x, 0, zz); q.r.scale.setScalar(r); q.d.scale.setScalar(r); q.g.userData.r = r; } }); },
   go() {
     if (this.view !== 'card' || !this.mine) return; overlayEl.style.display = 'none'; this.view = 'run'; this.run = true; game.mode = 'play'; $('touchui').style.display = ''; $('touchui').style.visibility = '';
@@ -3445,11 +3464,11 @@ const CP = {
   update(dt) {                                                    // раз на кадр, dt — справжній час
     if (bigT > 0) { bigT -= dt; cpBig.style.opacity = clamp(bigT * 5, 0, 1); }
     if (this.pzT > 0) { this.pzT -= dt; if (this.pzT <= 0) this.pz = null; } this.hop = Math.max(0, this.hop - dt);
-    if (JT.m) { const m = JT.m, y = Math.atan2(P.x, P.z - JT.z + 1.5); m.group.rotation.y = clamp(y, -1, 1); m.armL.rotation.z = -0.16; m.armR.rotation.z = 0.16; }
+    for (const m of JT.ms) { const y = Math.atan2(P.x - m.group.position.x, P.z - JT.z + 1.5); m.group.rotation.y = clamp(y, -1, 1); m.armL.rotation.z = -0.16; m.armR.rotation.z = 0.16; }
     muClock(dt); if (MU.paused) return;
     if (RM.code && RM.d) this.beat(dt);
     if (this.view === 'card') { this.cardT -= dt; const c = $('cpCd'); if (c) setTxt(c, this.cardT > 0 ? (this.mine ? 'Старт через ' : 'Старт не пізніше ніж через ') + Math.ceil(this.cardT) + ' с…' : this.mine ? '' : 'Чекаємо на старт…'); if (this.mine && this.cardT <= 0) this.go(); }
-    else if (this.view === 'run') this.running(dt); else if (this.view === 'watch') this.watching(dt); else if (this.view === 'final') this.podiumAnim(dt);
+    else if (this.view === 'run') this.running(dt); else if (this.view === 'watch') this.watching(dt); else if (this.view === 'final') this.podiumAnim(dt); else if (this.view === 'rate' && !this.sentMk) { this.rateT -= dt; const c = $('cpSec'); if (c) setTxt(c, String(Math.max(0, Math.ceil(this.rateT)))); if (this.rateT <= 0) this.sendMk(); }
     const on = this.view === 'watch' || this.view === 'rate' ? 1 : 0; this.shift += (on - this.shift) * Math.min(1, dt * 3);
   },
   running(dt) {
@@ -3471,7 +3490,7 @@ const CP = {
   },
   protocol(res) {
     this.showZones(false); overlayEl.className = ''; overlayEl.style.display = 'flex'; const r = (a, b, c = '') => `<tr${c}><td>${a}</td><td>${b}</td></tr>`;
-    overlayEl.innerHTML = `<div class="card" style="width:min(92vw,420px);box-sizing:border-box"><h1>Оцінка гри: ${res.g.toFixed(1)}</h1><table class="sc">${this.prog.map((e, i) => r(e.h + (e.ok ? ' <small>+ умова</small>' : ''), res.e[i].toFixed(1))).join('')}${r('Увесь каток', res.ice.toFixed(1))}${r('Без падінь' + (res.f ? ` <small>падінь: ${res.f}</small>` : ''), res.clean.toFixed(1))}</table>${this.solo ? '<button class="big" id="cpAgain">Нова програма</button> <button class="mini" id="cpSame">Ще раз цю</button>' : '<p class="note">Суперник ставить оцінки. Їх побачиш на п’єдесталі.</p>'}</div>`;
+    overlayEl.innerHTML = `<div class="card" style="width:min(92vw,420px);box-sizing:border-box"><h1>Оцінка гри: ${res.g.toFixed(1)}</h1><table class="sc">${this.prog.map((e, i) => r(e.h + (e.ok ? ' <small>+ умова</small>' : ''), res.e[i].toFixed(1))).join('')}${r('Увесь каток', res.ice.toFixed(1))}${r('Без падінь' + (res.f ? ` <small>падінь: ${res.f}</small>` : ''), res.clean.toFixed(1))}</table>${this.solo ? '<button class="big" id="cpAgain">Нова програма</button> <button class="mini" id="cpSame">Ще раз цю</button>' : '<p class="note">Суперники ставлять оцінки. Їх побачиш на п’єдесталі.</p>'}</div>`;
     if (this.solo) { $('cpAgain').addEventListener('click', () => { ac(); this.startSolo(); }); $('cpSame').addEventListener('click', () => { ac(); this.card(); }); }
   },
   hud(force) {
@@ -3516,51 +3535,64 @@ const CP = {
   watching(dt) {
     const v = this.live; if (v && this.lt - this.ct < 0.9) { (v.e || []).forEach((q, i) => { const e = this.prog[i]; if (!e || !q) return; if (q[0] >= 0.7 && e.q < 0.7) { big('✓ ' + e.h, '#8ff0ae', 1); tone(880, 0.14, 'triangle', 0.05); } e.q = q[0]; e.ok = !!q[1]; }); this.falls = v.f | 0; this.ice = v.i | 0; } this.hud();
     const T = this.T; if (T < 0) { const c = Math.min(3, Math.ceil(-T / BEAT)); if (c !== this.cd) { this.cd = c; big(String(c), '#fff', 0.55); } } else if (this.cd) { this.cd = 0; }
-    const res = RM.d && RM.d.res && RM.d.res[this.key]; if (res) { this.resAt = this.resAt || performance.now(); if (this.ct >= this.lt - 0.65 || performance.now() - this.resAt > 4000) { this.view = 'rate'; this.run = false; game.mode = 'menu'; muStop(0.9); clapSound(); cpHud.style.display = 'none'; this.pz = 'bow'; this.pzT = 2.5; P.vx = P.vz = 0; P.jumpT = -1; P.y = 0; P.state = 'ok'; EL.pose = null; TZ.on = false; SP.n = 0; P.scratchT = 0; JC.t = -1; this.showZones(false); this.rate(); } }
+    const res = RM.d && RM.d.res && RM.d.res[this.key]; if (res) { this.resAt = this.resAt || performance.now(); if (this.ct >= this.lt - 0.65 || performance.now() - this.resAt > 4000) { this.view = 'rate'; this.run = false; game.mode = 'menu'; muStop(0.9); clapSound(); cpHud.style.display = 'none'; this.pz = 'bow'; this.pzT = 2.5; P.vx = P.vz = 0; P.jumpT = -1; P.y = 0; P.state = 'ok'; EL.pose = null; TZ.on = false; SP.n = 0; P.scratchT = 0; JC.t = -1; this.showZones(false); this.rateT = CP_RATE; this.rate(); } }
   },
   // --- три оцінки від 1 до 10 ---
   rate() {
     const fin = this.view === 'rate', full = this.marks.every(m => m > 0); cpR.style.display = 'block';
     if (this.sentMk) { cpR.innerHTML = '<p style="text-align:center;margin:8px 0">Оцінки надіслано ✓</p>'; return; }
-    cpR.innerHTML = MARKS.map((n, i) => `<p>${n}</p><div class="mk">${Array.from({ length: 10 }, (_, k) => `<button data-i="${i}" data-v="${k + 1}" class="${this.marks[i] === k + 1 ? 'on' : ''}" aria-label="${n} ${k + 1}">${k + 1}</button>`).join('')}</div>`).join('') + (fin ? `<button class="big" id="cpSend"${full ? '' : ' disabled'}>${full ? 'Надіслати оцінки' : 'Постав усі три оцінки'}</button>` : '');
+    cpR.innerHTML = MARKS.map((n, i) => `<p>${n}</p><div class="mk">${Array.from({ length: 10 }, (_, k) => `<button data-i="${i}" data-v="${k + 1}" class="${this.marks[i] === k + 1 ? 'on' : ''}" aria-label="${n} ${k + 1}">${k + 1}</button>`).join('')}</div>`).join('') + (fin ? `<button class="big" id="cpSend"${full ? '' : ' disabled'}>${full ? 'Надіслати оцінки' : 'Постав усі три оцінки'} · <b id="cpSec">${Math.max(0, Math.ceil(this.rateT))}</b></button>` : '');
     cpR.querySelectorAll('.mk button').forEach(b => b.addEventListener('click', () => { this.marks[+b.dataset.i] = +b.dataset.v; tone(500 + b.dataset.v * 50, 0.06, 'triangle', 0.05); this.rate(); }));
-    if (fin && full) $('cpSend').addEventListener('click', () => { if (this.sentMk) return; this.sentMk = true; const k = this.key, m = [...this.marks]; this.rate(); rmSet('mk/' + k, m); });
+    if (fin && full) $('cpSend').addEventListener('click', () => this.sendMk());
   },
+  sendMk() { if (this.sentMk) return; this.sentMk = true; this.rate(); rmSet('mk/' + this.key + '/' + RM.me, [...this.marks]); },   // 0 — не встиг, у середню не йде
   // --- підсумок і п'єдестал ---
   totals() {
-    const d = RM.d, r = d.m.r, o = {}; [0, 1].forEach(i => { const s = i ? other(d.m.f) : d.m.f, k = r + '_' + i, res = d.res[k], mk = Object.values(d.mk[k]).map(v => clamp(+v || 1, 1, 10)), g = clamp(+res.g || 0, 0, 100), j = mk.reduce((a, b) => a + b, 0) / mk.length * 10; o[s] = { s, g, mk, j, tot: Math.round((g * CP_G + j * (1 - CP_G)) * 10) / 10 }; });
-    const a = [o.A, o.B].sort((x, y) => y.tot - x.tot || y.g - x.g); a.tie = a[0].tot === a[1].tot && a[0].g === a[1].g; return a;
+    const d = RM.d, r = d.m.r, a = []; this.order().forEach((s, i) => { const k = r + '_' + i, res = d.res && d.res[k]; if (!res || !this.pl(s)) return; const g = clamp(+res.g || 0, 0, 100), js = Object.values(d.mk && d.mk[k] || {});
+      const mk = MARKS.map((_, c) => { const v = js.map(q => clamp(+(q && q[c]) || 0, 0, 10)).filter(q => q > 0); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0; }), on = mk.filter(v => v > 0), j = on.length ? on.reduce((x, y) => x + y, 0) / on.length * 10 : g;   // ніхто не встиг — лишаються бали гри
+      a.push({ s, g, mk, j, tot: Math.round((g * CP_G + j * (1 - CP_G)) * 10) / 10 }); });
+    a.sort((x, y) => y.tot - x.tot || y.g - x.g); for (const q of a) q.pl = 1 + a.filter(z => z.tot > q.tot || z.tot === q.tot && z.g > q.g).length; return a;
   },
   final() {
-    this.leaveScene(); this.prepare(); this.view = 'final'; const a = this.totals(); this.podium(a); sfx('end'); clapSound(); overlayEl.className = 'fin'; overlayEl.style.display = 'flex'; const [w, l] = a, c = f => `<td>${f(w)}</td><td>${f(l)}</td>`;
-    const t = a.tie ? 'Нічия!' : w.s === RM.me ? 'Ти перемагаєш!' : `Перемагає ${esc(this.name(w.s))}`;
-    overlayEl.innerHTML = `<div class="card"><h1>${t}</h1><table class="sc"><tr><th></th><th>${a.tie ? '' : '1. '}${esc(this.name(w.s))}</th><th>${a.tie ? '' : '2. '}${esc(this.name(l.s))}</th></tr>${MARKS.map((n, i) => `<tr><td>${n}</td>${c(q => q.mk[i])}</tr>`).join('')}<tr><td>Від суперника <small>40%</small></td>${c(q => q.j.toFixed(1))}</tr><tr><td>Від гри <small>60%</small></td>${c(q => q.g.toFixed(1))}</tr><tr class="tot"><td>Разом</td>${c(q => q.tot.toFixed(1))}</tr></table><button class="cpRdy" id="cpRe" style="margin-top:4px;padding:10px"><i></i><span>Ще один матч</span></button><p class="note" id="cpReN" style="margin:6px 0 0;min-height:18px"></p></div>`;
+    this.leaveScene(); this.prepare(); this.view = 'final'; bigT = 0.001; const a = this.totals(), one = a.filter(q => q.pl === 1), nm = q => esc(this.name(q.s)), mv = v => v ? String(Math.round(v * 10) / 10) : '–'; this.podium(a); sfx('end'); clapSound(); overlayEl.className = 'fin'; overlayEl.style.display = 'flex'; const w = one[0];
+    const t = !w ? 'Матч завершено' : one.length > 1 ? 'Нічия!' : w.s === RM.me ? 'Ти перемагаєш!' : `Перемагає ${nm(w)}`, c = f => a.map(q => `<td>${f(q)}</td>`).join(''), pre = q => one.length > 1 && a.length < 3 ? '' : q.pl + '. ';
+    const tb = a.length < 3 ? `<table class="sc"><tr><th></th>${a.map(q => `<th>${pre(q)}${nm(q)}</th>`).join('')}</tr>${MARKS.map((n, i) => `<tr><td>${n}</td>${c(q => mv(q.mk[i]))}</tr>`).join('')}<tr><td>Від суперників <small>40%</small></td>${c(q => q.j.toFixed(1))}</tr><tr><td>Від гри <small>60%</small></td>${c(q => q.g.toFixed(1))}</tr><tr class="tot"><td>Разом</td>${c(q => q.tot.toFixed(1))}</tr></table>`
+      : `<table class="sc mn"><tr><th></th><th>Техн.</th><th>Арт.</th><th>Враж.</th><th>Гра</th><th>Разом</th></tr>${a.map(q => `<tr${q.s === RM.me ? ' class="me"' : ''}><td>${pre(q)}${nm(q)}</td>${q.mk.map(v => `<td>${mv(v)}</td>`).join('')}<td>${q.g.toFixed(1)}</td><td class="t">${q.tot.toFixed(1)}</td></tr>`).join('')}</table>`;
+    overlayEl.innerHTML = `<div class="card"><h1>${t}</h1>${tb}<button class="cpRdy" id="cpRe" style="margin-top:4px;padding:10px"><i></i><span>Ще один матч</span></button><p class="note" id="cpReN" style="margin:6px 0 0;min-height:18px"></p></div>`;
     $('cpRe').addEventListener('click', () => { ac(); const me = this.pl(RM.me), n = RM.d.m.r + 1; this.setReady(me.rd === n ? 0 : n); }); this.finalReady();
   },
-  finalReady() { const b = $('cpRe'); if (!b) return; const n = RM.d.m.r + 1, me = this.pl(RM.me).rd === n, op = (this.pl(other(RM.me)) || {}).rd === n; b.classList.toggle('on', me); b.firstChild.textContent = me ? '✓' : ''; setTxt($('cpReN'), me && !op ? 'Чекаємо суперника…' : op && !me ? 'Суперник хоче ще один матч' : ''); },
+  finalReady() {
+    const b = $('cpRe'); if (!b) return; const n = RM.d.m.r + 1, all = this.here(), k = all.filter(s => this.pl(s).rd === n).length, me = this.pl(RM.me).rd === n; b.classList.toggle('on', me); b.firstChild.textContent = me ? '✓' : ''; b.style.display = all.length > 1 ? '' : 'none';
+    setTxt($('cpReN'), all.length < 2 ? 'Усі вийшли' : !k ? '' : all.length > 2 ? `Готові: ${k}/${all.length}` : me ? 'Чекаємо суперника…' : 'Суперник хоче ще один матч');
+  },
   podium(a) {
-    for (const f of PD.f) scene.remove(f.m.group); PD.f = []; PD.on = !!a; PD.g.visible = cfM.visible = !!a; player.group.visible = !a; if (!a) return; PD.t = 0; PD.tie = a.tie; PD.b2.scale.y = a.tie ? 1.5 / 0.9 : 1; PD.b2.position.y = a.tie ? 0.75 : 0.45; PD.b2.material = a.tie ? PD.m1 : PD.m2;   // нічия — обидві на першій сходинці
-    a.forEach((q, i) => { const l = this.look(q.s), m = mkPlayer(l.d, lookArg(l)); addMedal(m, a.tie ? 0 : i); const y = i && !a.tie ? 0.9 : 1.5; m.group.position.set(i ? 1.15 : -1.15, y, 0); scene.add(m.group); PD.f.push({ m, y }); });
+    for (const f of PD.f) scene.remove(f.m.group); PD.f = []; PD.on = !!a; PD.g.visible = cfM.visible = !!a; player.group.visible = !a; if (!a) return; PD.t = 0; PD.n = a.length; const w = a.length > 2 ? 1.55 : 2.2, X = a.length > 2 ? [0, -1.6, 1.6, 2.95] : [-1.15, 1.15];
+    PD.b.forEach((b, i) => { b.visible = i < a.length; if (!b.visible) return; const h = PD.H[a[i].pl - 1]; b.scale.set(w, h, 1); b.position.set(X[i], h / 2, 0); b.material = PD.st[w][a[i].pl - 1]; });   // рівні бали — однакова сходинка
+    a.forEach((q, i) => { const l = this.look(q.s), m = mkPlayer(l.d, lookArg(l)); if (q.pl < 4) addMedal(m, q.pl - 1); const y = i < 3 ? PD.H[q.pl - 1] : 0.05; m.group.position.set(X[i], y, i < 3 ? 0 : 0.5); scene.add(m.group); PD.f.push({ m, y, win: q.pl === 1 }); });
   },
   podiumAnim(dt) {
     PD.t += dt; const t = PD.t;
-    PD.f.forEach((f, i) => { const m = f.m, win = i === 0 || PD.tie, h = win ? Math.max(0, Math.sin(t * 5)) * 0.22 : 0; m.group.position.y = f.y + h; m.group.rotation.y = Math.sin(t * 0.9 + i * 2) * 0.22;
+    PD.f.forEach((f, i) => { const m = f.m, win = f.win, h = win ? Math.max(0, Math.sin(t * 5)) * 0.22 : 0; m.group.position.y = f.y + h; m.group.rotation.y = Math.sin(t * 0.9 + i * 2) * 0.22;
       if (win) { m.armL.rotation.z = -2.6 + Math.sin(t * 10) * 0.18; m.armR.rotation.z = 2.6 - Math.sin(t * 10) * 0.18; } else { const o = 0.5 + 0.5 * Math.sin(t * 18); m.armL.rotation.x = m.armR.rotation.x = -1.5; m.armL.rotation.z = -0.3 + 0.75 * o; m.armR.rotation.z = 0.3 - 0.75 * o; }
       if (m.wings) { const fl = 0.25 + 0.2 * Math.sin(t * 4); m.wings[0].rotation.y = fl; m.wings[1].rotation.y = -fl; } });
     cf.forEach((c, i) => { c.y -= c.v * dt; if (c.y < 0) { c.y = 9; c.x = rnd(-5, 5); } cfO.position.set(c.x + Math.sin(t + c.a) * 0.4, c.y, c.z); cfO.rotation.set(t * c.w, c.a, t * c.w * 0.6); cfO.updateMatrix(); cfM.setMatrixAt(i, cfO.matrix); }); cfM.instanceMatrix.needsUpdate = true;
   },
   cam() {                                                         // своя камера на п'єдесталі
-    if (!PD.on) return false; const land = innerWidth > innerHeight, asp = innerWidth / innerHeight, d = land ? 9.5 : clamp(5.5 / asp, 9, 13), sw = Math.sin(PD.t * 0.35) * 0.6;
-    if (land) { camera.position.set(3.6 + sw, 2.9, d); camera.lookAt(3.6, 1.9, 0); } else { camera.position.set(sw, 2.6, d); camera.lookAt(0, -0.1, 0); } if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } return true;
+    if (!PD.on) return false; const land = innerWidth > innerHeight, asp = innerWidth / innerHeight, n4 = PD.n > 3, wide = PD.n > 2, d = land ? (wide ? 11 : 9.5) : wide ? clamp((n4 ? 7.4 : 6.2) / asp, 10, 17) : clamp(5.5 / asp, 9, 13), cx = n4 ? 0.62 : 0, sw = Math.sin(PD.t * 0.35) * 0.6;
+    if (land) { camera.position.set(3.6 + sw, 2.9, d); camera.lookAt(3.6, 1.9, 0); } else { camera.position.set(cx + sw, 2.6, d); camera.lookAt(cx, wide ? -0.6 : -0.1, 0); } if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } return true;
   },
   beat(dt) {                                                      // «я тут» щочотири секунди; якщо суперник мовчить — чесно кажемо
     RM.hbT -= dt; if (RM.hbT <= 0) { RM.hbT = 4; if (this.pl(RM.me)) fetch(rmUrl('p/' + RM.me + '/hb'), { method: 'PUT', body: String(++RM.hb) }).catch(() => { }); }
-    lobAnnounce(this.view === 'lobby' && !!this.pl(RM.me) && !this.pl(other(RM.me)), dt); const off = !!this.pl(other(RM.me)) && performance.now() - RM.seen > 13000; if (off !== !!this.gone) { this.gone = off; if (!off) big('Суперник повернувся', '#8ff0ae', 1.2); } if (off && this.view !== 'run' && bigT <= 0) big('Немає зв’язку із суперником', '#ffb0a0', 1.5);
+    const all = this.here(), m = RM.d.m, first = all[0] === RM.me; lobAnnounce(this.view === 'lobby' && !m && !RM.d.x && first && all.length < 4, dt);
+    const net = all.some(s => s !== RM.me && !this.quiet(s, 13000));   // мовчать усі — мабуть, зв'язку немає в мене
+    if (all.length > 2 && net && this.lead()) for (const s of all) if (this.quiet(s, 45000)) { RM.seen[s] = performance.now(); fetch(rmUrl('p/' + s), { method: 'DELETE' }).catch(() => { }); }   // утрьох і вчотирьох не чекаємо зниклого
+    const k = this.key, res = RM.d.res && RM.d.res[k]; if (res && m) { this.resT += dt; if (this.resT > CP_RATE + 10 && net && this.lead()) { this.resT = 0; for (const s of this.judges(this.who)) if (!(RM.d.mk && RM.d.mk[k] && RM.d.mk[k][s])) rmSet('mk/' + k + '/' + s, [0, 0, 0]); } }   // суддя згорнув гру — не гальмує інших
+    const w = (m && this.seats().length > 2 ? [this.who] : all).find(s => s !== RM.me && this.pl(s) && this.quiet(s, 13000)), off = !!w && this.view !== 'final'; if (off !== !!this.gone) { this.gone = off; if (!off && this.view !== 'final') big('Зв’язок відновлено', '#8ff0ae', 1.2); } if (off && this.view !== 'run' && bigT <= 0) big('Немає зв’язку: ' + this.name(w), '#ffb0a0', 1.5);
   }
 };
 let xT = 0; cpX.addEventListener('click', () => { if (xT) { clearTimeout(xT); xT = 0; cpX.textContent = '✕'; if (CP.solo) CP.menu(); else CP.exit(); return; } cpX.textContent = 'Вийти?'; xT = setTimeout(() => { xT = 0; cpX.textContent = '✕'; }, 2500); });
 lnEl.forEach((e, i) => e.addEventListener('pointerdown', ev => { ev.preventDefault(); CP.lane(i); })); hwEl.addEventListener('touchstart', ev => ev.preventDefault(), { passive: false });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { MU.paused = true; if (audioCtx) audioCtx.suspend(); } else { MU.paused = false; if (audioCtx) audioCtx.resume(); lastT = performance.now(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { MU.paused = true; if (audioCtx) audioCtx.suspend(); } else { MU.paused = false; for (const k of SEATS) RM.seen[k] = performance.now(); if (audioCtx) audioCtx.resume(); lastT = performance.now(); } });
 Object.assign(window.__dbg, { CP, RM, MU, PD, SP, TZ, EL, makeProgram, ZN });
 CP.menu();
 
@@ -3602,7 +3634,7 @@ const EN = [
   ['Головне меню', 'Main menu'], ['рух', 'move'], ['Пробіл', 'Space'], ['стрибок', 'jump'], ['прискорення', 'boost'], ['заново', 'restart'], ['ПКМ камера', 'RMB camera'], ['колесо зум', 'wheel zoom'], ['СКМ скинути', 'MMB reset'], ['M звук', 'M sound'],
   ['стрибни через бортик або в ворота — забіг', 'jump over the boards or through a gate — run'], ['стрибни через бортик', 'jump over the boards'], [' с · ', ' s · '], [' с…', ' s…'], ['−3 с', '−3 s'], ['−5 с', '−5 s'], ['−5с', '−5s'],
 ];
-EN.push(...[["Змагання на двох", "Head-to-head competition"], ["Кожен катає програму 40 секунд. Суперник ставить три оцінки, гра рахує свої бали.", "Each of you skates a 40-second program. Your rival gives three marks, the game adds its own score."], ["Увійти до кімнати", "Join room"], ["Створити нову кімнату", "Create a new room"], ["Створити кімнату", "Create a room"], ["Код кімнати", "Room code"], ["Увійти", "Join"], ["Потренуватися без суперника", "Practise without a rival"], ["З’єднуюсь…", "Connecting…"], ["Введи код кімнати", "Enter the room code"], ["Немає зв’язку з базою", "No connection to the database"], ["База не відповіла, спробуй ще раз", "The database did not answer, try again"], ["База поки не пускає в кімнати: треба оновити правила Firebase", "The database does not allow rooms yet: the Firebase rules need an update"], ["Такої кімнати немає", "There is no such room"], ["У кімнаті вже двоє", "The room is already full"], ["Кімнату закрито", "The room was closed"], ["Кімната", "Room"], ["Надіслати посилання", "Send the link"], ["Чекаємо суперника…", "Waiting for your rival…"], ["ще не готовий", "not ready yet"], ["готовий ✓", "ready ✓"], ["це ти", "you"], ["Готовий", "Ready"], ["Раунд почнеться, коли обидва поставлять галочку", "The round starts when you both tick the box"], ["Суперник вийшов", "Your rival left"], ["Суперник повернувся", "Your rival is back"], ["Немає зв’язку із суперником", "No connection to your rival"], ["Вийти?", "Leave?"], ["Твій вихід!", "Your turn!"], ["На льоду", "On the ice:"], ["Порядок довільний. Проїдь увесь каток: це ще до 10 балів. Без падінь — теж 10.", "Any order. Cover the whole rink for up to 10 more points. No falls is worth 10 too."], ["Дивись виступ і став оцінки внизу екрана", "Watch and give your marks at the bottom of the screen"], ["Старт не пізніше ніж через", "Starts at the latest in"], ["Старт через", "Starts in"], ["Чекаємо на старт…", "Waiting for the start…"], ["Старт!", "Go!"], ["Почати", "Start"], ["Потрійний стрибок", "Triple jump"], ["Четверний стрибок", "Quad jump"], ["Каскад: два подвійні поспіль", "Combination: two doubles in a row"], ["Дзиґа", "Sit spin"], ["Більман", "Biellmann"], ["Твізл на 4 оберти", "Twizzle, 4 turns"], ["Ластівка, 3 секунди", "Spiral, 3 seconds"], ["Кораблик, 3 секунди", "Spread eagle, 3 seconds"], ["Сальто назад", "Backflip"], ["Доріжка кроків", "Step sequence"], ["поштовх у рожевому колі", "take off in the pink circle"], ["у синьому колі", "in the blue circle"], ["одразу другий, в інший бік", "a second one straight after, the other way"], ["протримай 4 секунди", "hold for 4 seconds"], ["жодного промаху", "no misses"], ["заїдь у жовте коло", "skate into the yellow circle"], ["в останні 10 секунд", "in the last 10 seconds"], ["Не повністю", "Not complete"], ["Тисни в такт!", "Tap on the beat!"], ["Точно!", "Perfect!"], ["Добре", "Good"], ["Зарано", "Too early"], ["Повз", "Missed"], ["Програму завершено!", "Program complete!"], ["Оцінка гри:", "Game score:"], ["+ умова", "+ condition"], ["Увесь каток", "Whole rink"], ["Каток", "Rink"], ["Без падінь", "No falls"], ["падінь", "falls"], ["Нова програма", "New program"], ["Ще раз цю", "This one again"], ["Суперник ставить оцінки. Їх побачиш на п’єдесталі.", "Your rival is marking. You will see the marks on the podium."], ["Техніка", "Technique"], ["Артистизм", "Artistry"], ["Враження", "Impression"], ["Постав усі три оцінки", "Give all three marks"], ["Надіслати оцінки", "Send marks"], ["Оцінки надіслано ✓", "Marks sent ✓"], ["Нічия!", "It is a tie!"], ["Ти перемагаєш!", "You win!"], ["Перемагає", "Winner:"], ["Від суперника", "From rival"], ["Від гри", "From the game"], ["Разом", "Total"], ["Ще один матч", "Another match"], ["Суперник хоче ще один матч", "Your rival wants another match"], ["Втомилася!", "Tired!"], ["Відкриті кімнати", "Open rooms"], ["Зайти", "Join"], ["Поки що ніхто не чекає. Створи кімнату, і тебе побачать тут.", "Nobody is waiting yet. Create a room and others will see you here."]]);
+EN.push(...[["Увійти до кімнати", "Join room"], ["Створити нову кімнату", "Create a new room"], ["Створити кімнату", "Create a room"], ["Код кімнати", "Room code"], ["Увійти", "Join"], ["З’єднуюсь…", "Connecting…"], ["Введи код кімнати", "Enter the room code"], ["Немає зв’язку з базою", "No connection to the database"], ["База не відповіла, спробуй ще раз", "The database did not answer, try again"], ["База поки не пускає в кімнати: треба оновити правила Firebase", "The database does not allow rooms yet: the Firebase rules need an update"], ["Такої кімнати немає", "There is no such room"], ["Кімнату закрито", "The room was closed"], ["Кімната", "Room"], ["Надіслати посилання", "Send the link"], ["Чекаємо суперника…", "Waiting for your rival…"], ["ще не готовий", "not ready yet"], ["готовий ✓", "ready ✓"], ["це ти", "you"], ["Готовий", "Ready"], ["Суперник вийшов", "Your rival left"], ["Вийти?", "Leave?"], ["Твій вихід!", "Your turn!"], ["На льоду", "On the ice:"], ["Порядок довільний. Проїдь увесь каток: це ще до 10 балів. Без падінь — теж 10.", "Any order. Cover the whole rink for up to 10 more points. No falls is worth 10 too."], ["Дивись виступ і став оцінки внизу екрана", "Watch and give your marks at the bottom of the screen"], ["Старт не пізніше ніж через", "Starts at the latest in"], ["Старт через", "Starts in"], ["Чекаємо на старт…", "Waiting for the start…"], ["Старт!", "Go!"], ["Почати", "Start"], ["Потрійний стрибок", "Triple jump"], ["Четверний стрибок", "Quad jump"], ["Каскад: два подвійні поспіль", "Combination: two doubles in a row"], ["Дзиґа", "Sit spin"], ["Більман", "Biellmann"], ["Твізл на 4 оберти", "Twizzle, 4 turns"], ["Ластівка, 3 секунди", "Spiral, 3 seconds"], ["Кораблик, 3 секунди", "Spread eagle, 3 seconds"], ["Сальто назад", "Backflip"], ["Доріжка кроків", "Step sequence"], ["поштовх у рожевому колі", "take off in the pink circle"], ["у синьому колі", "in the blue circle"], ["одразу другий, в інший бік", "a second one straight after, the other way"], ["протримай 4 секунди", "hold for 4 seconds"], ["жодного промаху", "no misses"], ["заїдь у жовте коло", "skate into the yellow circle"], ["в останні 10 секунд", "in the last 10 seconds"], ["Не повністю", "Not complete"], ["Тисни в такт!", "Tap on the beat!"], ["Точно!", "Perfect!"], ["Добре", "Good"], ["Зарано", "Too early"], ["Повз", "Missed"], ["Програму завершено!", "Program complete!"], ["Оцінка гри:", "Game score:"], ["+ умова", "+ condition"], ["Увесь каток", "Whole rink"], ["Каток", "Rink"], ["Без падінь", "No falls"], ["падінь", "falls"], ["Нова програма", "New program"], ["Ще раз цю", "This one again"], ["Техніка", "Technique"], ["Артистизм", "Artistry"], ["Враження", "Impression"], ["Постав усі три оцінки", "Give all three marks"], ["Надіслати оцінки", "Send marks"], ["Оцінки надіслано ✓", "Marks sent ✓"], ["Нічия!", "It is a tie!"], ["Ти перемагаєш!", "You win!"], ["Перемагає", "Winner:"], ["Від гри", "From the game"], ["Разом", "Total"], ["Ще один матч", "Another match"], ["Суперник хоче ще один матч", "Your rival wants another match"], ["Втомилася!", "Tired!"], ["Відкриті кімнати", "Open rooms"], ["Зайти", "Join"], ["Поки що ніхто не чекає. Створи кімнату, і тебе побачать тут.", "Nobody is waiting yet. Create a room and others will see you here."], ["Від двох до чотирьох гравців. Кожен катає програму 40 секунд, решта ставить оцінки, гра рахує свої бали.", "Two to four players. Everyone skates a 40-second program, the others give marks, the game adds its own score."], ["Змагання", "Competition"], ["Потренуватися без суперників", "Practise without rivals"], ["Закрита кімната", "Private room"], ["її не видно у списку, вхід за кодом або посиланням", "hidden from the list, join by code or link"], ["У кімнаті вже четверо", "The room is already full"], ["Там уже йде матч", "A match is already on there"], ["Тебе довго не було, кімната пішла далі", "You were away too long, the room moved on"], ["Чекаємо суперників…", "Waiting for rivals…"], ["Є ще місце", "There is room for more"], ["Матч почнеться, коли всі в кімнаті поставлять галочку", "The match starts when everyone in the room ticks the box"], ["Виступ", "Skate"], ["Суперники ставлять оцінки. Їх побачиш на п’єдесталі.", "Your rivals are marking. You will see the marks on the podium."], ["Від суперників", "From rivals"], ["Немає зв’язку:", "No connection:"], ["Зв’язок відновлено", "Connection is back"], ["Усі вийшли", "Everyone has left"], ["Матч завершено", "The match is over"], ["Техн.", "Tech."], ["Арт.", "Art."], ["Враж.", "Impr."], ["Гра", "Game"], ["Готові:", "Ready:"]]);
 EN.sort((a, b) => b[0].length - a[0].length);
 function trText(s) { if (!s || !/[А-Яа-яІіЇїЄєҐґ]/.test(s)) return s; for (const [u, e] of EN) if (s.includes(u)) s = s.split(u).join(e); return s; }
 function trNode(root) {
