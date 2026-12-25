@@ -808,10 +808,11 @@ function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.
 function doJump() {
   if (game.zone !== 'arena') { ringJump(); return; }
   if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0 || RD.tr) return;
-  const j = pick(JUMPS);
+  const fl = BK.bk > 0, j = fl ? ['Сальто назад', 0, 150] : pick(JUMPS); BK.flip = fl; P.jumpH = fl ? 2 : 1.5;
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
-  P.tiredJump = (P.fat || 0) >= 3; P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0;
-  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = 0.7 + 0.12 * j[1]; sfx('jump');
+  P.tiredJump = !fl && (P.fat || 0) >= 3; if (!fl) { P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
+  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : 0.7 + 0.12 * j[1]; sfx('jump');
+  if (fl) { BK.bk = 0.7; clapStart(P.jumpDur + 4.2); }
 }
 function fallPlayer(speed) {
   P.state = 'fall'; P.t = 0; P.jumpT = -1; P.y = 0; game.falls++; game.combo = 0; game.comboT = 0;
@@ -841,6 +842,7 @@ function updatePlayer(dt) {
   const boost = !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
   if (game.mode !== 'play') mag = 0;
   let speed = Math.hypot(P.vx, P.vz);
+  if (BK.step(dt, mag, mx, mz, speed, boost)) mag = 0;
 
   if (P.state === 'ok') {
     P.inv = Math.max(0, P.inv - dt); P.cd = Math.max(0, P.cd - dt); P.stopCd = Math.max(0, (P.stopCd || 0) - dt);
@@ -877,7 +879,7 @@ function updatePlayer(dt) {
       if (Math.hypot(lx, lz) > 2.5) spray(P.x, P.z, -lx * 0.2, -lz * 0.2, 1, 2.5);
       if (boost && speed > 12) spray(P.x - fx * 0.5, P.z - fz * 0.5, -fx * 2, -fz * 2, 1, 1.5);
     } else {
-      const k = Math.exp(-0.5 * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
+      const k = Math.exp(-(BK.bk > 0 ? 0.13 : 0.5) * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
     }
     P.idleT = speed < 0.8 ? P.idleT + dt : 0;
     if (mag <= 0.06) P.hdAcc *= Math.exp(-3 * dt);
@@ -893,7 +895,7 @@ function updatePlayer(dt) {
   if (P.jumpT >= 0) {
     P.jumpT += dt / P.jumpDur;
     const t = P.jumpT;
-    P.y = 4 * 1.5 * t * (1 - t);
+    P.y = 4 * (P.jumpH || 1.5) * t * (1 - t);
     if (t >= 1) {
       P.jumpT = -1; P.y = 0; P.cd = 0.35; game.jumps++; sfx('land');
       if (P.tiredJump) { P.tiredJump = false; P.fromScratch = false; fallPlayer(speed); game.score = Math.max(0, game.score - 50); if (!game.free) game.time = Math.max(1, game.time - 5); floatText('Втомилася! −50 · −5 с', P.x, P.z, '#ff6a6a', 2.5); return; }
@@ -961,7 +963,7 @@ function freeMove(s, dt, t) {
     if (s.burst > 0) s.burst -= dt; else if (SRA() < dt * 0.25) s.burst = ra(1.2, 2.5);   // ривок: обгін
     const vt = s.baseV * (0.8 + 0.4 * Math.sin(t * 0.55 + s.ph * 3)) * (s.burst > 0 ? 1.35 : 1);
     s.v += (vt - s.v) * Math.min(1, dt * 1.6);
-    const sv = s.v * snowK(s); s.x += Math.sin(s.hd) * sv * dt; s.z += Math.cos(s.hd) * sv * dt;
+    const sv = s.v * snowK(s) * (1 - CL.k); s.x += Math.sin(s.hd) * sv * dt; s.z += Math.cos(s.hd) * sv * dt;
   } else if (s.state === 'fall') {
     s.slide *= Math.exp(-2.2 * dt); s.t += dt; s.x += Math.sin(s.hd) * s.slide * dt; s.z += Math.cos(s.hd) * s.slide * dt;
     if (s.t > 2.8) { s.state = 'rise'; s.t = 0; }
@@ -1000,7 +1002,7 @@ function updateSkaters(dt, t) {
     else if (qOn) { if (s.state === 'fall') { s.t += dt; if (s.t > 2.8) { s.state = 'rise'; s.t = 0; } } else if (s.state === 'rise') { s.t += dt; if (s.t > 0.8) { s.state = 'ok'; s.t = 0; } } quakeSkater(s, dt); if (s.qs === 'gone') continue; }
     else {
     if (s.state === 'ok') {
-      const full = s.v * dt; let st = full * snowK(s);
+      const full = s.v * dt * (1 - CL.k); let st = full * snowK(s);
       if (s.snow > 0) s.lag = (s.lag || 0) + full - st;
       else if (s.lag > 0) { const c = Math.min(s.lag, full * 0.15); s.lag -= c; st += c; }   // потроху наздоганяє своє місце, щоб люди на доріжці не злипались
       s.s += st;
@@ -1040,6 +1042,7 @@ function updateSkaters(dt, t) {
     m.armL.rotation.x = -sw * 0.8; m.armR.rotation.x = sw * 0.8;
     m.armL.rotation.z = -0.15 - s.pose * 0.9; m.armR.rotation.z = 0.15 + s.pose * 0.9;
     m.body.rotation.x = -0.25 * s.pose;
+    clapPose(s, t);
   }
 }
 
@@ -1098,6 +1101,74 @@ function updatePlayerModel(dt, t) {
     stars[i].visible = dz;
     if (dz) { const a = t * 5 + i * (TWO_PI / stars.length); stars[i].position.set(Math.cos(a) * 0.45, 1.75 - 0.35 * P.pose + Math.sin(t * 9 + i) * 0.05, Math.sin(a) * 0.45); stars[i].rotation.y = a * 2; }
   }
+}
+
+// ================= Сальто назад (вільне катання) =================
+// На ходу різко смикни джойстик назад і відпусти — їде спиною вперед; ⤴ у цей час — сальто.
+const BK = {
+  bk: 0, rv: 0, used: false, flip: false, w: 0, ui: false,
+  face() { this.bk = 0; if (Math.hypot(P.vx, P.vz) > 0.5) P.hd = Math.atan2(P.vx, P.vz); },
+  step(dt, mag, mx, mz, speed, boost) {                            // true — джойстик поки не діє
+    if (!game.free || game.road || game.mode !== 'play' || P.state !== 'ok' || P.scratchT > 0) { this.bk = this.rv = 0; return false; }
+    if (P.jumpT >= 0) { this.rv = 0; if (!this.flip) this.bk = 0; return false; }
+    if (this.bk > 0) {
+      if (mag > 0.3) { this.bk = 0; this.used = true; return false; }   // тягне далі — розвертається й їде обличчям
+      this.bk -= dt; if (this.bk <= 0 || speed < 1.5) this.face(); return true;
+    }
+    const opp = mag > 0.3 && speed > 5 && (P.vx * mx + P.vz * mz) / speed < -0.5;
+    if (this.rv > 0) {
+      if (mag < 0.12) { this.rv = 0; this.bk = 2.2; P.camelT = 0; P.hd = Math.atan2(-P.vx, -P.vz); P.hdAcc = 0; floatText('Спиною вперед!', P.x, P.z, '#7ad0ff'); sfx('kick'); clapBuffer(); return true; }
+      this.rv += dt; if (this.rv > 0.27 || boost) { this.rv = 0; this.used = true; return false; }
+      return true;
+    }
+    if (!opp) { this.used = false; return false; }
+    if (!this.used && !boost) { this.rv = dt; return true; }        // зі ⚡ лишається снігове гальмо
+    return false;
+  }
+};
+function flipModel(dt) {
+  const ui = BK.bk > 0 && P.jumpT < 0 && game.zone === 'arena'; if (ui !== BK.ui) { BK.ui = ui; $('btnJump').textContent = ui ? '🤸' : '⤴'; }
+  const m = player, on = BK.flip && P.jumpT >= 0 && P.state === 'ok' && game.zone === 'arena' && !game.road;
+  if (!on && BK.w === 0) return;
+  BK.w += ((on ? 1 : 0) - BK.w) * Math.min(1, dt * 10); if (game.zone !== 'arena' || P.state !== 'ok' || (!on && BK.w < 0.01)) BK.w = 0;
+  const w = BK.w, mix = (a, b) => a + (b - a) * w;
+  m.legL.scale.y = m.legR.scale.y = mix(1, 0.8); m.inner.position.y = 0; if (!w) return;
+  m.legL.rotation.x = mix(m.legL.rotation.x, -1.1); m.legR.rotation.x = mix(m.legR.rotation.x, -1.1);
+  m.armL.rotation.x = mix(m.armL.rotation.x, -1.2); m.armR.rotation.x = mix(m.armR.rotation.x, -1.2); m.armL.rotation.z = mix(m.armL.rotation.z, -0.2); m.armR.rotation.z = mix(m.armR.rotation.z, 0.2);
+  if (on) { const q = clamp(P.jumpT, 0, 1), th = -TWO_PI * q * q * (3 - 2 * q), c = 1.05; m.inner.rotation.x = m.inner.rotation.x * (1 - w) + th; m.inner.position.y = c - c * Math.cos(th); m.inner.position.z -= c * Math.sin(th); }   // оберт назад навколо центра тіла
+}
+// --- оплески: усі на льоду зупиняються, повертаються до гравця й плещуть ---
+const CL = { t: 0, k: 0, buf: null, src: null };
+const clapTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.font = '72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('👏', 48, 52); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; })();
+function clapBuffer() {                                             // шум залу: сотні коротких хлопків
+  if (CL.buf) return CL.buf; const a = ac(); if (!a) return null;
+  const sr = a.sampleRate, D = 5, b = a.createBuffer(1, sr * D, sr), d = b.getChannelData(0);
+  for (let i = 0; i < 650; i++) { const at = (Math.random() * (D - 0.1) * sr) | 0, n = (sr * rnd(0.012, 0.03)) | 0, v = rnd(0.12, 0.5); let lp = 0; const f = rnd(0.25, 0.6); for (let k = 0; k < n; k++) { lp += (Math.random() * 2 - 1 - lp) * f; d[at + k] += lp * v * Math.exp(-5 * k / n); } }
+  return CL.buf = b;
+}
+function clapSound(sec) {
+  clapHush(); if (muted) return; const a = ac(), b = clapBuffer(); if (!a || !b) return;
+  const s = a.createBufferSource(), g = a.createGain(), t = a.currentTime; s.buffer = b; s.loop = true;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.7, t + 0.7); g.gain.setValueAtTime(0.7, t + sec - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + sec);
+  s.connect(g); g.connect(a.destination); s.start(t); s.stop(t + sec); CL.src = s;
+}
+function clapHush() { if (CL.src) { try { CL.src.stop(); } catch (e) { } CL.src = null; } }
+function clapStart(sec) { CL.t = sec; clapSound(sec); taskMsg('👏 БРАВО! 👏', sec * 1000 - 400); }
+function updateClap(dt) {
+  if (CL.t > 0 && (!game.free || game.mode !== 'play' || game.zone !== 'arena' || game.road || P.state !== 'ok')) { CL.t = 0; clapHush(); taskMsg('', 0); }
+  CL.t = Math.max(0, CL.t - dt); CL.k += ((CL.t > 0 ? 1 : 0) - CL.k) * Math.min(1, dt * 7); if (CL.k < 0.01 && !CL.t) CL.k = 0;
+}
+function clapPose(s, t) {
+  const k = s.state === 'ok' ? CL.k * (1 - s.pose) : 0;
+  if (s.clS) s.clS.visible = k > 0.3; if (k <= 0) return;
+  const m = s.m, o = 0.5 + 0.5 * Math.sin(t * 24 + s.ph * 5), mix = (a, b) => a + (b - a) * k;   // o: 1 — долоні разом
+  m.group.rotation.y += wrapA(Math.atan2(P.x - s.x, P.z - s.z) - m.group.rotation.y) * k;
+  m.group.position.y += Math.abs(Math.sin(t * 6 + s.ph)) * 0.1 * k;
+  m.legL.rotation.x *= 1 - k; m.legR.rotation.x *= 1 - k; m.inner.rotation.x *= 1 - k;
+  m.armL.rotation.x = mix(m.armL.rotation.x, -1.75); m.armR.rotation.x = mix(m.armR.rotation.x, -1.75);
+  m.armL.rotation.z = mix(m.armL.rotation.z, -0.45 + 0.98 * o); m.armR.rotation.z = mix(m.armR.rotation.z, 0.45 - 0.98 * o);
+  if (!s.clS) { s.clS = new THREE.Sprite(new THREE.SpriteMaterial({ map: clapTex, transparent: true, depthWrite: false, depthTest: false })); s.clS.renderOrder = 8; m.group.add(s.clS); }
+  s.clS.position.set(0, 2.75 + 0.12 * o, 0); s.clS.scale.setScalar((0.95 + 0.3 * o) * k);
 }
 
 // ================= SWAGA: туманний шлейф (тільки вільне катання) =================
@@ -1178,9 +1249,11 @@ function frame(now) {
     if (game.time <= 0) { game.time = 0; showEnd(); }
   }
   if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
+  updateClap(dt);
   if (game.road) updateRoad(dt, time); else updateSkaters(dt, time); updateSwagFog(dt, time); updateRoadGate(time);
   updateSharks(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
+  flipModel(dt);
   updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
   blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
   for (let i = 0; i < skaters.length; i++) { const s = skaters[i], q = blobList[i + 1]; q.x = s.x; q.z = s.z; q.r = s.hockey ? 1.3 : 0.8; }
@@ -1240,7 +1313,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { BK, CL,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
@@ -2769,7 +2842,7 @@ const EN = [
   ['Збери всі зірки!', 'Collect all the stars!'], ['Усі зірки!', 'All stars!'], ['Бульк!', 'Splash!'], ['Втомилася!', 'Tired!'], ['Ой!', 'Oops!'],
   ['ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!', 'THE RED HOCKEY PLAYER IS HUNTING YOU!'], ['ВРІЗАВСЯ В КОЛОНУ!', 'CRASHED INTO THE PILLAR!'], ['Червоний хокеїст пішов', 'The red hockey player left'], ['Червоний вибув!', 'Red is out!'], ['Він кинувся!', 'He charged!'], ['Червоний!', 'Red!'],
   ['ЗЕМЛЕТРУС!', 'EARTHQUAKE!'], ['ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК!', 'ZAMBONI! RUN BACK TO THE RINK!'], ['Втекла від машини!', 'Escaped the zamboni!'], ['Розчавила!', 'Squashed!'], ['Слизько!', 'Slippery!'], ['Ухилилась', 'Dodged'],
-  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
+  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['Сальто назад', 'Backflip'], ['Спиною вперед!', 'Skating backwards!'], ['БРАВО!', 'BRAVO!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
   ['ЗАБІГ!', 'RUN!'], ['НА КРИЖИНУ!', 'TO THE ICE!'], ['До сортування!', 'To sorting!'], ['Сортування', 'Sorting'],
   ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
   ['Виступ на катку', 'Rink performance'], ['Каток світиться — глядачі чекають!', 'The rink is lit — the crowd is waiting!'], ['30 секунд · стрибки, обертання, комбо', '30 seconds · jumps, spins, combos'], ['Кожні 12 очок =', 'Every 12 points ='], ['для ремонту міста', 'for city repairs'],
