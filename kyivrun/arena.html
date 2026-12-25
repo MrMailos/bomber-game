@@ -618,7 +618,7 @@ function showMenu() {
     <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
     <div class="stats" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false" style="width:120px"> <button class="big" id="wardBtn" style="margin-top:0;padding:8px 14px;font-size:15px">👗 Роздягальня</button></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b></div>
-    <button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
+    <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
@@ -629,6 +629,7 @@ function showMenu() {
   const hb = $('btnHome'); if (hb) hb.style.display = 'none';
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = true; startRound(); });
+  $('tutBtn').addEventListener('click', () => { saveNick(); location.href = 'tutor-dac2d1adbe.html'; });
   $('simpleBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = false; startRound(); });
   $('lbBtn').addEventListener('click', () => { const b = $('menuLb'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; $('lbBtn').textContent = open ? '✖ Сховати рекорди' : '🏆 Таблиця рекордів'; if (open) { b.textContent = 'Завантажую таблицю…'; lbRender('menuLb', game.nick, -1); } });
   $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; game.quake = false; startRound(); });
@@ -2328,7 +2329,7 @@ const EN = [
   ['Обережно: після 3 стрибків поспіль фігуристка втомлюється', 'Careful: after 3 jumps in a row the skater gets tired'], ['Повернення до міста через', 'Back to the city in'], ['До міста', 'To the city'],
   ['крути фігуристку пальцем', 'spin the skater with your finger'], ['Нагороди', 'Awards'], ['Ковзани', 'Skates'], ['Одяг', 'Clothes'], ['Зачіска', 'Hairstyle'], ['Готово', 'Done'],
   ['зараз нагорода — обери колір, щоб зняти', 'award on — pick a colour to take it off'], ['Спідничка', 'Skirt'], ['Топ', 'Top'],
-  ['Звичайний — сьогодні', 'Normal — today'], ['Челендж — сьогодні', 'Challenge — today'], ['Ще ніхто не грав', 'Nobody has played yet'], ['Звичайний', 'Normal'], ['Челендж', 'Challenge'],
+  ['Звичайний — сьогодні', 'Normal — today'], ['Челендж — сьогодні', 'Challenge — today'], ['Ще ніхто не грав', 'Nobody has played yet'], ['🎓 Туторіал', '🎓 Tutorial'], ['Звичайний', 'Normal'], ['Челендж', 'Challenge'],
   ['Відкривається кодом', 'Unlocked with a code'], ['✖ Ні', '✖ Nope'], ['Код', 'Code'],
   ['Золоте плаття з крильцями', 'Golden dress with wings'], ['Золотий з крильцями', 'Golden with wings'], ['Чорний вогонь', 'Black fire'], ['Вдягнуто', 'Wearing'], ['Торкнись, щоб вдягти', 'Tap to wear'], ['Нагорода за 20 000 очок', 'Award for 20 000 points'], ['Зняти нагороду', 'Take off award'],
   ['Бежеві', 'Beige'], ['бежеві', 'beige'], ['білі', 'white'], ['чорні', 'black'], ['Білі', 'White'], ['Чорні', 'Black'], ['Гулька', 'Bun'], ['Розпущене', 'Hair down'], ['Хвостики', 'Pigtails'], ['Хвіст', 'Ponytail'],
