@@ -813,7 +813,7 @@ function startRound() {
   setPillarSize(game.quake ? 2 : 4);
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
   resetSkaters(SRA);
-  setDizzy(false); resetRing(); quakeReset(); P.water = false; tasksReset(); coReset(); updateHud(0, true); onRoundStart();
+  setDizzy(false); resetRing(); quakeReset(); P.water = false; if (elOn()) setTimeout(clapBuffer, 300); tasksReset(); coReset(); updateHud(0, true); onRoundStart();
   if (hintEl) hintEl.style.opacity = 0.7;
 }
 function addScore(base, x, z, label) {
@@ -833,8 +833,8 @@ function doJump(z = -1) {                                         // z — зо�
   if (EL.pose) EL.end(true);
   const fl = BK.bk > 0, bf = !fl && z < 1 && elOn() && EL.turnT > 0 && !(P.scratchT > 0), L = !fl && !bf && z >= 0 ? JC.Z[z] : null, j = fl ? ['Сальто назад', 0, 150] : bf ? ['Метелик', 1, 45] : L ? [L.w + ' ' + pick(JC.N), L.rot, L.pts] : pick(JUMPS); P.pop = z === 3 && !!L; BK.flip = fl; EL.bfly = bf; P.jumpH = fl ? 2 : bf ? 0.9 : L ? L.h : 1.5;
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
-  P.tiredJump = !bf && (P.fat || 0) >= 3; if (!bf) {   // сальто теж коштує одну поділку енергії
-    P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
+  const cost = bf ? 0 : L && z === 4 ? 2 : 1;                      // енергія: четверний — дві поділки, решта стрибків і сальто — одна
+  P.tiredJump = cost > 0 && (P.fat || 0) + cost > 3; if (cost) { P.fat = Math.min(4, (P.fat || 0) + cost); P.fatRest = 0; }
   P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : bf ? 0.9 : L ? L.dur : 0.7 + 0.12 * j[1]; sfx('jump');
   if (fl) { BK.bk = 0.7; if (!P.tiredJump) clapStart(P.jumpDur + 4.2); }
 }
@@ -1422,20 +1422,41 @@ document.body.append(chgEl); const chgI = [...chgEl.querySelectorAll('i')], chgB
 // --- оплески: усі на льоду зупиняються, повертаються до гравця й плещуть ---
 const CL = { t: 0, k: 0, buf: null, src: null };
 const clapTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'); g.font = '72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('👏', 48, 52); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; return x; })();
-function clapBuffer() {                                             // шум залу: сотні коротких хлопків
+function clapBuffer() {                                             // оплески залу: 34 людини, кожна плеще у своєму темпі й своїм звуком
   if (CL.buf) return CL.buf; const a = ac(); if (!a) return null;
-  const sr = a.sampleRate, D = 5, b = a.createBuffer(1, sr * D, sr), d = b.getChannelData(0);
-  for (let i = 0; i < 650; i++) { const at = (Math.random() * (D - 0.1) * sr) | 0, n = (sr * rnd(0.012, 0.03)) | 0, v = rnd(0.12, 0.5); let lp = 0; const f = rnd(0.25, 0.6); for (let k = 0; k < n; k++) { lp += (Math.random() * 2 - 1 - lp) * f; d[at + k] += lp * v * Math.exp(-5 * k / n); } }
-  return CL.buf = b;
+  return CL.buf = clapFill(a.createBuffer(2, 24000 * 6, 24000));   // 24 кГц досить для хлопків, а рахувати вдвічі менше
 }
-function clapSound(sec) {
+function clapFill(b) {
+  const sr = b.sampleRate, L = b.getChannelData(0), R = b.getChannelData(1), N = L.length, n = (sr * 0.045) | 0, W = new Float32Array(N), one = new Float32Array(n);
+  for (let p = 0; p < 34; p++) {
+    const near = p < 7, vol = near ? rnd(0.5, 0.8) : rnd(0.16, 0.42), pan = rnd(0.2, 0.8), gl = Math.sqrt(1 - pan) * vol, gr = Math.sqrt(pan) * vol, lag = ((pan - 0.5) * 0.0012 * sr) | 0;
+    const w = 6.283 * rnd(750, 1900) / sr, q = Math.exp(-w / rnd(3, 6)), c1 = 2 * q * Math.cos(w), c2 = -q * q, air = near ? 0.3 : 0.12, tau = sr * rnd(0.004, 0.009), gap = (sr * rnd(0.004, 0.011)) | 0;
+    let y1 = 0, y2 = 0, lp = 0, e = 0;                              // один хлопок: два дотики долонь + резонанс між ними
+    for (let k = 0; k < n; k++) { const nz = (Math.random() * 2 - 1) * (0.45 * Math.exp(-k / (sr * 0.0015)) + (k >= gap ? Math.exp(-(k - gap) / tau) : 0)); const y = nz * (1 - q) * 2 + c1 * y1 + c2 * y2; y2 = y1; y1 = y; lp += (nz - lp) * 0.45; one[k] = y + lp * air; e += one[k] * one[k]; }
+    const nm = 1.6 / Math.sqrt(e), per = rnd(0.21, 0.31), end = rnd(3.5, 5.1);
+    for (let t = 0.12 + Math.pow(Math.random(), 1.5) * 1.1; t < end; t += per * rnd(0.92, 1.09)) {   // вступають і стихають не разом
+      const at = (t * sr) | 0, v = nm * rnd(0.6, 1) * Math.min(1, (end - t) * 1.2 + 0.25);
+      for (let k = 0; k < n; k++) { const x = one[k] * v, i = at + k; L[i + (lag > 0 ? lag : 0)] += x * gl; R[i + (lag < 0 ? -lag : 0)] += x * gr; W[i] += x * vol; }
+    }
+  }
+  for (const [ch, ds] of [[L, [0.0311, 0.0437, 0.0593]], [R, [0.0337, 0.0411, 0.0631]]]) for (const d of ds) {   // відлуння арени
+    const D = (d * sr) | 0, z = new Float32Array(D); let lp = 0;
+    for (let i = 0, j = 0; i < N; i++) { const o = z[j]; lp += (o - lp) * 0.35; z[j] = W[i] + lp * 0.8; if (++j === D) j = 0; ch[i] += o * 0.09; }
+  }
+  let m = 0; for (let i = 0; i < N; i++) m += L[i] * L[i] + R[i] * R[i]; const k = 0.1 / Math.sqrt(m / (2 * N) || 1), f = sr * 0.5;   // щоразу однакова гучність
+  for (let i = 0; i < N; i++) { const g = k * Math.min(1, (N - i) / f); L[i] *= g; R[i] *= g; }
+  return b;
+}
+const CLAP_VOL = 0.23;
+function clapSound() {
   clapHush(); if (muted) return; const a = ac(), b = clapBuffer(); if (!a || !b) return;
-  const s = a.createBufferSource(), g = a.createGain(), t = a.currentTime; s.buffer = b; s.loop = true;
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.7, t + 0.7); g.gain.setValueAtTime(0.7, t + sec - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + sec);
-  s.connect(g); g.connect(a.destination); s.start(t); s.stop(t + sec); CL.src = s;
+  const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; s.playbackRate.value = rnd(0.95, 1.05); g.gain.value = CLAP_VOL;
+  s.connect(g); g.connect(a.destination); s.start(); CL.src = s; CL.g = g;
 }
-function clapHush() { if (CL.src) { try { CL.src.stop(); } catch (e) { } CL.src = null; } }
-function clapStart(sec) { CL.t = sec; clapSound(sec); taskMsg('👏 БРАВО! 👏', sec * 1000 - 400); }
+function clapHush() {                                               // впала чи вийшла — стихають м'яко, без клацання
+  if (!CL.src) return; try { const t = audioCtx.currentTime; CL.g.gain.setTargetAtTime(0, t, 0.08); CL.src.stop(t + 0.5); } catch (e) { } CL.src = null;
+}
+function clapStart(sec) { CL.t = sec; clapSound(); taskMsg('👏 БРАВО! 👏', sec * 1000 - 400); }
 function updateClap(dt) {
   if (CL.t > 0 && (!elOn() || game.mode !== 'play' || game.zone !== 'arena' || P.state !== 'ok')) { CL.t = 0; clapHush(); taskMsg('', 0); }
   CL.t = Math.max(0, CL.t - dt); CL.k += ((CL.t > 0 ? 1 : 0) - CL.k) * Math.min(1, dt * 7); if (CL.k < 0.01 && !CL.t) CL.k = 0;
