@@ -6,6 +6,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0d1c;font-family:"S
 canvas{display:block}
 #hud{position:fixed;left:64px;top:8px;background:rgba(20,12,40,.55);border:1px solid rgba(190,120,255,.5);padding:6px 11px;border-radius:8px;font-size:15px;line-height:1.45;pointer-events:none}
 #hud small{opacity:.8;font-size:11px}.combo{color:#ffd24a;font-weight:700}
+#tasks{position:fixed;left:10px;top:88px;width:148px;box-sizing:border-box;background:rgba(20,12,40,.6);border:1px solid rgba(122,208,255,.6);border-radius:10px;padding:7px 9px 8px;font-size:12.5px;line-height:1.25;pointer-events:none;z-index:3;display:none}
+#tasks b{display:block;font-size:13px;letter-spacing:.6px;color:#7ad0ff;margin-bottom:2px}.tk{display:flex;gap:6px;margin-top:6px}.tk small{display:block;font-size:10.5px;opacity:.7;margin-top:1px}.tk.ok{color:#9bff9b}.tk.ok small{display:none}
+@media (max-height:600px){.tk small{display:none}}
+@media (max-height:480px){#tasks{width:276px;top:90px;padding:5px 9px 6px;font-size:12px}.tk{margin-top:3px}}
 #fps{position:fixed;right:10px;bottom:6px;font:11px monospace;color:#bfe;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;pointer-events:none}
 #btnHome{position:fixed;left:10px;top:8px;width:46px;height:46px;border-radius:50%;border:2px solid rgba(160,200,255,.8);background:rgba(30,50,120,.55);color:#fff;font-size:24px;cursor:pointer;z-index:6;padding:0;display:none}
 .dot{display:inline-block;width:34px;height:34px;border-radius:50%;margin:3px;border:3px solid rgba(255,255,255,.35);vertical-align:middle;cursor:pointer}.dot.on{border-color:#fff;box-shadow:0 0 10px #fff;transform:scale(1.15)}.dot.gold{background:radial-gradient(circle at 35% 35%,#fff6c0,#f2c230 45%,#a8780a)!important;position:relative}.dot.lock{opacity:.55;filter:grayscale(.4)}.dot.lock::after{content:'🔒';position:absolute;left:6px;top:3px;font-size:16px}.dot.gold:not(.lock)::after{content:'😇';position:absolute;left:5px;top:3px;font-size:16px}.dot.fire{background:radial-gradient(circle at 40% 60%,#ff8a2a,#3a0a0a 55%,#0a0608)!important;position:relative}.dot.fire:not(.lock)::after{content:'🔥';position:absolute;left:6px;top:3px;font-size:16px}#goldNote{font-size:12.5px;color:#ffd24a;margin-top:2px}
@@ -49,7 +53,7 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
-<div id="hud"></div><div id="fps"></div><div id="floats"></div><div id="dizzy"></div>
+<div id="hud"></div><div id="tasks"></div><div id="fps"></div><div id="floats"></div><div id="dizzy"></div>
 <button id="btnHome" title="Головне меню">🏠</button><button id="btnRestart" title="Почати знову">⟳</button>
 <div id="hint">WASD — рух · Пробіл — стрибок · Shift — прискорення · R — заново · ПКМ камера · колесо зум · СКМ скинути · M звук</div>
 <div id="touchui"><div id="joyZone"></div><div id="joyBase"><div id="joyKnob"></div></div>
@@ -519,10 +523,26 @@ const skaters = [], _tp0 = {}, laneInfo = [];
     }
   }
 })();
+// --- хлопці в яскравих синіх шапках: тільки у вільному катанні, для завдання «засип снігом» ---
+const CAP_N = 4, capMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0a4dff, emissiveIntensity: 0.75 });
+const capGlowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 3, 32, 32, 31); q.addColorStop(0, 'rgba(90,160,255,1)'); q.addColorStop(0.45, 'rgba(50,110,255,0.45)'); q.addColorStop(1, 'rgba(30,80,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+for (let i = 0; i < CAP_N; i++) {
+  const m = mkSkater({ kind: 'boy', skin: SKIN[i], hair: HAIR[i], shirt: [0xfb8c00, 0xe53935, 0xfdd835, 0xffffff][i], pants: 0x263238, skirt: 0, scale: 1.08 });
+  const hat = new THREE.Mesh(bake([B(0.44, 0.13, 0.44, 0, 1.79, 0, 0x6fb0ff), B(0.41, 0.2, 0.41, 0, 1.95, 0, 0x1769ff), B(0.28, 0.08, 0.28, 0, 2.08, 0, 0x1769ff), B(0.17, 0.17, 0.17, 0, 2.2, 0, 0xffffff)]), capMat); hat.frustumCulled = false; m.inner.add(hat);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: capGlowTex, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.y = 1.98; glow.scale.setScalar(1.5); m.inner.add(glow);
+  m.group.visible = false; scene.add(m.group);
+  skaters.push({ m, R: 4, s: 0, v: 4.4, baseV: 4.4, hockey: false, cap: true, glow, capDone: false, free: true, tgt: { x: 0, z: 0 }, rt: 0, burst: 0, hd: 0, state: 'ok', t: 0, x: 9999, z: 9999, tx: 1, tz: 0, ph: i * 1.7, slide: 0, pose: 0 });
+}
+function resetCaps() {
+  let i = 0;
+  for (const s of skaters) if (s.cap) { const q = i++; s.x = [-24, 6, 26, 0][q]; s.z = [-15, 9, -6, -18][q]; s.hd = rnd(0, 6.28); s.tgt.x = s.x; s.tgt.z = s.z; s.rt = 0; s.burst = 0; s.v = s.baseV; s.state = 'ok'; s.t = 0; s.pose = 0; s.slide = 0; s.capDone = false; s.glow.material.opacity = 0.4; }
+}
 function resetSkaters(rng) {
   const lv = [], lo = [];
   for (let l = 0; l < laneInfo.length; l++) { lv[l] = 3.6 + rng() * 1.8; lo[l] = rng() * laneInfo[l].L; }
+  resetCaps();
   for (const s of skaters) {
+    if (s.cap) continue;
     s.lag = 0; s.s = lo[s.lane] + s.k * (laneInfo[s.lane].L / s.nL); s.baseV = lv[s.lane] + (s.hockey ? 2.6 : 0); s.v = s.baseV; s.state = 'ok'; s.t = 0; s.pose = 0; s.slide = 0; s.ph = rng() * 6.28;
     if (s.free) { trackAt(s.s, s.R, _tp0); s.x = _tp0.x; s.z = _tp0.z; s.hd = Math.atan2(_tp0.tx, _tp0.tz); s.tgt = { x: s.x, z: s.z }; s.rt = 0; s.burst = 0; }
   }
@@ -688,6 +708,64 @@ function endAnim(win) {
 }
 function setDizzy(on) { dizzyEl.style.opacity = on ? 1 : 0; }
 
+// ================= Завдання у вільному катанні =================
+const TASK_CAPS = 3, TK = { camel: false, vault: false, caps: 0, all: false, shown: false }, tasksEl = $('tasks');
+function tasksRender() {
+  const row = (ok, txt, tip) => `<div class="tk${ok ? ' ok' : ''}"><span>${ok ? '✅' : '⬜'}</span><div>${txt}<small>${tip}</small></div></div>`;
+  tasksEl.innerHTML = '<b>📋 ЗАВДАННЯ</b>' + row(TK.camel, 'Зроби лібелу', 'закрутись, стрибни й відпусти джойстик')
+    + row(TK.caps >= TASK_CAPS, `Засип снігом хлопців у синіх шапках <span>${TK.caps}/${TASK_CAPS}</span>`, 'розженись із ⚡ і різко назад')
+    + row(TK.vault, 'Перестрибни бортик', 'розженись до бортика і стрибни');
+}
+function tasksReset() { Object.assign(TK, { camel: false, vault: false, caps: 0, all: false }); FW.left = 0; tasksRender(); }
+function taskDone(k) { if (!game.free || game.mode !== 'play' || TK[k]) return; TK[k] = true; taskTick(); }
+function taskCap(s) {
+  if (!game.free || game.mode !== 'play' || s.capDone) return;
+  s.capDone = true; s.glow.material.opacity = 0;                    // уже засипаний: шапка яскрава, але без сяйва
+  if (TK.caps >= TASK_CAPS) return;
+  TK.caps++; if (TK.caps >= TASK_CAPS) taskTick(); else { tasksRender(); tone(880, 0.14, 'triangle', 0.06); }
+}
+function taskTick() {
+  tasksRender(); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09));
+  const all = TK.camel && TK.vault && TK.caps >= TASK_CAPS;
+  if (all && !TK.all) { TK.all = true; FW.left = 6; FW.t = 0.3; }
+  taskMsg(all ? '🎉 Усі завдання виконано!' : '✅ Завдання виконано!', all ? 4200 : 1800);
+}
+const taskMsgEl = document.createElement('div');
+taskMsgEl.style.cssText = 'position:fixed;left:0;right:0;top:60%;text-align:center;pointer-events:none;z-index:6;font:900 24px sans-serif;color:#9bff9b;text-shadow:0 0 14px #0a5a3a,0 3px 0 #000;opacity:0;transition:opacity .35s;padding:0 12px';
+document.body.appendChild(taskMsgEl);
+function taskMsg(txt, ms) { taskMsgEl.textContent = txt; taskMsgEl.style.opacity = 1; clearTimeout(taskMsg.t); taskMsg.t = setTimeout(() => { taskMsgEl.style.opacity = 0; }, ms); }
+// невеликий феєрверк: один об'єкт на 240 іскор, малюється тільки під час салюту
+const sparkTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), q = g.createRadialGradient(16, 16, 1, 16, 16, 15); q.addColorStop(0, '#fff'); q.addColorStop(0.3, 'rgba(255,255,255,.8)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const FW_N = 240, FW_B = 40, FW = { left: 0, t: 0, cur: 0, pos: new Float32Array(FW_N * 3), vel: new Float32Array(FW_N * 3), col: new Float32Array(FW_N * 4), life: new Float32Array(FW_N) };
+{ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(FW.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(FW.col, 4));
+  FW.m = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.6, map: sparkTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, fog: false })); FW.m.frustumCulled = false; FW.m.renderOrder = 9; FW.m.visible = false; scene.add(FW.m); }
+const _fv = new THREE.Vector3(), _fc = new THREE.Color();
+function fwBurst() {
+  _fv.set(rnd(-0.6, 0.6), rnd(-0.05, 0.6), 0.5).unproject(camera).sub(camera.position).normalize().multiplyScalar(20);   // відносно камери: салют їде разом з нею і завжди на екрані
+  _fc.setHSL(Math.random(), 1, 0.55);
+  for (let k = 0; k < FW_B; k++) {
+    const i = FW.cur; FW.cur = (FW.cur + 1) % FW_N; const u = rnd(-1, 1), a = rnd(0, TWO_PI), q = Math.sqrt(1 - u * u), v = rnd(3.2, 4.6), j = i * 3;
+    FW.pos[j] = _fv.x; FW.pos[j + 1] = _fv.y; FW.pos[j + 2] = _fv.z; FW.vel[j] = Math.cos(a) * q * v; FW.vel[j + 1] = u * v; FW.vel[j + 2] = Math.sin(a) * q * v;
+    FW.col[i * 4] = _fc.r; FW.col[i * 4 + 1] = _fc.g; FW.col[i * 4 + 2] = _fc.b; FW.life[i] = 1;
+  }
+  tone(180, 0.3, 'triangle', 0.07, -120); tone(1500, 0.25, 'sine', 0.025, -700, 0.05);
+}
+function updateTasks(dt) {
+  const on = game.free && game.mode === 'play'; if (on !== TK.shown) { TK.shown = on; tasksEl.style.display = on ? 'block' : 'none'; comboEl.style.paddingLeft = on ? '158px' : 0; if (!on) taskMsgEl.style.opacity = 0; }
+  if (!on) { FW.left = 0; FW.m.visible = false; FW.life.fill(0); return; }
+  if (FW.left > 0) { FW.t -= dt; if (FW.t <= 0) { FW.left--; FW.t = rnd(0.35, 0.6); FW.m.visible = true; fwBurst(); } }
+  if (!FW.m.visible) return;
+  FW.m.position.copy(camera.position); let live = FW.left > 0; const dr = Math.exp(-1.3 * dt);
+  for (let i = 0; i < FW_N; i++) {
+    const j = i * 3; if (FW.life[i] > 0) { FW.life[i] -= dt / 1.5; live = true; }
+    const l = Math.max(0, FW.life[i]);
+    for (let c = 0; c < 3; c++) { FW.vel[j + c] *= dr; FW.pos[j + c] += FW.vel[j + c] * dt; }
+    FW.col[i * 4 + 3] = l;
+    FW.vel[j + 1] -= 1.6 * dt;
+  }
+  FW.m.geometry.attributes.position.needsUpdate = FW.m.geometry.attributes.color.needsUpdate = true; if (!live) FW.m.visible = false;
+}
+
 // ================= Правила раунду =================
 const JUMPS = [['Тулуп', 1, 25], ['Сальхов', 1, 25], ['Рітбергер', 2, 50], ['Флип', 2, 50], ['Лутц', 2, 55], ['Аксель', 2, 70]];
 function startRound() {
@@ -697,7 +775,7 @@ function startRound() {
   setPillarSize(game.quake ? 2 : 4);
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
   resetSkaters(SRA);
-  setDizzy(false); resetRing(); quakeReset(); P.water = false; updateHud(0, true); onRoundStart();
+  setDizzy(false); resetRing(); quakeReset(); P.water = false; tasksReset(); updateHud(0, true); onRoundStart();
   if (hintEl) hintEl.style.opacity = 0.7;
 }
 function addScore(base, x, z, label) {
@@ -804,7 +882,7 @@ function updatePlayer(dt) {
       if (P.tiredJump) { P.tiredJump = false; P.fromScratch = false; fallPlayer(speed); game.score = Math.max(0, game.score - 50); if (!game.free) game.time = Math.max(1, game.time - 5); floatText('Втомилася! −50 · −5 с', P.x, P.z, '#ff6a6a', 2.5); return; }
       addScore(P.jumpPts, P.x, P.z, P.jumpName + '!');
       spray(P.x, P.z, 0, 0, 8, 3);
-      if (P.fromScratch) { P.fromScratch = false; if (mag < 0.35) { P.camelT = 2.6; addScore(80, P.x, P.z, 'Лібела!'); } }
+      if (P.fromScratch) { P.fromScratch = false; if (mag < 0.35) { P.camelT = 2.6; addScore(80, P.x, P.z, 'Лібела!'); taskDone('camel'); } }
     }
   }
   // рух і зіткнення
@@ -881,19 +959,20 @@ function freeMove(s, dt, t) {
 function snowStop(ux, uz, sp) { P.stopCd = 0.7; const n = Math.min(34, 14 + sp * 1.2) | 0, bx = P.x + ux * 0.5, bz = P.z + uz * 0.5;
   for (let k = 0; k < n; k++) { const a = Math.atan2(ux, uz) + rnd(-0.65, 0.65), v = rnd(5, 6 + sp * 0.45); spray(bx, bz, Math.sin(a) * v, Math.cos(a) * v, 1, rnd(2.5, 5), rnd(0.55, 1.0)); }
   sfx('kick'); addShake(0.08);
-  for (const s of skaters) { if (s.hockey && (game.free || game.quake)) continue; if (s.qs === 'gone') continue; const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz); if (d < 5.5 && d > 0.01 && (dx * ux + dz * uz) / d > 0.45) snowHit(s); } }
+  for (const s of skaters) { if (s.hockey && (game.free || game.quake)) continue; if (s.cap && !game.free) continue; if (s.qs === 'gone') continue; const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz); if (d < 5.5 && d > 0.01 && (dx * ux + dz * uz) / d > 0.45) snowHit(s); } }
 function snowHit(s) { if (!s.snowMat) { s.snowMat = VMAT.clone(); s.snowMat.emissive = new THREE.Color(0xffffff); s.snowMeshes = []; s.m.group.traverse(o => { if (o.isMesh && o.material === VMAT) s.snowMeshes.push(o); }); }
-  if (!(s.snow > 0)) for (const o of s.snowMeshes) o.material = s.snowMat; s.snow = 1; floatText('❄', s.x, s.z, '#e8f6ff', 0.9); }
+  if (!(s.snow > 0)) for (const o of s.snowMeshes) o.material = s.snowMat; s.snow = 1; floatText('❄', s.x, s.z, '#e8f6ff', 0.9); if (s.cap) taskCap(s); }
 // засніжений їде на 35% повільніше; коли сніг обсипається, плавно розганяється
 const SNOW_SLOW = 0.35;
 function snowK(s) { return s.snow > 0 ? 1 - SNOW_SLOW * Math.min(1, s.snow * 3) : 1; }
 function snowTick(s, dt) { if (!(s.snow > 0)) return; s.snow -= dt / 3; if (Math.random() < dt * 8 * s.snow) spray(s.x, s.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), 1, 1.2, 0.5);
   if (s.snow <= 0) { s.snow = 0; for (const o of s.snowMeshes) o.material = VMAT; } else s.snowMat.emissive.setScalar(0.62 * Math.min(1, s.snow * 1.3)); }
 function updateSkaters(dt, t) {
-  if (!updateSkaters.marked) { updateSkaters.marked = true; skaters.forEach((s, i) => { s.qoff = !s.hockey && (i % 10 === 2 || i % 10 === 5 || i % 10 === 8); }); }
+  if (!updateSkaters.marked) { updateSkaters.marked = true; skaters.forEach((s, i) => { s.qoff = !s.hockey && !s.cap && (i % 10 === 2 || i % 10 === 5 || i % 10 === 8); }); }
   for (const s of skaters) {
     snowTick(s, dt);
     if (s.hockey) { const off = game.free || game.quake; s.m.group.visible = !off; if (off) { s.x = 9999; s.z = 9999; continue; } }
+    if (s.cap) { s.m.group.visible = game.free; if (!game.free) { s.x = 9999; s.z = 9999; continue; } }
     if (game.quake && s.qoff) { s.m.group.visible = false; s.x = s.z = 9999; continue; }
     else if (s.qoff && !s.hockey && !s.m.group.visible && !s.qs) s.m.group.visible = true;   // у челенджі людей на ~30% менше
     const qOn = game.quake && (QK.phase === 'split' || QK.phase === 'done') && !s.hockey && !s.free;
@@ -1029,7 +1108,7 @@ function frame(now) {
   updateBlobs(blobList);
   ringMesh.position.x = P.x; ringMesh.position.z = P.z; ringMesh.scale.setScalar(1 + Math.sin(time * 5) * 0.06 + P.y * 0.15); ringMesh.visible = P.state === 'ok' && game.zone === 'arena';
   updateHud(dt);
-  updateCamera(dt, time);
+  updateCamera(dt, time); updateTasks(dt0);
   renderer.render(scene, camera);
 }
 
@@ -1281,6 +1360,7 @@ function startTransition(dir, kind, fx, fz, fy, tx, tz, hd0, hd1, sT) {
   game.zone = 'trans'; flash(); setZoneUI(); sfx('jump');
   floatText(dir === 'in' ? 'ЗАБІГ!' : 'НА КРИЖИНУ!', fx, fz, '#4dffb0', 3.2);
   P.vx = 0; P.vz = 0;
+  if (kind === 'vault') taskDone('vault');
 }
 function enterRingFrom(kind, nx, nz) {          // nx,nz — напрям назовні від арени
   const s = ringProject(P.x + nx * 6, P.z + nz * 6);
@@ -2316,6 +2396,8 @@ function updateSharks(dt, time) {
 // ================= Мова інтерфейсу: українська / English =================
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
 const EN = [
+  ['ЗАВДАННЯ', 'TASKS'], ['Зроби лібелу', 'Do a camel spin'], ['закрутись, стрибни й відпусти джойстик', 'spin, jump and let go of the joystick'], ['Засип снігом хлопців у синіх шапках', 'Spray snow on the guys in blue hats'], ['розженись із ⚡ і різко назад', 'speed up with ⚡, then pull back hard'],
+  ['Перестрибни бортик', 'Jump over the boards'], ['розженись до бортика і стрибни', 'race to the boards and jump'], ['Усі завдання виконано!', 'All tasks done!'], ['Завдання виконано!', 'Task done!'],
   ['Збивай хокеїстів і фігуристів на арені', 'Knock down hockey players and skaters in the arena'], ['Стрибни через бортик — і біжи по колу, збирай ⭐', 'Jump over the boards — race around the ring, collect ⭐'],
   ['Сукня, ковзани й зачіска — у', 'Dress, skates and hairstyle — in the'], ['Роздягальні', 'Wardrobe'], ['👗 Роздягальня', '👗 Wardrobe'], ['праворуч', 'on the right'], ['Роздя\u00adгальня', 'Ward\u00adrobe'], ['Роздягальня', 'Wardrobe'],
   ['Простий режим', 'Simple mode'], ['Почати виступ', 'Start performance'], ['Почати знову', 'Restart'], ['Почати', 'Start'], ['Грати разом', 'Play together'], ['Вільне катання', 'Free skating'], ['Таблиця рекордів', 'Leaderboard'], ['Сховати рекорди', 'Hide leaderboard'],
