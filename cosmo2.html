@@ -192,7 +192,7 @@ for (const [px, pz] of PILLARS) {
   const cap = new THREE.Mesh(new THREE.BoxGeometry(PILLAR + 0.1, 0.25, PILLAR + 0.1), new THREE.MeshLambertMaterial({ color: 0x4a4f5a })); cap.position.y = 3.5; g.add(cap);
   g.position.set(px, 0, pz); scene.add(g); PIL_G.push(g);
 }
-function setPillarSize(sz) { PILLAR = sz; for (const g of PIL_G) g.scale.set(sz / 2, 1, sz / 2); }   // у «Звичайному» колони вдвічі ширші
+function setPillarSize(sz) { PILLAR = sz; for (const g of PIL_G) g.scale.set(sz / 2, 1, sz / 2); }   // у «Звичайному» та вільному катанні колони вдвічі ширші
 
 // ================= Моделі: склеєна геометрія з кольорами вершин =================
 const VMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -694,7 +694,7 @@ function startRound() {
   overlayEl.style.display = 'none'; { const hb = $('btnHome'); if (hb) hb.style.display = 'block'; }
   Object.assign(game, { mode: 'play', time: game.free ? 1e9 : (RUN ? 30 : 90), score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0, slow: 0, huntDone: false });
   Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0, fat: 0, fatRest: 0, tiredJump: false });
-  setPillarSize(!game.quake && !game.free ? 4 : 2);
+  setPillarSize(game.quake ? 2 : 4);
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
   resetSkaters(SRA);
   setDizzy(false); resetRing(); quakeReset(); P.water = false; updateHud(0, true); onRoundStart();
