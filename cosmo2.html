@@ -54,6 +54,8 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 #btnBoost{right:28px;bottom:30px;width:72px;height:72px;font-size:30px}
 .tb.on{background:rgba(255,160,230,.85)}
 #bal{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:5;width:180px;height:14px;border-radius:9px;border:2px solid #fff;background:linear-gradient(90deg,#ff3b6b 0,#ffb13b 22%,#22b868 30%,#22b868 70%,#ffb13b 78%,#ff3b6b 100%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#twz{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:5;font:900 26px sans-serif;color:#fff;text-shadow:0 0 10px #4b7bff,0 2px 0 #000;white-space:nowrap}
+#twz.hot{color:#ff5b7a}
 #bal i{position:absolute;left:84px;top:-7px;width:12px;height:28px;border-radius:6px;border:2px solid #1b1030;box-sizing:border-box}
 #chg{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:5;width:186px;height:16px;border-radius:9px;border:2px solid #fff;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.5);background:#1b1030}
 #chg i{position:absolute;top:0;bottom:0;opacity:.35;font:900 12px/16px sans-serif;text-align:center;color:#120a24;font-style:normal}#chg i.on{opacity:1}#chg b{position:absolute;top:0;bottom:0;left:0;width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 5px #000}
@@ -654,7 +656,7 @@ function showMenu() {
     <div class="stats" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false" style="width:120px"> <button class="big" id="wardBtn" style="margin-top:0;padding:8px 14px;font-size:15px">👗 Роздягальня</button></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b></div>
     <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
-    <div class="stats small">Звичайний і вільне: тримай ⤴, щоб крутити 1–4 оберти · стій і крути джойстиком коло — обертання 🌀</div>
+    <div class="stats small">Звичайний і вільне: тримай ⤴, щоб крутити 1–4 оберти · стій і крути джойстиком коло — обертання 🌀 · на ходу швидке коло — твізл</div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · у центрі катка — тренери 🎓 · дорога пригод і сортування поки на ремонті 🚧</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="lockBtn" title="Закритий режим">🔒</button>`;
@@ -865,8 +867,8 @@ function updatePlayer(dt) {
   if (game.mode !== 'play') mag = 0;
   let speed = Math.hypot(P.vx, P.vz);
   if (JC.step(dt, speed)) mag = 0;
-  if (CO.cur) { const k = Math.exp(-5 * dt); P.vx *= k; P.vz *= k; mag = 0; EL.pose = null; BK.bk = BK.rv = 0; SP.n = 0; }
-  else if (SP.step(dt, mag, mx, mz) || EL.step(dt, mag, mx, mz, speed) || BK.step(dt, mag, mx, mz, speed, boost)) mag = 0;
+  if (CO.cur) { const k = Math.exp(-5 * dt); P.vx *= k; P.vz *= k; mag = 0; EL.pose = null; BK.bk = BK.rv = 0; SP.n = 0; TZ.reset(); }
+  else if (SP.step(dt, mag, mx, mz) || EL.step(dt, mag, mx, mz, speed) || TZ.step(dt, mag, mx, mz, speed) || BK.step(dt, mag, mx, mz, speed, boost)) mag = 0;
 
   if (P.state === 'ok') {
     P.inv = Math.max(0, P.inv - dt); P.cd = Math.max(0, P.cd - dt); P.stopCd = Math.max(0, (P.stopCd || 0) - dt);
@@ -903,7 +905,7 @@ function updatePlayer(dt) {
       if (Math.hypot(lx, lz) > 2.5) spray(P.x, P.z, -lx * 0.2, -lz * 0.2, 1, 2.5);
       if (boost && speed > 12) spray(P.x - fx * 0.5, P.z - fz * 0.5, -fx * 2, -fz * 2, 1, 1.5);
     } else {
-      const k = Math.exp(-(BK.bk > 0 || EL.pose ? 0.13 : 0.5) * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
+      const k = Math.exp(-(BK.bk > 0 || EL.pose || TZ.on ? 0.13 : 0.5) * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
     }
     P.idleT = speed < 0.8 ? P.idleT + dt : 0;
     if (mag <= 0.06) P.hdAcc *= Math.exp(-3 * dt);
@@ -1091,7 +1093,8 @@ function updatePlayerModel(dt, t) {
   P.cw = (P.cw || 0) + (((P.camelT > 0 && P.state === 'ok' && P.jumpT < 0) ? 1 : 0) - (P.cw || 0)) * Math.min(1, dt * 7);
   if (P.camelT > 0 && P.state === 'ok') { P.spin += dt * 10 * Math.min(1, P.camelT); if (Math.random() < 0.2) spray(P.x, P.z, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 1, 1.2); }
   if (P.state === 'ok' && P.jumpT < 0 && P.scratchT <= 0 && !(P.camelT > 0)) {
-    if (speed > 0.8) { let d = wrapA(P.hd - P.spin); P.spin += d * Math.min(1, dt * 10); }
+    if (TZ.on) P.spin = P.hd + TZ.dir * TZ.rot * TWO_PI;
+    else if (speed > 0.8) { let d = wrapA(P.hd - P.spin); P.spin += d * Math.min(1, dt * 10); }
     else if (P.idleT > 1) P.spin += dt * 2.2;                   // красива піруетка на місці
   }
   let yaw = P.spin;
@@ -1164,6 +1167,8 @@ const PZ = {   // a, лівa нога x z y довжина, права нога 
   sit: [0.55, 0, 0, 0, 0.52, -1.4, 0, 0, 1, -1.35, 0.12, 1, -0.4, 0],
   biel: [0.12, 0, 0, 0, 1, 2.6, -0.12, 0, 1.15, 2.35, -0.12, 1.15, 0, 0],
   crouch: [0.42, -0.1, 0, 0, 0.78, 0.15, 0, 0, 0.78, 0.75, 0.35, 1, -0.17, 0],
+  twz: [0.02, 0, 0, 0, 1, 0.95, 0.1, 0, 0.9, -0.5, 0.12, 0.9, 0, 0],
+  twzUp: [0, 0, 0, 0, 1, 0.95, 0.1, 0, 0.9, 0, 2.9, 1.05, 0, 0],
   pop: [0.2, 0.1, -0.75, 0, 1, 0.1, 0.75, 0, 1, 0, 1.9, 1, 0, 0]
 };
 const newPose = () => ({ c: PZ.spiral.slice(), w: 0 }), PW = newPose();
@@ -1187,7 +1192,7 @@ const EL = {
   kx() { return (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); },
   down() {
     this.held = true; const now = performance.now(), dbl = now - this.tapAt < 330; this.tapAt = dbl ? -1e9 : now;
-    if (!dbl || !elOn() || game.zone !== 'arena' || CO.cur || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.scratchT > 0 || this.pose || this.cd > 0) return; JC.t = -1;
+    if (!dbl || !elOn() || game.zone !== 'arena' || CO.cur || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.scratchT > 0 || TZ.on || this.pose || this.cd > 0) return; JC.t = -1;
     if (Math.hypot(P.vx, P.vz) < 3.5) { floatText('Спершу розженись!', P.x, P.z, '#7ad0ff'); return; }
     if (BK.bk > 0) BK.face();
     P.camelT = 0; this.pose = this.turnT > 0 ? 'boat' : 'spiral'; this.pt = this.sum = this.bv = this.nzT = this.nz = this.av = 0; this.b = Math.random() < 0.5 ? -0.1 : 0.1; this.raw0 = touchRawX; this.k0 = this.kx(); this.named = false; sfx('kick');
@@ -1204,6 +1209,11 @@ const EL = {
     const d = Math.abs(wrapA(Math.atan2(mx, mz) - P.hd)); if (mag > 0.3 && speed > 5 && P.jumpT < 0 && !(BK.bk > 0) && d > 0.5 && d < 2.2) this.turnT = 0.5;
     return false;
   },
+  avoid(turn, speed) {                                             // об'їжджає борт, колону й тренера
+    const clear = r => { let h = P.hd, x = P.x, z = P.z; for (let i = 0; i < 9; i++) { h += r * 0.15; x += Math.sin(h) * speed * 0.15; z += Math.cos(h) * speed * 0.15; if (Math.abs(x) > HW - 1.4 || Math.abs(z) > HH - 1.4 || nearPillar(x, z, 1.1) || game.free && CO.list.some(c => Math.hypot(x - c.x, z - c.z) < 1.8)) return i; } return 9; };
+    if (clear(turn) < 9) { const q = this.av || (turn < 0 ? -1 : 1); let best = -1, tr = turn; for (const r of [1.1 * q, -1.1 * q, 2.1 * q, -2.1 * q, 3 * q, -3 * q]) { const c = clear(r); if (c > best) { best = c; tr = r; } } turn = tr; this.av = Math.sign(tr); } else this.av = 0;
+    return turn;
+  },
   balance(dt, mag, mx, mz, speed) {
     this.pt += dt;
     if (this.pose === 'spiral' && this.pt < 0.3 && mag > 0.3 && Math.abs(wrapA(Math.atan2(mx, mz) - P.hd)) > 0.55) this.pose = 'boat';
@@ -1219,13 +1229,61 @@ const EL = {
     // дуга: нахил трохи повертає, а перед бортом, колоною чи тренером фігуристка завертає сама
     const right = cam.yaw + Math.PI / 2, side = this.b >= 0 ? right : right + Math.PI;
     let turn = Math.sin(wrapA(side - P.hd)) * Math.abs(this.b) * 0.7;
-    const clear = r => { let h = P.hd, x = P.x, z = P.z; for (let i = 0; i < 9; i++) { h += r * 0.15; x += Math.sin(h) * speed * 0.15; z += Math.cos(h) * speed * 0.15; if (Math.abs(x) > HW - 1.4 || Math.abs(z) > HH - 1.4 || nearPillar(x, z, 1.1) || game.free && CO.list.some(c => Math.hypot(x - c.x, z - c.z) < 1.8)) return i; } return 9; };
-    if (clear(turn) < 9) { const q = this.av || (turn < 0 ? -1 : 1); let best = -1, tr = turn; for (const r of [1.1 * q, -1.1 * q, 2.1 * q, -2.1 * q, 3 * q, -3 * q]) { const c = clear(r); if (c > best) { best = c; tr = r; } } turn = tr; this.av = Math.sign(tr); } else this.av = 0;
+    turn = this.avoid(turn, speed);
     P.hd = wrapA(P.hd + turn * dt); P.vx = Math.sin(P.hd) * speed; P.vz = Math.cos(P.hd) * speed;
     if (Math.random() < 0.3) spray(P.x, P.z, -P.vx * 0.1, -P.vz * 0.1, 1, 1);
     if (speed < 2.2 || (!this.held && this.pt > 0.7)) this.end(true);
   }
 };
+// ================= Твізл: на ходу швидко прокрути джойстиком коло =================
+// Коло — це палець біля краю джойстика, що пройшов 300° не довше ніж за пів секунди. Ривок назад іде через центр і сюди не потрапляє.
+const TZ = {
+  W: 14, MAX: 6, PTS: [15, 30, 50, 75, 105, 140],                  // швидкість обертання (рад/с), найбільше обертів, очки за 1–6 обертів
+  on: false, dir: 1, rot: 0, n: 0, fed: 0, stop: 0, last: 0, lastDir: 0, lastT: 0, clk: 0, a: 0, acc: 0, h: [], hx: 0, hz: 0, hs: 0,
+  reset() { this.on = false; this.h.length = 0; this.lastDir = 0; this.lastT = 0; },
+  track(mag, mx, mz) {                                             // кут, який палець накрутив в один бік за останні пів секунди
+    const h = this.h; if (mag < 0.6) { h.length = 0; return 0; }
+    const a = Math.atan2(mx, mz), d = h.length ? wrapA(a - this.a) : 0; this.a = a;
+    if (Math.abs(d) > 1.7 || (h.length > 1 && Math.abs(d) > 0.02 && d * (this.acc - h[0].c) < 0)) h.length = 0;   // стрибок через центр або рух в інший бік
+    if (!h.length) { this.acc = 0; this.hx = P.vx; this.hz = P.vz; this.hs = Math.hypot(P.vx, P.vz); } else this.acc += d;
+    h.push({ t: this.clk, c: this.acc }); while (this.clk - h[0].t > 0.5) h.shift();
+    return this.acc - h[0].c;
+  },
+  recent(sec) { const h = this.h; let i = h.length - 1; if (i < 0) return 0; while (i > 0 && this.clk - h[i].t < sec) i--; return this.acc - h[i].c; },
+  start(dir) {
+    this.on = true; this.dir = dir; this.rot = 0; this.n = 0; this.fed = 0.2; this.stop = 0; EL.av = 0; P.camelT = 0; P.hdAcc = 0; BK.bk = BK.rv = 0; EL.turnT = 0;
+    const v = Math.max(this.hs, Math.hypot(P.vx, P.vz)); if (this.hs > 1) P.hd = Math.atan2(this.hx, this.hz); P.vx = Math.sin(P.hd) * v; P.vz = Math.cos(P.hd) * v;   // їде туди, куди їхала до кола
+    floatText('Твізл!', P.x, P.z, '#ffd24a'); sfx('kick'); spray(P.x, P.z, 0, 0, 8, 2.5);
+  },
+  end() {                                                          // чистий виїзд
+    const n = this.n, sr = this.lastT > 0 && this.lastDir === -this.dir; this.on = false; P.hdAcc = 0; EL.turnT = 0;
+    if (n < 1) return;
+    addScore(this.PTS[n - 1] + (sr ? 20 * Math.min(n, this.last) : 0), P.x, P.z, sr ? 'Серія твізлів!' : 'Твізл ×' + n); tone(sr ? 1318 : 1046, 0.16, 'triangle', 0.06); coDone('twz');
+    if (sr) { this.lastT = 0; this.lastDir = 0; comboPop(game.combo); } else { this.lastT = 2; this.lastDir = this.dir; this.last = n; }
+  },
+  step(dt, mag, mx, mz, speed) {                                   // true — джойстик зайнятий
+    this.clk += dt; this.lastT = Math.max(0, this.lastT - dt);
+    if (!elOn() || game.mode !== 'play' || P.state !== 'ok') { this.reset(); return false; }
+    if (P.jumpT >= 0 || JC.t >= 0 || BK.bk > 0 || P.scratchT > 0) { if (this.on) this.end(); this.h.length = 0; return false; }
+    const w = this.track(mag, mx, mz), full = Math.abs(w) > 5.24, dir = Math.sign(w);
+    if (!this.on) {
+      if (full && speed > 4) { this.start(dir); return true; }
+      if (speed > 4 && Math.abs(w) > 1.2 && Math.abs(this.recent(0.1)) > 0.5) { BK.rv = 0; return true; }   // схоже на коло — керування мить чекає
+      return false;
+    }
+    if (Math.abs(w) > 1.2 && dir === -this.dir && !this.stop) this.stop = Math.ceil(this.rot);   // крутить назад — завершує й готує другий твізл
+    if (dir === this.dir && Math.abs(this.recent(0.12)) > 0.35) this.fed = 0.12; else this.fed -= dt;
+    if (this.fed <= 0 && !this.stop) this.stop = clamp(Math.ceil(this.rot), 1, this.MAX);
+    this.rot += this.W / TWO_PI * dt;
+    const n = Math.min(this.MAX, Math.floor(this.rot) + 1); if (n !== this.n && !(this.stop && n > this.stop)) { this.n = n; tone(520 + n * 90, 0.08, 'triangle', 0.05); }
+    if (this.stop && this.rot >= this.stop) { this.rot = this.stop; this.end(); if (dir === -this.dir && full) this.start(dir); return this.on; }
+    if (this.rot > this.MAX + 0.5) { this.reset(); fallPlayer(speed); taskMsg('Закрутилась — більше 6 обертів!', 2000); return true; }
+    P.hd = wrapA(P.hd + EL.avoid(0, speed) * dt); const v = Math.max(speed, 3); P.vx = Math.sin(P.hd) * v; P.vz = Math.cos(P.hd) * v;
+    if (Math.random() < 0.3) spray(P.x, P.z, rnd(-1.5, 1.5), rnd(-1.5, 1.5), 1, 1.2);
+    return true;
+  }
+};
+const twzEl = document.createElement('div'); twzEl.id = 'twz'; document.body.append(twzEl); let twzUi = 0;
 // ================= Обертання: крути джойстиком коло — гвинт → дзиґа → більман =================
 const SP = {
   AT: [0, 1.7, 3.5, 7], NM: ['Гвинт!', 'Дзиґа!', 'Більман!'], PTS: [35, 55, 100], SEC: [8, 16, 30],   // коли настає рівень, назва, очки за рівень і за секунду
@@ -1251,7 +1309,9 @@ function elemModel(dt) {
   const ar = game.zone === 'arena', ui = BK.bk > 0 && P.jumpT < 0 && ar ? '🤸' : JC.t >= 0.08 ? ['×1', '×2', '×3', '✖', '×4'][JC.z] : '⤴'; if (ui !== BK.ui) { BK.ui = ui; $('btnJump').textContent = ui; } JC.draw(ar);
   const bal = !!EL.pose && ar; if (bal !== balOn) { balOn = bal; balEl.style.display = bal ? 'block' : 'none'; }
   if (bal) { _pv.set(P.x, 3.4, P.z).project(camera); balEl.style.transform = `translate(${((_pv.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_pv.y * 0.5 + 0.5) * innerHeight - 26).toFixed(1)}px) translate(-50%,-50%)`; balI.style.transform = `translateX(${(EL.b * 78).toFixed(1)}px)`; balI.style.background = Math.abs(EL.b) < 0.45 ? '#9bff9b' : '#ff6b8a'; }
-  const air = P.jumpT >= 0, k = !ar || game.road || P.state !== 'ok' ? null : air ? (P.pop ? 'pop' : BK.flip ? 'flip' : EL.bfly ? 'bfly' : null) : JC.t >= 0 ? 'crouch' : EL.pose || (P.scratchT > 0 ? [null, null, 'sit', 'biel'][SP.n] : null);
+  const tn = TZ.on && ar ? TZ.n : 0; if (tn !== twzUi) { twzUi = tn; twzEl.style.display = tn ? 'block' : 'none'; twzEl.textContent = '🌀 ' + tn; twzEl.className = tn >= TZ.MAX ? 'hot' : ''; }
+  if (tn) { _pv.set(P.x, 3.6, P.z).project(camera); twzEl.style.transform = `translate(${((_pv.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_pv.y * 0.5 + 0.5) * innerHeight - 26).toFixed(1)}px) translate(-50%,-50%)`; }
+  const air = P.jumpT >= 0, k = !ar || game.road || P.state !== 'ok' ? null : air ? (P.pop ? 'pop' : BK.flip ? 'flip' : EL.bfly ? 'bfly' : null) : JC.t >= 0 ? 'crouch' : TZ.on ? (TZ.n > 2 ? 'twzUp' : 'twz') : EL.pose || (P.scratchT > 0 ? [null, null, 'sit', 'biel'][SP.n] : null);
   if (!ar && PW.w > 0) dt = 1;                                     // вийшла з катка — одразу звичайна поза
   applyPose(player, PW, k, dt, air ? P.jumpT : 0, EL.pose ? EL.b * 0.28 : 0);
 }
@@ -1259,6 +1319,7 @@ function elemModel(dt) {
 const CO_EL = {
   spiral: { n: '🕊 Ластівка', T: 5.2, st: ['Розженись і їдь рівно', 'Двічі швидко натисни ⚡ і тримай', 'Води палець вліво-вправо: тримай смужку в зеленому', 'Відпусти ⚡, щоб випрямитись'], at: [0, 1.5, 2.2, 4.4] },
   boat: { n: '⛵ Кораблик', T: 5.2, st: ['Розженись і почни повертати', 'На повороті двічі швидко натисни ⚡ і тримай', 'Води палець вліво-вправо: тримай смужку в зеленому', 'Відпусти ⚡, щоб випрямитись'], at: [0, 1.5, 2.2, 4.4] },
+  twz: { n: '🌀 Твізл', T: 5.4, st: ['Розженись', 'Швидко прокрути джойстиком коло й крути далі', 'Відпусти до 6 обертів, бо впадеш', 'Одразу крути в інший бік — серія!'], at: [0, 1.4, 2.7, 3.1] },
   flip: { n: '🤸 Сальто назад', T: 5, st: ['Розженись і відпусти ⚡', 'Різко смикни джойстик назад і одразу відпусти', 'Їдеш спиною вперед — тисни ⤴', 'Сальто! Усі плещуть'], at: [0, 1.5, 2.1, 2.9] },
   bfly: { n: '🦋 Метелик', T: 4, st: ['Розженись', 'Різко поверни джойстик убік', 'Одразу коротко натисни ⤴'], at: [0, 1.5, 2] }
 };
@@ -1269,10 +1330,10 @@ function coBuild() {
     const sg = mkSign('🎓 ' + name, sub, 4.6, 1.44); sg.position.set(x, 4, 0); sg.renderOrder = 7; scene.add(sg);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x101830, transparent: true, opacity: 0.3, depthWrite: false })); sh.position.y = 0.05; scene.add(sh);
     CO.list.push({ m, sg, sh, hx: x, x, z: 0, y: 0, hd: 0, s: Math.sign(x), v: 0, walk: 0, spin: 0, ph: x, name, els, pw: newPose(), away: true }); };
-  mk(-6, 'Анжелічічка', ['spiral', 'boat'], { hair: 0x0e0e14, hs: 1, shirt: 0x1aa7b8, skirt: 0x14324a, pants: 0x14324a, legC: 0x14324a }, 'ластівка · кораблик');
+  mk(-6, 'Анжелічічка', ['spiral', 'boat', 'twz'], { hair: 0x0e0e14, hs: 1, shirt: 0x1aa7b8, skirt: 0x14324a, pants: 0x14324a, legC: 0x14324a }, 'ластівка · кораблик · твізл');
   mk(6, 'Макс', ['flip', 'bfly'], { hair: 0x2a1c14, hs: -1, shirt: 0xe8652a, skirt: 0x22222c, pants: 0x22222c, legC: 0x22222c }, 'сальто · метелик');
 }
-const coSay = { 'Анжелічічка': 'Привіт! Я Анжелічічка. Можу навчити тебе ластівки й кораблика. Хочеш?', 'Макс': 'Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?' };
+const coSay = { 'Анжелічічка': 'Привіт! Я Анжелічічка. Можу навчити тебе ластівки, кораблика й твізла. Хочеш?', 'Макс': 'Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?' };
 function coHtml(h) { coEl.innerHTML = h; coEl.style.display = 'block'; coEl.scrollTop = 0; coEl.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; tone(660, 0.08, 'triangle', 0.05); if (a === 'no') coClose(); else if (a === 'list') coList(); else if (a === 'try') { const k = CO.el; coClose(); CO.learn = k; taskMsg('Твоя черга: ' + CO_EL[k].n, 2600); } else coPick(a); })); }
 function coOpen(c) { CO.cur = c; CO.el = null; CO.home = false; CO.learn = null; $('touchui').style.visibility = 'hidden'; $('joyZone').style.pointerEvents = 'none'; tone(784, 0.12, 'triangle', 0.06); tone(988, 0.14, 'triangle', 0.06, 0, 0.1);
   coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>${coSay[c.name]}</p><div class="coR"><button data-a="list">Так, навчи!</button><button class="no" data-a="no">Ні, дякую</button></div>`); }
@@ -1282,7 +1343,7 @@ function coPick(k) { const c = CO.cur; if (!c) return; const E = CO_EL[k]; CO.el
   coHtml(`<h2>${E.n}</h2><div class="coI"><div class="j"><i></i></div><div class="k" id="coKb">⚡</div><div class="k" id="coKj">⤴</div><small>Дивись, що натискає тренер</small></div><ol>${E.st.map((x, i) => `<li>${i + 1}. ${x}</li>`).join('')}</ol><div class="coR"><button class="go" data-a="try">⛸ Спробую!</button><button class="no" data-a="list">⬅ Інший</button></div>`);
   CO.li = [...coEl.querySelectorAll('li')]; CO.jk = coEl.querySelector('.j i'); CO.kb = $('coKb'); CO.kj = $('coKj'); }
 function coClose() { if (!CO.cur) return; CO.cur.away = false; CO.cur = null; CO.el = null; CO.home = false; coEl.style.display = 'none'; $('touchui').style.visibility = ''; $('joyZone').style.pointerEvents = ''; }
-function coReset() { coClose(); JC.t = -1; SP.n = SP.cd = 0; BK.bk = BK.rv = 0; P.camelT = 0; P.pop = false; CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = 0; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
+function coReset() { coClose(); TZ.reset(); JC.t = -1; SP.n = SP.cd = 0; BK.bk = BK.rv = 0; P.camelT = 0; P.pop = false; CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = 0; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
 function coDone(k) { if (CO.learn !== k) return; CO.learn = null; taskMsg('✅ Вийшло! Молодець!', 2600); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09)); }
 const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 function coHome(c, dt) {                                            // їде на своє місце; true — уже там
@@ -1295,6 +1356,7 @@ function coDemo(c, dt) {                                            // пока�
   if (t < 1.4) jx = s;
   if (k === 'spiral' || k === 'boat') { if (k === 'boat') { c.z -= 2 * zo * smooth(1.2, 4.6, t); if (t > 1.1 && t < 1.9) { jx = s * 0.6; jy = -Math.sign(zo) * 0.8; } }
     b = (t > 1.5 && t < 1.62) || (t > 1.76 && t < 4.4); if (t > 1.76 && t < 4.4) pose = k; if (t > 2.2 && t < 4.4) { jx = Math.sin(t * 4) * 0.55; jy = 0; } }
+  else if (k === 'twz') { const u = clamp((t - 1.6) / 1.35, 0, 1), w = clamp((t - 3.1) / 1.35, 0, 1), on = (u > 0 && u < 1) || (w > 0 && w < 1); face = 3 * TWO_PI * (u - w); if (on) { pose = (u < 1 ? u : w) > 0.66 ? 'twzUp' : 'twz'; const a = s * Math.PI / 2 + face * 0.6; jx = Math.sin(a); jy = Math.cos(a); } }
   else if (k === 'flip') { if (t > 1.5 && t < 1.8) jx = -s; face = Math.PI * (smooth(1.7, 1.95, t) - smooth(4.4, 4.8, t)); j = t > 2.7 && t < 2.95; q = (t - 2.8) / 1.35; if (q > 0 && q < 1) { pose = 'flip'; c.y = 8 * q * (1 - q); } }
   else { c.z -= 2 * zo * smooth(1.5, 3.2, t); if (t > 1.5 && t < 2.1) { jx = s * 0.25; jy = -Math.sign(zo); } j = t > 2 && t < 2.2; q = (t - 2.1) / 1.15; if (q > 0 && q < 1) { pose = 'bfly'; c.y = 3.6 * q * (1 - q); face = q * TWO_PI; } }
   const dx = c.x - ox, dz = c.z - oz; if (Math.hypot(dx, dz) > 1e-4) c.hd += wrapA(Math.atan2(dx, dz) - c.hd) * Math.min(1, dt * 10); c.face = face;
@@ -1336,7 +1398,7 @@ const JC = {
   press() {
     if (!elOn() || game.zone !== 'arena' || BK.bk > 0) { doJump(); return; }   // спиною вперед — одразу сальто
     if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || CO.cur || this.t >= 0) return;
-    if (EL.pose) EL.end(true); this.t = 0; this.z = 0;
+    if (EL.pose) EL.end(true); if (TZ.on) TZ.end(); this.t = 0; this.z = 0;
   },
   release() { if (this.t < 0) return; const z = this.z; this.t = -1; doJump(z); },
   step(dt, speed) {                                                // true — зірвалась із ребра
@@ -1532,7 +1594,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { SP, JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { TZ, SP, JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
@@ -1735,7 +1797,7 @@ function startTransition(dir, kind, fx, fz, fy, tx, tz, hd0, hd1, sT) {
   if (kind === 'vault') taskDone('vault');
 }
 function enterRingFrom(kind, nx, nz) {          // nx,nz — напрям назовні від арени
-  JC.t = -1; EL.pose = null; BK.bk = BK.rv = 0; SP.n = 0; P.scratchT = P.camelT = 0;
+  JC.t = -1; EL.pose = null; TZ.reset(); BK.bk = BK.rv = 0; SP.n = 0; P.scratchT = P.camelT = 0;
   const s = ringProject(P.x + nx * 6, P.z + nz * 6);
   ringPos(s, rLane(-1), _rp);
   const hd = Math.atan2(_rp.tx, _rp.tz);
@@ -2196,7 +2258,7 @@ function exitRoad() {
 function resetRoad() { if (RD.tr) { RD.tr = null; fadeEl.style.opacity = 0; } exitRoad(); }
 function openRoad() {
   if (RD.tr) return; RD.tr = { dir: 'in', t: 0, half: false, fx: P.x, fz: P.z, tx: P.x, tz: HH + 7, hd: 0 };
-  P.jumpT = -1; P.y = 0; P.scratchT = 0; P.camelT = 0; sfx('jump'); floatText('Дорога пригод!', P.x, P.z, '#ffb04a');
+  TZ.reset(); P.jumpT = -1; P.y = 0; P.scratchT = 0; P.camelT = 0; sfx('jump'); floatText('Дорога пригод!', P.x, P.z, '#ffb04a');
 }
 function stepRoadTr(dt) {
   const A = RD.tr; A.t += dt; let k = Math.min(1, A.t / 0.6);
@@ -3079,7 +3141,8 @@ const EN = [
   ['Збери всі зірки!', 'Collect all the stars!'], ['Усі зірки!', 'All stars!'], ['Бульк!', 'Splash!'], ['Втомилася!', 'Tired!'], ['Ой!', 'Oops!'],
   ['ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!', 'THE RED HOCKEY PLAYER IS HUNTING YOU!'], ['ВРІЗАВСЯ В КОЛОНУ!', 'CRASHED INTO THE PILLAR!'], ['Червоний хокеїст пішов', 'The red hockey player left'], ['Червоний вибув!', 'Red is out!'], ['Він кинувся!', 'He charged!'], ['Червоний!', 'Red!'],
   ['ЗЕМЛЕТРУС!', 'EARTHQUAKE!'], ['ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК!', 'ZAMBONI! RUN BACK TO THE RINK!'], ['Втекла від машини!', 'Escaped the zamboni!'], ['Розчавила!', 'Squashed!'], ['Слизько!', 'Slippery!'], ['Ухилилась', 'Dodged'],
-  ['Підсічка!', 'Trip!'], ['Звичайний і вільне:', 'Normal and free:'], ['стій і крути джойстиком коло — обертання', 'stand still and circle the joystick to spin'], ['Гвинт!', 'Scratch spin!'], ['Дзиґа!', 'Sit spin!'], ['Більман!', 'Biellmann!'], ['Обертання', 'Spin'], ['Туман!', 'Fog!'], ['тримай ⤴, щоб крутити 1–4 оберти', 'hold ⤴ to spin 1–4 turns'], ['Розкрилась у повітрі — зрив!', 'Opened up in the air — popped!'], ['Передержала — зірвалась із ребра!', 'Held too long — slipped off the edge!'], ['Одинарний', 'Single'], ['Подвійний', 'Double'], ['Потрійний', 'Triple'], ['Четверний', 'Quad'], [' тулуп', ' toe loop'], [' сальхов', ' Salchow'], [' рітбергер', ' loop'], [' фліп', ' flip'], [' лутц', ' Lutz'], ['Привіт! Я Анжелічічка. Можу навчити тебе ластівки й кораблика. Хочеш?', "Hi! I'm Anzhelichichka. I can teach you the spiral and the spread eagle. Want to?"], ['Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?', "Hi! I'm Max. I can teach you the backflip and the butterfly. Want to?"], ['Так, навчи!', 'Yes, teach me!'], ['Ні, дякую', 'No, thanks'], ['Обирай, що вчимо. Я покажу!', "Pick what to learn. I'll show you!"], ['Дивись, що натискає тренер', 'Watch what the coach presses'], ['Спробую!', "I'll try!"], ['Інший', 'Other'], ['Закрити', 'Close'], ['Твоя черга:', 'Your turn:'], ['Вийшло! Молодець!', 'You did it! Well done!'],
+  ['Підсічка!', 'Trip!'], ['Звичайний і вільне:', 'Normal and free:'], ['стій і крути джойстиком коло — обертання', 'stand still and circle the joystick to spin'], ['Гвинт!', 'Scratch spin!'], ['Дзиґа!', 'Sit spin!'], ['Більман!', 'Biellmann!'], ['Обертання', 'Spin'], ['Туман!', 'Fog!'], ['тримай ⤴, щоб крутити 1–4 оберти', 'hold ⤴ to spin 1–4 turns'], ['Розкрилась у повітрі — зрив!', 'Opened up in the air — popped!'], ['Передержала — зірвалась із ребра!', 'Held too long — slipped off the edge!'], ['Одинарний', 'Single'], ['Подвійний', 'Double'], ['Потрійний', 'Triple'], ['Четверний', 'Quad'], [' тулуп', ' toe loop'], [' сальхов', ' Salchow'], [' рітбергер', ' loop'], [' фліп', ' flip'], [' лутц', ' Lutz'], ['Привіт! Я Анжелічічка. Можу навчити тебе ластівки, кораблика й твізла. Хочеш?', "Hi! I'm Anzhelichichka. I can teach you the spiral, the spread eagle and the twizzle. Want to?"], ['Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?', "Hi! I'm Max. I can teach you the backflip and the butterfly. Want to?"], ['Так, навчи!', 'Yes, teach me!'], ['Ні, дякую', 'No, thanks'], ['Обирай, що вчимо. Я покажу!', "Pick what to learn. I'll show you!"], ['Дивись, що натискає тренер', 'Watch what the coach presses'], ['Спробую!', "I'll try!"], ['Інший', 'Other'], ['Закрити', 'Close'], ['Твоя черга:', 'Your turn:'], ['Вийшло! Молодець!', 'You did it! Well done!'],
+  ['на ходу швидке коло — твізл', 'a quick circle on the move — twizzle'], ['Серія твізлів!', 'Twizzle series!'], ['Твізл', 'Twizzle'], ['Закрутилась — більше 6 обертів!', 'Over-rotated — more than 6 turns!'], ['Швидко прокрути джойстиком коло й крути далі', 'Quickly circle the joystick and keep circling'], ['Відпусти до 6 обертів, бо впадеш', 'Let go within 6 turns or you will fall'], ['Одразу крути в інший бік — серія!', 'Circle the other way at once — a series!'], ['ластівка · кораблик · твізл', 'spiral · spread eagle · twizzle'],
   ['Розженись і їдь рівно', 'Speed up and go straight'], ['На повороті двічі швидко натисни ⚡ і тримай', 'While turning, double-tap ⚡ and hold'], ['Двічі швидко натисни ⚡ і тримай', 'Double-tap ⚡ and hold'], ['Води палець вліво-вправо: тримай смужку в зеленому', 'Slide your finger left-right: keep the marker in the green'], ['Відпусти ⚡, щоб випрямитись', 'Let go of ⚡ to stand up'], ['Розженись і почни повертати', 'Speed up and start turning'], ['Розженись і відпусти ⚡', 'Speed up and let go of ⚡'], ['Різко смикни джойстик назад і одразу відпусти', 'Flick the joystick back and let go at once'], ['Їдеш спиною вперед — тисни ⤴', 'Skating backwards — press ⤴'], ['Сальто! Усі плещуть', 'Backflip! Everyone claps'], ['Різко поверни джойстик убік', 'Turn the joystick sharply to the side'], ['Одразу коротко натисни ⤴', 'Tap ⤴ right away'], ['Спершу розженись!', 'Speed up first!'], ['Не втримала рівновагу!', 'Lost balance!'], ['Перекрито, на ремонті!', 'Closed for repairs!'], ['ПЕРЕКРИТО', 'CLOSED'], ['на ремонті', 'for repairs'], ['ластівка · кораблик', 'spiral · spread eagle'], ['сальто · метелик', 'backflip · butterfly'], ['ластівка і кораблик', 'spiral and spread eagle'], ['сальто і метелик', 'backflip and butterfly'], ['Ластівка', 'Spiral'], ['Кораблик', 'Spread eagle'], ['Метелик', 'Butterfly'], ['Тренер ', 'Coach '], ['Анжелічічка', 'Anzhelichichka'], ['Макс', 'Max'], ['Сальто назад', 'Backflip'], ['Спиною вперед!', 'Skating backwards!'], ['БРАВО!', 'BRAVO!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
   ['ЗАБІГ!', 'RUN!'], ['НА КРИЖИНУ!', 'TO THE ICE!'], ['До сортування!', 'To sorting!'], ['Сортування', 'Sorting'],
   ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
