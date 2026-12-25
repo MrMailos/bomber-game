@@ -27,6 +27,8 @@ canvas{display:block}
 input#nickIn{width:130px;font-size:18px;text-align:center;border-radius:6px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:5px}button.big.alt{background:#4b9cff}.lbBox{margin:8px 0;font-size:14px}.lbT{font-weight:800;color:#ffd24a;margin-bottom:4px}table.lb{margin:0 auto;border-collapse:collapse;font-size:15px}table.lb td{padding:2px 9px;text-align:left}table.lb tr.me{background:rgba(255,210,74,.25);font-weight:800}.lbScroll{max-height:min(46vh,330px);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;margin:0 auto;padding-right:4px}.lbScroll::-webkit-scrollbar{width:5px}.lbScroll::-webkit-scrollbar-thumb{background:#ff6fcf;border-radius:3px}
 .lbTabs{display:flex;gap:6px;justify-content:center;margin:4px 0 6px}.lbTab{cursor:pointer;font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;border:1px solid rgba(255,155,224,.6);background:rgba(60,20,80,.5)}.lbTab.on{background:#ff6fcf;color:#2a0a24;border-color:#fff}
 .lbDel{cursor:pointer;font-size:14px;padding:0 4px;white-space:nowrap}
+#lockBtn{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:46px;height:46px;border-radius:50%;border:2px solid #444;background:#0a0a0c;font-size:20px;padding:0;cursor:pointer;box-shadow:0 2px 10px #000}
+#lockBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,4,14,.8)}#lockIn{width:150px;font-size:24px;text-align:center;letter-spacing:4px;border-radius:8px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:8px}
 #wardBtn{background:linear-gradient(#b0479a,#5e1f57);color:#fff;border:2px solid #ff9be0;box-shadow:0 0 14px rgba(255,111,207,.45)}
 
 #wardrobe{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;background:#140c26}
@@ -641,7 +643,8 @@ function showMenu() {
     <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів · нижні ворота — дорога пригод 🔥</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
-    <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
+    <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="lockBtn" title="Закритий режим">🔒</button>`;
+  $('lockBtn').addEventListener('click', openLock);
   $('wardBtn').addEventListener('click', () => { saveNick(); openWardrobe(); });
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
   renderDressRow(); checkGold();
@@ -655,6 +658,18 @@ function showMenu() {
   $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; game.quake = false; startRound(); });
   $('mpBtn').addEventListener('click', () => { saveNick(); ac(); game.free = false; game.quake = false; if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
 }
+// чорна кнопка з замком: закритий режим відкривається паролем (у коді лише відбиток, адреса сторінки виходить із самого пароля)
+function openLock() {
+  if ($('lockBox')) return; const d = document.createElement('div'); d.id = 'lockBox';
+  d.innerHTML = `<div class="card"><h1>🔒</h1><div class="stats">Введи пароль</div><input id="lockIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12"><div class="stats small" id="lockMsg">&nbsp;</div><button class="big" id="lockGo">Відкрити</button> <button class="mini" id="lockNo">Назад</button></div>`;
+  document.body.appendChild(d); const inp = $('lockIn'), go = async () => {
+    const v = inp.value.trim(); if (!v) return; let h = '';
+    try { const e = new TextEncoder(), k = await crypto.subtle.importKey('raw', e.encode(v), 'PBKDF2', false, ['deriveBits']);
+      h = [...new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: e.encode('cosmo-lab-ice'), iterations: 200000 }, k, 128))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { }
+    if (h.slice(12) === LOCK_CHK) location.href = 'ice-' + h.slice(0, 12) + '.html'; else { $('lockMsg').textContent = 'Невірний пароль'; inp.value = ''; inp.focus(); } };
+  $('lockGo').addEventListener('click', go); inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('lockNo').addEventListener('click', () => d.remove()); inp.focus();
+}
+const LOCK_CHK = '20fd9700121ba5dba315';
 function showEnd() {
   game.mode = 'end'; { const hb = $('btnHome'); if (hb) hb.style.display = 'none'; }
   game.score = Math.floor(game.score); const rec = game.score > game.best; if (rec) { game.best = game.score; saveBest(); }
@@ -2677,6 +2692,7 @@ function updateSharks(dt, time) {
 // ================= Мова інтерфейсу: українська / English =================
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
 const EN = [
+  ['Закритий режим', 'Locked mode'], ['Введи пароль', 'Enter the password'], ['Невірний пароль', 'Wrong password'], ['Відкрити', 'Open'], ['Назад', 'Back'],
   ['нижні ворота — дорога пригод', 'bottom gates — adventure road'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
   ['ЗАВДАННЯ', 'TASKS'], ['Зроби лібелу', 'Do a camel spin'], ['закрутись, стрибни й відпусти джойстик', 'spin, jump and let go of the joystick'], ['Засип снігом хлопців у синіх шапках', 'Spray snow on the guys in blue hats'], ['розженись із ⚡ і різко назад', 'speed up with ⚡, then pull back hard'],
   ['Перестрибни бортик', 'Jump over the boards'], ['розженись до бортика і стрибни', 'race to the boards and jump'], ['Усі завдання виконано!', 'All tasks done!'], ['Завдання виконано!', 'Task done!'],
