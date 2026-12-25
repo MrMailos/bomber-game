@@ -655,7 +655,7 @@ function showMenu() {
     <div class="quest">2️⃣ Стрибни через бортик — і біжи по колу, збирай ⭐</div>
     <div class="stats" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false" style="width:120px"> <button class="big" id="wardBtn" style="margin-top:0;padding:8px 14px;font-size:15px">👗 Роздягальня</button></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b></div>
-    <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
+    <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div><br><button class="big" id="cupBtn" style="background:linear-gradient(#ffe08a,#e8b93a);color:#2a1a00">🏆 Змагання</button>
     <div class="stats small">Звичайний і вільне: тримай ⤴, щоб крутити 1–4 оберти · стій і крути джойстиком коло — обертання 🌀 · на ходу швидке коло — твізл</div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · у центрі катка — тренери 🎓 · дорога пригод і сортування поки на ремонті 🚧</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
@@ -669,6 +669,7 @@ function showMenu() {
   nk.addEventListener('input', saveNick); nk.addEventListener('change', saveNick);
   $('startBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = true; startRound(); });
   $('tutBtn').addEventListener('click', () => { saveNick(); location.href = 'tutor-dac2d1adbe.html'; });
+  $('cupBtn').addEventListener('click', () => { saveNick(); location.href = 'cup-f8c1c18715.html'; });
   $('simpleBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = false; game.quake = false; startRound(); });
   $('lbBtn').addEventListener('click', () => { const b = $('menuLb'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; $('lbBtn').textContent = open ? '✖ Сховати рекорди' : '🏆 Таблиця рекордів'; if (open) { b.textContent = 'Завантажую таблицю…'; lbRender('menuLb', game.nick, -1); } });
   $('freeBtn').addEventListener('click', () => { saveNick(); ac(); game.mp = false; game.free = true; game.quake = false; startRound(); });
@@ -3181,6 +3182,7 @@ const EN = [
   ['Головне меню', 'Main menu'], ['рух', 'move'], ['Пробіл', 'Space'], ['стрибок', 'jump'], ['прискорення', 'boost'], ['заново', 'restart'], ['ПКМ камера', 'RMB camera'], ['колесо зум', 'wheel zoom'], ['СКМ скинути', 'MMB reset'], ['M звук', 'M sound'],
   ['стрибни через бортик або в ворота — забіг', 'jump over the boards or through a gate — run'], ['стрибни через бортик', 'jump over the boards'], [' с · ', ' s · '], [' с…', ' s…'], ['−3 с', '−3 s'], ['−5 с', '−5 s'], ['−5с', '−5s'],
 ];
+EN.push(['Змагання', 'Competition']);
 EN.sort((a, b) => b[0].length - a[0].length);
 function trText(s) { if (!s || !/[А-Яа-яІіЇїЄєҐґ]/.test(s)) return s; for (const [u, e] of EN) if (s.includes(u)) s = s.split(u).join(e); return s; }
 function trNode(root) {
