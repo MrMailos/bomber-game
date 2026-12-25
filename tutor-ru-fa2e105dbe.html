@@ -2435,7 +2435,7 @@ if (window.__TUT) (() => {
   const pose = (m, sp, t, arms) => { const sw = Math.sin(t * 10) * Math.min(1, sp / 6) * 0.6; m.legL.rotation.x = sw; m.legR.rotation.x = -sw; m.armL.rotation.z = -(arms ?? 0.9); m.armR.rotation.z = arms ?? 0.9; };
   // --- смуга 4: справжній хокеїст
   const H4 = { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: 0 };
-  const h4reset = (w = 2) => Object.assign(H4, { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: w });   // на старті чекає, щоб ти встиг піднятися
+  const h4reset = (w = 3.5) => Object.assign(H4, { x: 24, z: 8, hd: Math.PI, v: 0, charge: 0, down: 0, stun: 0, back: 0, wait: w });   // на старті чекає, щоб ти встиг піднятися
   let T = 0, lastLane = -1, lapStart = -1, done = false, won = false, lapDone = false, endT = 0;
   function tutTick(dt, t) {
     T += dt;
