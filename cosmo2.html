@@ -368,7 +368,7 @@ function updateLights(t) {
     b.m.rotation.z = Math.sin(t * 0.5 + b.ph) * 0.12; b.m.rotation.x = Math.cos(t * 0.4 + b.ph) * 0.12;
     spots[i].position.x = x + Math.sin(t * 0.5 + b.ph) * 1.6; spots[i].position.z = z + Math.cos(t * 0.4 + b.ph) * 1.6;
   });
-  neonLights.forEach((l, i) => { l.position.x = Math.sin(t * 0.3 + i * 2.1) * 34; l.position.z = Math.cos(t * 0.26 + i * 2.1) * 17; });
+  if (!game.road) neonLights.forEach((l, i) => { l.position.x = Math.sin(t * 0.3 + i * 2.1) * 34; l.position.z = Math.cos(t * 0.26 + i * 2.1) * 17; });
 }
 
 
@@ -639,7 +639,7 @@ function showMenu() {
     <div class="stats" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false" style="width:120px"> <button class="big" id="wardBtn" style="margin-top:0;padding:8px 14px;font-size:15px">👗 Роздягальня</button></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b></div>
     <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
-    <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів</div>
+    <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів · нижні ворота — дорога пригод 🔥</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div>`;
   $('wardBtn').addEventListener('click', () => { saveNick(); openWardrobe(); });
@@ -751,7 +751,8 @@ function fwBurst() {
   tone(180, 0.3, 'triangle', 0.07, -120); tone(1500, 0.25, 'sine', 0.025, -700, 0.05);
 }
 function updateTasks(dt) {
-  const on = game.free && game.mode === 'play'; if (on !== TK.shown) { TK.shown = on; tasksEl.style.display = on ? 'block' : 'none'; comboEl.style.paddingLeft = on ? '158px' : 0; if (!on) taskMsgEl.style.opacity = 0; }
+  const on = game.free && game.mode === 'play', panel = on && !game.road; if (panel !== TK.panel) { TK.panel = panel; tasksEl.style.display = panel ? 'block' : 'none'; comboEl.style.paddingLeft = panel ? '158px' : 0; }   // на дорозі пригод панель не заважає
+  if (on !== TK.shown) { TK.shown = on; if (!on) taskMsgEl.style.opacity = 0; }
   if (!on) { FW.left = 0; FW.m.visible = false; FW.life.fill(0); return; }
   if (FW.left > 0) { FW.t -= dt; if (FW.t <= 0) { FW.left--; FW.t = rnd(0.35, 0.6); FW.m.visible = true; fwBurst(); } }
   if (!FW.m.visible) return;
@@ -791,7 +792,7 @@ document.body.appendChild(comboEl);
 function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.12)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 750); try { tone(520 + n * 80, 0.15, 'triangle', 0.06); } catch (e) { } }
 function doJump() {
   if (game.zone !== 'arena') { ringJump(); return; }
-  if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0) return;
+  if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0 || RD.tr) return;
   const j = pick(JUMPS);
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
   P.tiredJump = (P.fat || 0) >= 3; P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0;
@@ -811,6 +812,7 @@ function addShake(a) { camShake = Math.min(1, camShake + a); }
 
 // ================= Фізика гравця =================
 function updatePlayer(dt) {
+  if (RD.tr) { stepRoadTr(dt); return; }
   // вхід: клавіатура (цифровий) + джойстик (аналоговий)
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -889,6 +891,7 @@ function updatePlayer(dt) {
   P.x += P.vx * dt; P.z += P.vz * dt;
   speed = Math.hypot(P.vx, P.vz);
   const R = 0.5;
+  if (game.road) { roadPhysics(dt); return; }
   quakeCheckPlayer();
   if (arenaEdge(R)) return;
   if (P.x > HW - R) { P.x = HW - R; if (P.vx > 0) P.vx *= -0.35; }
@@ -959,6 +962,7 @@ function freeMove(s, dt, t) {
 function snowStop(ux, uz, sp) { P.stopCd = 0.7; const n = Math.min(34, 14 + sp * 1.2) | 0, bx = P.x + ux * 0.5, bz = P.z + uz * 0.5;
   for (let k = 0; k < n; k++) { const a = Math.atan2(ux, uz) + rnd(-0.65, 0.65), v = rnd(5, 6 + sp * 0.45); spray(bx, bz, Math.sin(a) * v, Math.cos(a) * v, 1, rnd(2.5, 5), rnd(0.55, 1.0)); }
   sfx('kick'); addShake(0.08);
+  if (game.road) { roadSnow(ux, uz); return; }
   for (const s of skaters) { if (s.hockey && (game.free || game.quake)) continue; if (s.cap && !game.free) continue; if (s.qs === 'gone') continue; const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz); if (d < 5.5 && d > 0.01 && (dx * ux + dz * uz) / d > 0.45) snowHit(s); } }
 function snowHit(s) { if (!s.snowMat) { s.snowMat = VMAT.clone(); s.snowMat.emissive = new THREE.Color(0xffffff); s.snowMeshes = []; s.m.group.traverse(o => { if (o.isMesh && o.material === VMAT) s.snowMeshes.push(o); }); }
   if (!(s.snow > 0)) for (const o of s.snowMeshes) o.material = s.snowMat; s.snow = 1; floatText('❄', s.x, s.z, '#e8f6ff', 0.9); if (s.cap) taskCap(s); }
@@ -1100,12 +1104,14 @@ function frame(now) {
     if (game.time <= 0) { game.time = 0; showEnd(); }
   }
   if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
-  updateSkaters(dt, time); updateSharks(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
+  if (game.road) updateRoad(dt, time); else updateSkaters(dt, time); updateRoadGate(time);
+  updateSharks(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
   updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
   blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
   for (let i = 0; i < skaters.length; i++) { const s = skaters[i], q = blobList[i + 1]; q.x = s.x; q.z = s.z; q.r = s.hockey ? 1.3 : 0.8; }
-  updateBlobs(blobList);
+  if (game.road && P.jumpT >= 0 && !roadOn(RD.s, RD.lat) || P.state === 'drop') blobList[0].r = 0.01;   // над дірою тіні немає
+  updateBlobs(game.road ? RD.blobs : blobList);
   ringMesh.position.x = P.x; ringMesh.position.z = P.z; ringMesh.scale.setScalar(1 + Math.sin(time * 5) * 0.06 + P.y * 0.15); ringMesh.visible = P.state === 'ok' && game.zone === 'arena';
   updateHud(dt);
   updateCamera(dt, time); updateTasks(dt0);
@@ -1373,6 +1379,7 @@ function arenaEdge(R) {                          // викликається з 
   const sides = [['z+', P.x, P.z - (HH - R), 0, 1], ['z-', P.x, -P.z - (HH - R), 0, -1], ['x+', P.z, P.x - (HW - R), 1, 0], ['x-', P.z, -P.x - (HW - R), -1, 0]];
   for (const [side, a, d, ox, oz] of sides) {
     const vo = P.vx * ox + P.vz * oz;
+    if (game.free && side === 'z+' && (d > 0 || (P.jumpT > 0.08 && vo > 4 && d > -2.5)) && GATES.some(g => g.side === side && Math.abs(a - g.c) < GATE_HALF - 0.5)) { openRoad(); return true; }
     if (P.jumpT > 0.08 && P.jumpT < 0.92 && vo > 4 && d > -2.5) { enterRingFrom('vault', ox, oz); return true; }
     if (d > 0) {
       for (const g of GATES) if (g.side === side && Math.abs(a - g.c) < GATE_HALF - 0.5) { if (game.free && g === SORT_GATE) { openSort(ox, oz); return true; } enterRingFrom('gate', ox, oz); return true; }
@@ -1572,7 +1579,7 @@ function updateCamera(dt, t) {
     cam.yaw += (0 - cam.yaw) * k; cam.pitch += (CAM_DEF.pitch - cam.pitch) * k; cam.dist += (CAM_DEF.dist - cam.dist) * k;
     if (Math.abs(cam.yaw) < 0.01 && Math.abs(cam.pitch - CAM_DEF.pitch) < 0.01 && Math.abs(cam.dist - CAM_DEF.dist) < 0.1) cam.reset = false;
   }
-  const lead = 0.35, tx = P.x + P.vx * lead, tz = P.z + P.vz * lead, k = Math.min(1, dt * 4.5);
+  const lead = 0.35, fw = game.road ? 6 : 0, tx = P.x + P.vx * lead - Math.sin(cam.yaw) * fw, tz = P.z + P.vz * lead - Math.cos(cam.yaw) * fw, k = Math.min(1, dt * 4.5);
   cam.tx += (tx - cam.tx) * k; cam.tz += (tz - cam.tz) * k;
   const cp = Math.cos(cam.pitch);
   let sx = 0, sy = 0;
@@ -1635,7 +1642,7 @@ function stepSortAnim(dt) {
   if (A.dir === 'in' && Math.random() < 0.6) spray(P.x, P.z, 0, 0, 1, 1.2);
   if (k >= 1) { sortAnim = null; if (A.dir === 'in') showSortFrame(); else { fadeEl.style.opacity = 0; game.mode = 'play'; P.vx = -3; P.inv = 1; } }
 }
-function updateSortGate(t, dt) { stepSortAnim(dt || 1 / 60); const on = game.free && (game.mode === 'play' || game.mode === 'sort'); sortSign.visible = sortGlow.visible = on; if (on) { sortGlow.material.opacity = 0.14 + 0.08 * Math.sin(t * 3); sortSign.position.y = 4.6 + 0.15 * Math.sin(t * 2); } }
+function updateSortGate(t, dt) { stepSortAnim(dt || 1 / 60); const on = game.free && (game.mode === 'play' || game.mode === 'sort'); sortSign.visible = sortGlow.visible = on && !game.road; if (on) { sortGlow.material.opacity = 0.14 + 0.08 * Math.sin(t * 3); sortSign.position.y = 4.6 + 0.15 * Math.sin(t * 2); } }
 let sortFrame = null;
 function openSort(ox, oz) {
   if (sortFrame || sortAnim) return; game.mode = 'sort'; sfx('jump');
@@ -1655,10 +1662,284 @@ function closeSort(sc, instant) {
   if (game.free) { if (sc > 0) { game.score += Math.round(sc / 2); floatText('Сортування +' + Math.round(sc / 2), P.x, P.z, '#7ad0ff', 3); } }
 }
 addEventListener('message', ev => { const d = ev.data; if (d && d.type === 'konky-exit') closeSort(d.score || 0); });
-function resetRing() { game.zamDone = false; game.ringT = 0; zamOff(); TR = null; game.zone = 'arena'; camMix = 0; game.rings = 0; clearRing(); hideRingBlobs(); Q.state = 'ok'; Q.slipT = 0; Q.laps = 0; setZoneUI(); player.legL.rotation.z = 0; player.legR.rotation.z = 0; if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг'; }
+function resetRing() { resetRoad(); game.zamDone = false; game.ringT = 0; zamOff(); TR = null; game.zone = 'arena'; camMix = 0; game.rings = 0; clearRing(); hideRingBlobs(); Q.state = 'ok'; Q.slipT = 0; Q.laps = 0; setZoneUI(); player.legL.rotation.z = 0; player.legR.rotation.z = 0; if (hintEl) hintEl.textContent = 'WASD — рух · Пробіл — стрибок · Shift — прискорення · стрибни через бортик або в ворота — забіг'; }
 
 Object.assign(window.__dbg, { zam, Q, GATES, wrapS, rHock, rFall, rBar, rPud, rStar });
 Object.defineProperty(window.__dbg, 'TR', { get() { return TR; } });
+
+// ================= Дорога пригод: нижні ворота у вільному катанні → велике коло → верхні ворота =================
+const RDW = 12, RD_CH = 30;                                      // півширина дороги, довжина шматка сітки
+const ROAD_PTS = [[0, 54], [0, 90], [14, 122], [56, 146], [98, 130], [126, 100], [164, 108], [198, 84], [196, 40], [166, 12], [170, -24], [204, -52], [202, -98], [164, -122], [124, -106], [88, -120], [56, -150], [16, -144], [0, -110], [0, -80], [0, -54]];
+const RD = { built: false, tr: null, s: 0, lat: 0, i: 0, L: 0, X: [], Z: [], TX: [], TZ: [], chunks: [], hidden: [], got: 0, tip: {}, drop: 0, wind: 0 };
+const RD_HOLES = [[96, 106, -5, 3.6], [108, 118, 5, 4], [120, 130, -4, 3.2], [436, 446, 5, 3.2], [456, 466, -5, 3.2]];           // s0, s1, центр, півширина
+const RD_GAPS = [                                                // провалля на всю ширину; b — крижані мостики [центр, півширина, вигин]
+  { s0: 148, s1: 166, b: [[-6, 2.8, 0.8], [5.5, 2.8, -0.8]] }, { s0: 560, s1: 580, b: [[-8, 2.1, 0.7], [0, 1.9, -0.8], [8, 2.1, 0.7]] },
+  { s0: 616, s1: 621, b: [] }, { s0: 646, s1: 652, b: [] },
+  { s0: 330, s1: 354, b: [], tiles: true }, { s0: 362, s1: 386, b: [], tiles: true }];
+const RD_BARS = [[46, -12, 1], [62, -1, 12], [80, -12, 12], [402, -12, 12], [418, -4, 12], [522, -12, -2], [598, -12, 12]];    // низькі бар'єри: s, від, до
+const RD_ROCK = { s0: 186, s1: 266, n: 6, r: 1.05, v: 4.2 }, RD_WIND = { s0: 426, s1: 484 };
+const RD_MON = [[284, -5], [298, 5], [312, -1], [506, 4], [534, 5], [545, -4], [674, -5], [692, 5]];
+const RD_TIPS = [[1, 'Проїдь дорогу пригод до верхніх воріт!'], [140, 'Їдь по крижаних мостиках!'], [174, 'Котиться каміння — ухиляйся!'], [272, 'Вогняні монстри: засип снігом або перестрибни!'], [320, 'Крихкий лід — не зупиняйся!'], [422, 'Обережно, вітер!'], [604, 'Розженись і перестрибни провалля!']];
+const roadHud = document.createElement('div');
+roadHud.style.cssText = 'position:fixed;right:10px;top:92px;z-index:4;pointer-events:none;font:800 15px sans-serif;color:#9ff4ff;background:rgba(20,12,40,.6);border:1px solid rgba(122,240,255,.6);border-radius:10px;padding:5px 10px;display:none';
+document.body.appendChild(roadHud);
+
+function roadCurve() {                                           // ламана → згладжена крива з кроком 1 м
+  const res = p => { const o = [p[0]]; let acc = 0; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!d) continue; let t = 1 - acc; while (t <= d) { o.push([a[0] + (b[0] - a[0]) * t / d, a[1] + (b[1] - a[1]) * t / d]); t += 1; } acc = d - (t - 1); } return o; };
+  let A = res(ROAD_PTS);
+  for (let k = 0; k < 3; k++) A = res(A.map((_, i) => { const w = Math.min(14, i, A.length - 1 - i); let x = 0, z = 0; for (let j = -w; j <= w; j++) { x += A[i + j][0]; z += A[i + j][1]; } return [x / (2 * w + 1), z / (2 * w + 1)]; }));
+  RD.L = A.length - 1;
+  for (let i = 0; i <= RD.L; i++) { const a = A[Math.max(0, i - 1)], b = A[Math.min(RD.L, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; RD.X.push(A[i][0]); RD.Z.push(A[i][1]); RD.TX.push((b[0] - a[0]) / l); RD.TZ.push((b[1] - a[1]) / l); }
+}
+function roadPos(s, lat, o) {                                    // lat > 0 — праворуч за ходом
+  s = clamp(s, 0, RD.L - 0.001); const i = s | 0, f = s - i, X = RD.X, Z = RD.Z;
+  o.tx = RD.TX[i] + (RD.TX[i + 1] - RD.TX[i]) * f; o.tz = RD.TZ[i] + (RD.TZ[i + 1] - RD.TZ[i]) * f; const l = Math.hypot(o.tx, o.tz) || 1; o.tx /= l; o.tz /= l;
+  o.x = X[i] + (X[i + 1] - X[i]) * f - o.tz * lat; o.z = Z[i] + (Z[i + 1] - Z[i]) * f + o.tx * lat; return o;
+}
+function roadProject(x, z) {
+  let b = RD.i, bd = 1e9; for (let i = Math.max(0, RD.i - 12); i <= Math.min(RD.L, RD.i + 12); i++) { const d = (RD.X[i] - x) ** 2 + (RD.Z[i] - z) ** 2; if (d < bd) { bd = d; b = i; } }
+  const dx = x - RD.X[b], dz = z - RD.Z[b], lat = -RD.TZ[b] * dx + RD.TX[b] * dz; RD.i = b; RD.lat = lat;
+  const j = clamp(b, 1, RD.L - 1), k = wrapA(Math.atan2(RD.TX[j + 1], RD.TZ[j + 1]) - Math.atan2(RD.TX[j - 1], RD.TZ[j - 1])) / 2;   // на повороті внутрішній край коротший
+  RD.s = clamp(b + (RD.TX[b] * dx + RD.TZ[b] * dz) / clamp(1 + k * lat, 0.5, 1.6), 0, RD.L);
+}
+const rdBridge = (b, g, s) => b[0] + b[2] * Math.sin((s - g.s0) / (g.s1 - g.s0) * TWO_PI);
+function roadSolid(s) {                                          // цілий лід на відстані s: список відрізків [від, до]
+  for (const g of RD_GAPS) if (s >= g.s0 && s < g.s1) return g.b.map(b => { const c = rdBridge(b, g, s); return [c - b[1], c + b[1]]; });
+  for (const h of RD_HOLES) if (s > h[0] && s < h[1]) { const u = (s - h[0]) / (h[1] - h[0]) * 2 - 1, w = h[3] * Math.sqrt(1 - u * u) * (1 + 0.12 * Math.sin(s * 2.3)); return [[-RDW, h[2] - w], [h[2] + w, RDW]]; }
+  return [[-RDW, RDW]];
+}
+const TILE_S = 4, TILE_L = 4.8, rdTiles = [];                    // крихкі плити
+const tileAt = (s, lat) => rdTiles.find(t => s >= t.s0 && s < t.s0 + TILE_S && lat >= t.l0 && lat < t.l0 + TILE_L);
+function roadOn(s, lat) { if (Math.abs(lat) > RDW) return true; for (const q of roadSolid(s)) if (lat >= q[0] && lat <= q[1]) return true; const t = tileAt(s, lat); return !!t && t.st < 2; }
+
+function mkSign(a, b, w, h) {
+  if (LANG === 'en') { a = trText(a); b = trText(b); }
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d'); g.fillStyle = 'rgba(50,20,70,0.92)'; g.fillRect(0, 0, 512, 160); g.strokeStyle = '#ffb04a'; g.lineWidth = 10; g.strokeRect(5, 5, 502, 150);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '900 50px sans-serif'; g.fillText(a, 256, 70, 480); g.font = '800 38px sans-serif'; g.fillText(b, 256, 126, 480);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false })); s.scale.set(w, h, 1); return s;
+}
+function buildRoad() {
+  RD.built = true; const root = RD.root = new THREE.Group(); root.visible = false; scene.add(root); const o = {};
+  // текстура льоду
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#f4f9ff'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round';
+  for (let i = 0; i < 70; i++) { g.strokeStyle = i % 2 ? 'rgba(255,255,255,.8)' : 'rgba(120,165,215,.35)'; g.lineWidth = 0.8 + Math.random(); const x = Math.random() * 512, y = 70 + Math.random() * 370, a = Math.random() * 6.28, l = 20 + Math.random() * 60; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.5, y + Math.sin(a + 0.5) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  g.fillStyle = 'rgba(70,120,230,.45)'; for (const x of [22, 484]) g.fillRect(x, 0, 6, 512);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+  const topMat = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, emissive: 0x6a7088, emissiveIntensity: 0.8 }), barMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x7a3a58, emissiveIntensity: 0.8 }), rawMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const col = {}, C3 = h => col[h] || (col[h] = new THREE.Color(h));
+  const treeG = [new THREE.ConeGeometry(1.7, 2.6, 6), new THREE.ConeGeometry(1.2, 2.2, 6), new THREE.ConeGeometry(0.65, 1.4, 6)];
+  const tint = s => s >= RD_WIND.s0 && s < RD_WIND.s1 ? 0xc4dcff : (s >= 272 && s < 322) || (s >= 498 && s < 552) || (s >= 664 && s < 704) ? 0xffeee4 : 0xffffff;
+  for (let c0 = 0; c0 < RD.L; c0 += RD_CH) {
+    const c1 = Math.min(RD.L, c0 + RD_CH), T = { p: [], n: [], c: [], u: [] }, W = { p: [], c: [] }, deco = [], bars = [];
+    const pt = (s, l, y) => { roadPos(s, l, o); return [o.x, y, o.z]; };
+    const top = (s0, s1, a0, b0, a1, b1, h) => { const q = [[s0, a0], [s0, b0], [s1, b1], [s1, a1]], k = C3(h); for (const i of [0, 1, 2, 0, 2, 3]) { const [s, l] = q[i]; T.p.push(...pt(s, l, 0)); T.n.push(0, 1, 0); T.c.push(k.r, k.g, k.b); T.u.push(l / 24 + 0.5, s / 24); } };
+    const raw = (a, b, c, d, h0, h1) => { const q = [a, b, c, d], k = [C3(h0), C3(h0), C3(h1), C3(h1)]; for (const i of [0, 1, 2, 0, 2, 3]) { W.p.push(...q[i]); W.c.push(k[i].r, k[i].g, k[i].b); } };
+    for (let s = c0; s < c1; s++) {
+      const e = 1e-3, A = roadSolid(s + e), D = roadSolid(s + 1 - e), full = A.length === 1 && A[0][0] === -RDW && A[0][1] === RDW && D.length === 1, gap = RD_GAPS.find(q => s >= q.s0 && s < q.s1);
+      for (let i = 0; i < A.length; i++) {
+        const a = A[i], b = D[i]; top(s, Math.min(RD.L, s + 1.03), a[0], a[1], b[0], b[1], gap ? 0xbfeaff : tint(s));
+        for (const k of [0, 1]) if (Math.abs(a[k]) < RDW) {     // край діри: яскрава смужка і крижана стінка вниз
+          const d = k ? -0.3 : 0.3; raw(pt(s, a[k], 0.02), pt(s + 1, b[k], 0.02), pt(s + 1, b[k] + d, 0.02), pt(s, a[k] + d, 0.02), 0x35c8ff, 0x35c8ff);
+          raw(pt(s, a[k], 0), pt(s + 1, b[k], 0), pt(s + 1, b[k], -3), pt(s, a[k], -3), 0x7fdcff, 0x07102e);
+        }
+      }
+      if (!full) raw(pt(s, -RDW, -3), pt(s, RDW, -3), pt(s + 1, RDW, -3), pt(s + 1, -RDW, -3), 0x050b22, 0x050b22);
+      for (const q of RD_GAPS) for (const [cs, d] of [[q.s0, -0.35], [q.s1, 0.35]]) if (cs === s) {
+        raw(pt(cs, -RDW, 0.02), pt(cs, RDW, 0.02), pt(cs + d, RDW, 0.02), pt(cs + d, -RDW, 0.02), 0x35c8ff, 0x35c8ff);
+        for (let l = -RDW; l < RDW; l += 2) raw(pt(cs, l, -0.02), pt(cs, l + 2, -0.02), pt(cs, l + 2, -3), pt(cs, l, -3), 0x7fdcff, 0x07102e);
+      }
+      for (const k of [-1, 1]) {                                 // бортики й сніговий схил за ними
+        const P4 = (l, y) => [pt(s, k * l, y), pt(s + 1, k * l, y)], q = (l0, y0, l1, y1, h0, h1) => { const a = P4(l0, y0), b = P4(l1, y1); raw(a[0], a[1], b[1], b[0], h0, h1); };
+        q(RDW, 0, RDW, 0.3, 0xc62828, 0xc62828); q(RDW, 0.3, RDW, 1.7, 0xb9c6e6, 0xf4f7ff); q(RDW, 1.7, RDW + 0.45, 1.7, 0xff4fc3, 0xff4fc3);
+        q(RDW + 0.45, 1.7, 17, 0.6, 0xa9bbe4, 0x7387bd); q(17, 0.6, 26, -4.5, 0x7387bd, 0x18204a);
+      }
+    }
+    const put = (geo, s, l, y, h, to = deco) => { roadPos(s, l, o); const G = geo.clone().rotateY(Math.atan2(o.tx, o.tz)).translate(o.x, y, o.z); to.push({ g: G, x: 0, y: 0, z: 0, color: h, rx: 0, rz: 0 }); };
+    for (let s = c0 + 2; s < c1; s += 5) for (const k of [-1, 1]) {
+      const l = k * rnd(15.5, 20.5), y = Math.abs(l) < 17 ? 0.9 : 0.6 - (Math.abs(l) - 17) * 0.57, z = rnd(0.8, 1.35);
+      treeG.forEach((G, i) => put(G.clone().scale(z, z, z), s, l, y + [1.2, 2.5, 3.8][i] * z, [0x1f6a5a, 0x3f9a86, 0xeaf6ff][i]));
+    }
+    for (const [s, a, b] of RD_BARS) if (s >= c0 && s < c1) for (let l = a; l < b; l += 1) { put(new THREE.BoxGeometry(1.02, 0.62, 0.9), s, l + 0.5, 0.31, (Math.floor(l) & 1) ? 0xff5f9e : 0xffd0e2, bars); put(new THREE.BoxGeometry(1.02, 0.08, 0.5), s, l + 0.5, 0.66, 0xffffff, bars); }
+    const G = new THREE.Group();
+    { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(T.p, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(T.n, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(T.c, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(T.u, 2)); G.add(new THREE.Mesh(b, topMat)); }
+    { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(W.p, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(W.c, 3)); G.add(new THREE.Mesh(b, rawMat)); }
+    G.add(new THREE.Mesh(bake(deco), VMAT)); if (bars.length) G.add(new THREE.Mesh(bake(bars), barMat)); root.add(G); RD.chunks.push({ g: G, s0: c0, s1: c1 });
+  }
+  treeG.forEach(q => q.dispose());
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x141b40 })); under.position.set(100, -5, 0); root.add(under);
+  // ворота: на старті зачинені, на фініші світяться
+  for (const [s, mat] of [[0.6, new THREE.MeshBasicMaterial({ color: 0xff5a7a })], [RD.L - 5, gateMat]]) {
+    const A = new THREE.Group(); roadPos(s, 0, o); A.position.set(o.x, 0, o.z); A.rotation.y = Math.atan2(o.tx, o.tz);
+    for (const e of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.7, 5, 0.7), mat); p.position.set(e * (RDW - 0.4), 2.5, 0); A.add(p); }
+    if (s > 9) { const t = new THREE.Mesh(new THREE.BoxGeometry(RDW * 2, 0.5, 0.7), mat); t.position.y = 5; A.add(t); const f = new THREE.Mesh(new THREE.PlaneGeometry(RDW * 2, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4dffb0, transparent: true, opacity: 0.3, depthWrite: false })); f.position.y = 0.05; A.add(f); const sg = mkSign('АРЕНА', 'Фініш!', 9, 2.8); sg.position.y = 7; A.add(sg); }
+    else for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(RDW * 2, 0.16, 0.2), mat); b.position.y = 0.4 + i * 0.6; A.add(b); }
+    root.add(A);
+  }
+  // крихкі плити
+  const tc = document.createElement('canvas'); tc.width = tc.height = 128; const x = tc.getContext('2d'); x.fillStyle = '#e6f6ff'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#3b79b5'; x.lineWidth = 2.5;
+  for (let i = 0; i < 9; i++) { let a = i * 0.7 + 0.2, px = 64, py = 60; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { a += rnd(-0.5, 0.5); px += Math.cos(a) * 16; py += Math.sin(a) * 16; x.lineTo(px, py); } x.stroke(); } x.strokeStyle = '#7fbfe8'; x.lineWidth = 5; x.strokeRect(1, 1, 126, 126);
+  const tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace;
+  for (const q of RD_GAPS) if (q.tiles) for (let s = q.s0; s < q.s1; s += TILE_S) for (let k = 0; k < 5; k++) rdTiles.push({ s0: s, l0: -RDW + k * TILE_L, st: 0, t: 0 });
+  const im = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; root.add(m); return m; };
+  RD.tileM = im(new THREE.BoxGeometry(TILE_L - 0.16, 0.4, TILE_S - 0.16), new THREE.MeshLambertMaterial({ map: tt, emissive: 0x4a5a78, emissiveIntensity: 0.8 }), rdTiles.length);
+  for (let i = 0; i < rdTiles.length; i++) RD.tileM.setColorAt(i, C3(0xffffff));
+  // кристали
+  RD.gems = []; const gem = (s, l, y = 0.9) => RD.gems.push({ s, l, y, got: false });
+  for (let i = 0; i < 5; i++) gem(14 + i * 4, Math.sin(i) * 4);
+  for (const [s, l] of [[46, 6], [62, -6], [112, -4], [124, 6], [152, -6], [157, -6], [162, -6], [157, 5.5], [206, -4], [226, 5], [246, 0], [292, 0], [342, 2], [358, -6], [374, -2], [441, -4], [450, 0], [461, 4], [476, -5], [514, 0], [540, 0], [565, 0], [570, 0], [575, 0], [570, -8], [632, 3], [636, -3], [682, 0], [712, -5], [716, 0], [720, 5]]) gem(s, l);
+  for (const s of [80, 402, 598, 618.5, 649]) for (const l of [-4, 4]) gem(s, l, 1.9);   // над бар'єрами й проваллями — тільки в стрибку
+  RD.gemM = im(new THREE.OctahedronGeometry(0.55), new THREE.MeshLambertMaterial({ color: 0x2a8cff, emissive: 0x0a48ff, emissiveIntensity: 0.9, flatShading: true }), RD.gems.length);
+  // каміння
+  const rockG = new THREE.IcosahedronGeometry(RD_ROCK.r, 1), rockM = new THREE.MeshLambertMaterial({ color: 0x8b93ad, emissive: 0x1c2036, flatShading: true }); { const p = rockG.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + 0.09 * Math.sin(p.getX(i) * 7 + p.getY(i) * 5 + p.getZ(i) * 9); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } rockG.computeVertexNormals(); }
+  RD.rocks = []; for (let i = 0; i < RD_ROCK.n; i++) { const g = new THREE.Group(), m = new THREE.Mesh(rockG, rockM); g.add(m); root.add(g); RD.rocks.push({ g, m, s: 0, l: 0, ph: i * 1.9, hit: 0 }); }
+  // монстри
+  const body = bake([{ g: new THREE.SphereGeometry(0.74, 10, 7).scale(1, 0.95, 0.9), x: 0, y: 0.75, z: 0, color: 0xa8321a, rx: 0, rz: 0 }, B(0.3, 0.2, 0.5, -0.32, 0.1, 0.05, 0x3a1210), B(0.3, 0.2, 0.5, 0.32, 0.1, 0.05, 0x3a1210), B(0.12, 0.34, 0.12, -0.36, 1.42, 0, 0xffb347, 0, 0.35), B(0.12, 0.34, 0.12, 0.36, 1.42, 0, 0xffb347, 0, -0.35), B(0.2, 0.55, 0.2, -0.78, 0.7, 0.1, 0x8a2414, -0.5), B(0.2, 0.55, 0.2, 0.78, 0.7, 0.1, 0x8a2414, -0.5)]);
+  const face = bake([B(0.22, 0.2, 0.08, -0.24, 0.95, 0.62, 0xffffff), B(0.22, 0.2, 0.08, 0.24, 0.95, 0.62, 0xffffff), B(0.09, 0.11, 0.05, -0.21, 0.93, 0.68, 0x111111), B(0.09, 0.11, 0.05, 0.21, 0.93, 0.68, 0x111111), B(0.4, 0.1, 0.08, 0, 0.6, 0.66, 0xffe07a)]), faceMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  RD.hotMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xb03a08, emissiveIntensity: 0.55 }); RD.iceMat = new THREE.MeshLambertMaterial({ color: 0xaee6ff, emissive: 0x3a8ac0, emissiveIntensity: 0.7, flatShading: true });
+  RD.mons = RD_MON.map(([s, l], i) => { const g = new THREE.Group(), m = new THREE.Mesh(body, RD.hotMat), fl = []; g.add(m, new THREE.Mesh(face, faceMat)); for (let k = 0; k < 3; k++) { const f = new THREE.Sprite(fireMat.clone()); f.position.set((k - 1) * 0.42, 1.45 + (k === 1 ? 0.25 : 0), -0.1); g.add(f); fl.push(f); } g.scale.setScalar(1.15); root.add(g); return { g, m, fl, s0: s, l0: l, ph: i * 1.7, st: 0 }; });
+  RD.shM = im(new THREE.TetrahedronGeometry(0.28), RD.iceMat, 14); RD.sh = Array.from({ length: 14 }, () => ({ t: 0 }));
+  // вітер: сніжні смужки
+  RD.wN = 60; RD.wP = new Float32Array(RD.wN * 6); RD.wA = Array.from({ length: RD.wN }, () => [rnd(-24, 24), rnd(0.3, 4.5), rnd(-RDW, RDW), rnd(0.8, 1.4)]);
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(RD.wP, 3)); RD.wM = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x4a86e8, transparent: true, opacity: 0.6 })); RD.wM.frustumCulled = false; root.add(RD.wM);
+  RD.blobs = [blobList[0]]; for (let i = 0; i < RD.rocks.length + RD.mons.length; i++) RD.blobs.push({ x: 0, z: 9999, r: 0.01 });
+}
+roadCurve();
+
+const _ro = {}, _rm = new THREE.Matrix4(), _rq = new THREE.Quaternion(), _re = new THREE.Euler(), _rv = new THREE.Vector3(), _rs = new THREE.Vector3(), _rc = new THREE.Color();
+const setInst = (m, i, x, y, z, rx, ry, rz, k) => m.setMatrixAt(i, _rm.compose(_rv.set(x, y, z), _rq.setFromEuler(_re.set(rx, ry, rz, 'YXZ')), _rs.setScalar(k)));
+function enterRoad() {
+  if (!RD.built) buildRoad();
+  const keep = new Set([RD.root, player.group, _cat, pts, blobs, ringMesh, followBeam, followPool, followSpot.target, energyEl.s, FW.m, ...trail.map(q => q.s)]);
+  RD.hidden = scene.children.filter(o => o.visible && !o.isLight && !keep.has(o)); for (const o of RD.hidden) o.visible = false;   // арену не малюємо: на телефоні легше
+  RD.root.visible = true; game.road = true; RD.got = 0; RD.tip = {}; RD.drop = 0; RD.wind = 0; RD.i = 1;
+  for (const t of rdTiles) { t.st = 0; t.t = 0; } for (const q of RD.gems) q.got = false;
+  RD.rocks.forEach((r, i) => { r.s = RD_ROCK.s0 + (i + 0.5) * (RD_ROCK.s1 - RD_ROCK.s0) / RD_ROCK.n; r.l = [-7, 5, -1, 8, -5, 2][i]; r.hit = 0; });
+  for (const m of RD.mons) { m.st = 0; m.t = 0; m.s = m.s0; m.l = m.l0; m.cool = 0; m.m.material = RD.hotMat; m.g.visible = true; for (const f of m.fl) f.visible = true; }
+  for (const q of RD.sh) q.t = 0;
+  roadPos(1, 0, _ro); P.x = _ro.x; P.z = _ro.z; roadProject(P.x, P.z);
+  cam.reset = false; cam.yaw = Math.atan2(-_ro.tx, -_ro.tz); cam.dist = CAM_DEF.dist; cam.pitch = 0.84; taskMsgEl.style.top = '27%'; cam.tx = P.x; cam.tz = P.z; RD.hudK = '';
+  updateRoad(0, time);
+}
+function exitRoad() {
+  if (!game.road) return; game.road = false; RD.root.visible = false; roadHud.style.display = 'none'; for (const o of RD.hidden) o.visible = true; RD.hidden = [];
+  taskMsgEl.style.top = '60%'; cam.yaw = 0; cam.pitch = CAM_DEF.pitch; cam.dist = CAM_DEF.dist; P.y = 0; RD.drop = 0; if (P.state === 'drop') { P.state = 'ok'; P.t = 0; }
+}
+function resetRoad() { if (RD.tr) { RD.tr = null; fadeEl.style.opacity = 0; } exitRoad(); }
+function openRoad() {
+  if (RD.tr) return; RD.tr = { dir: 'in', t: 0, half: false, fx: P.x, fz: P.z, tx: P.x, tz: HH + 7, hd: 0 };
+  P.jumpT = -1; P.y = 0; P.scratchT = 0; P.camelT = 0; sfx('jump'); floatText('Дорога пригод!', P.x, P.z, '#ffb04a');
+}
+function stepRoadTr(dt) {
+  const A = RD.tr; A.t += dt; let k = Math.min(1, A.t / 0.6);
+  P.jumpT = -1; P.y = 0; P.inv = 1; P.vx = P.vz = 0;
+  if (!A.half) {
+    P.x = A.fx + (A.tx - A.fx) * k; P.z = A.fz + (A.tz - A.fz) * k; fadeEl.style.opacity = k;
+    if (k >= 1) { A.half = true; A.t = 0;
+      if (A.dir === 'in') enterRoad();
+      else { const g = GATES.reduce((b, q) => q.side === 'z-' && Math.abs(q.bx - A.fx) < Math.abs(b.bx - A.fx) ? q : b, GATES.find(q => q.side === 'z-'));
+        exitRoad(); A.g = g; P.x = g.bx; P.z = g.bz; cam.tx = P.x; cam.tz = P.z; FW.left = Math.max(FW.left, 4); FW.t = 0.4; taskMsg('🏁 Дорогу пройдено! 💎 ' + RD.got + '/' + RD.gems.length, 4200); } }
+  } else {
+    k = Math.min(1, A.t / 0.7); fadeEl.style.opacity = 1 - k;
+    if (A.dir === 'in') { roadPos(1 + 8 * k, 0, _ro); P.x = _ro.x; P.z = _ro.z; roadProject(P.x, P.z); A.hd = Math.atan2(_ro.tx, _ro.tz); } else { P.x = A.g.bx; P.z = A.g.bz + 5 * k; A.hd = 0; }
+    if (k >= 1) { RD.tr = null; fadeEl.style.opacity = 0; P.vx = Math.sin(A.hd) * 9; P.vz = Math.cos(A.hd) * 9; }
+  }
+  P.hd = P.spin = A.hd; if (Math.random() < 0.5) spray(P.x, P.z, 0, 0, 1, 1.2);
+}
+function roadSafe(s, lat) {                                      // трохи назад, на цілий лід
+  const free = (q, l) => { for (const [a, b] of [[-2, 0], [2, 0], [0, -1.5], [0, 1.5], [0, 0]]) { const k = q + a, w = l + b; if (Math.abs(w) > RDW - 0.5 || !roadSolid(k).some(e => w >= e[0] && w <= e[1])) return false; } return !RD_BARS.some(e => Math.abs(e[0] - q) < 4); };
+  for (let q = Math.floor(s) - 7; q > 3; q--) for (let d = 0; d < 22; d++) { const l = clamp(lat, -9, 9) + (d & 1 ? -1 : 1) * Math.ceil(d / 2); if (free(q, l)) return [q, l]; }
+  return [3, 0];
+}
+function roadBump(nx, nz, k) { const v = P.vx * nx + P.vz * nz; if (v < 0) { P.vx -= nx * v * (1 + k); P.vz -= nz * v * (1 + k); } return -v; }   // n — від перешкоди
+function roadPhysics(dt) {
+  roadProject(P.x, P.z);
+  if (P.state === 'drop') {
+    RD.drop += dt; P.y = -7 * RD.drop * RD.drop; if (P.y < -2.6) P.y = -2.6;
+    if (RD.drop > 0.95) { const [s, l] = roadSafe(RD.dropS, RD.dropL); roadPos(s, l, _ro); P.x = _ro.x; P.z = _ro.z; P.vx = P.vz = 0; P.y = 0; P.hd = P.spin = Math.atan2(_ro.tx, _ro.tz); P.state = 'ok'; P.t = 0; P.inv = 1.6; RD.drop = 0; RD.i = Math.round(s); roadProject(P.x, P.z); for (const t of rdTiles) { t.st = 0; t.t = 0; } spray(P.x, P.z, 0, 0, 12, 3); }
+    return;
+  }
+  roadPos(RD.s, 0, _ro); const tx = _ro.tx, tz = _ro.tz, nx = -tz, nz = tx; let s = RD.s, l = RD.lat, fix = false;
+  if (game.mode === 'play' && s > RD_WIND.s0 && s < RD_WIND.s1) { const w = 9 * RD.wind * dt; P.vx += nx * w; P.vz += nz * w; }
+  const M = RDW - 0.6;                                           // бортик не перестрибнути
+  if (Math.abs(l) > M) { const d = Math.sign(l); l = d * M; fix = true; roadBump(-nx * d, -nz * d, 0.3); }
+  if (s < 2) { s = 2; fix = true; roadBump(tx, tz, 0.3); }
+  for (const [bs, a, b] of RD_BARS) {
+    const d = s - bs; if (Math.abs(d) > 0.95 || l < a - 0.3 || l > b + 0.3 || P.y > 0.5) continue;
+    const e = d < 0 ? -1 : 1; s = bs + e * 0.96; fix = true; const into = roadBump(tx * e, tz * e, 0.35);
+    if (P.state === 'ok' && into > 1.5) { if (into > 4.5 && P.inv <= 0) fallPlayer(into); else { sfx('bump'); addShake(0.12); } }
+  }
+  if (fix) { roadPos(s, l, _ro); P.x = _ro.x; P.z = _ro.z; RD.s = s; RD.lat = l; }
+  if (game.mode !== 'play') return;
+  if (P.jumpT < 0) {
+    const t = tileAt(s, l); if (t && t.st === 0) { t.st = 1; t.t = 0.95; tone(1500, 0.05, 'square', 0.03, -800); }
+    if (!roadOn(s, l) && !roadOn(s, l - 0.35) && !roadOn(s, l + 0.35)) {
+      if (P.state === 'fall') setDizzy(false);
+      P.state = 'drop'; P.t = 0; P.scratchT = 0; P.camelT = 0; RD.drop = 0; RD.dropS = s; RD.dropL = l; game.falls++; game.combo = 0; game.comboT = 0; P.vx *= 0.4; P.vz *= 0.4;
+      floatText('Провалилась!', P.x, P.z, '#7ad8ff'); tone(500, 0.7, 'sine', 0.08, -400); return;
+    }
+  }
+  if (s > RD.L - 6 && P.state === 'ok') { sfx('end'); roadPos(RD.L - 0.5, l, _ro); RD.tr = { dir: 'out', t: 0, half: false, fx: P.x, fz: P.z, tx: _ro.x, tz: _ro.z, hd: Math.atan2(tx, tz) }; }
+}
+function freezeMon(m) { if (m.st !== 0) return; m.st = 1; m.t = 0.6; m.m.material = RD.iceMat; for (const f of m.fl) f.visible = false; tone(1800, 0.25, 'triangle', 0.06, 700); floatText('❄ Замерз!', m.g.position.x, m.g.position.z, '#aef0ff'); }
+function roadSnow(ux, uz) { for (const m of RD.mons) { const dx = m.g.position.x - P.x, dz = m.g.position.z - P.z, d = Math.hypot(dx, dz) || 1; if (m.st === 0 && d < 6.5 && (dx * ux + dz * uz) / d > 0.4) freezeMon(m); } }
+function updateRoad(dt, t) {
+  if (!game.road) return;
+  const run = game.mode === 'play' && !RD.tr, S = RD.s, near = (s, a = 30, b = 85) => s > S - a && s < S + b;
+  for (const c of RD.chunks) c.g.visible = c.s1 > S - 45 && c.s0 < S + 95;
+  { roadPos(S + 7, 0, _ro); const k = Math.min(1, dt * 2.2); if (!dragging) cam.yaw += wrapA(Math.atan2(-_ro.tx, -_ro.tz) - cam.yaw) * k; }   // камера плавно повертає за дорогою
+  neonLights.forEach((l, i) => { const a = t * 0.4 + i * 2.1; l.position.x = P.x + Math.sin(a) * 13; l.position.z = P.z + Math.cos(a) * 13; });
+  // підказки
+  if (run) for (const [s, txt] of RD_TIPS) if (!RD.tip[s] && S >= s && S < s + 30) { RD.tip[s] = 1; taskMsg(txt, 2600); }
+  // плити
+  RD.tileM.visible = near(358, 60, 110);
+  if (RD.tileM.visible) { rdTiles.forEach((q, i) => {
+    if (q.st === 1) { q.t -= dt; if (q.t <= 0) { q.st = 2; q.t = 5; tone(130, 0.4, 'sawtooth', 0.05, -70); roadPos(q.s0 + 2, q.l0 + 2.4, _ro); spray(_ro.x, _ro.z, 0, 0, 6, 2); } } else if (q.st === 2) { q.t -= dt; if (q.t <= 0) q.st = 0; }
+    const f = q.st === 2 ? Math.min(1, (5 - q.t) * 1.8, q.t * 2) : 0, j = q.st === 1 ? 0.05 : 0; roadPos(q.s0 + 2, q.l0 + 2.4, _ro);
+    setInst(RD.tileM, i, _ro.x + rnd(-j, j), -0.2 - f * 3.2, _ro.z + rnd(-j, j), f * 0.4, Math.atan2(_ro.tx, _ro.tz), 0, f > 0.99 ? 0 : 1); RD.tileM.setColorAt(i, _rc.setHex(q.st === 0 ? 0xffffff : 0x7db4e6)); });
+    RD.tileM.instanceMatrix.needsUpdate = RD.tileM.instanceColor.needsUpdate = true; }
+  // кристали
+  RD.gems.forEach((q, i) => {
+    if (q.got || !near(q.s)) { setInst(RD.gemM, i, 0, -50, 0, 0, 0, 0, 0); return; }
+    roadPos(q.s, q.l, _ro); setInst(RD.gemM, i, _ro.x, q.y + Math.sin(t * 3 + i) * 0.12, _ro.z, 0, t * 2 + i, 0, 1);
+    if (run && P.state === 'ok' && Math.hypot(P.x - _ro.x, P.z - _ro.z) < 1.5 && Math.abs(P.y + 0.9 - q.y) < 1) { q.got = true; RD.got++; game.score += 10; floatText('💎 +10', _ro.x, _ro.z, '#8ff4ff'); tone(1100, 0.08, 'triangle', 0.06, 500); spray(_ro.x, _ro.z, 0, 0, 4, 2); }
+  }); RD.gemM.instanceMatrix.needsUpdate = true;
+  let bi = 1; const blob = (x, z, r) => { const q = RD.blobs[bi++]; q.x = x; q.z = z; q.r = r; }, hitP = (x, z, r, up) => run && P.state === 'ok' && P.inv <= 0 && P.y < up && Math.hypot(P.x - x, P.z - z) < r;
+  const knock = (x, z, label) => { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz) || 1; fallPlayer(6); P.vx = dx / d * 7; P.vz = dz / d * 7; floatText(label, P.x, P.z, '#ffb04a'); };
+  // каміння котиться назустріч, повільно
+  for (const r of RD.rocks) {
+    r.s -= RD_ROCK.v * dt; if (r.s < RD_ROCK.s0) { r.s = RD_ROCK.s1; r.l = rnd(-9, 9); }
+    const k = Math.min(1, (RD_ROCK.s1 - r.s) / 3, (r.s - RD_ROCK.s0) / 2); r.g.visible = near(r.s, 30, 95) && k > 0.02; roadPos(r.s, clamp(r.l + Math.sin(r.s * 0.09 + r.ph) * 1.5, -10.5, 10.5), _ro);
+    if (!r.g.visible) { blob(0, 9999, 0.01); continue; }
+    r.g.position.set(_ro.x, RD_ROCK.r * k, _ro.z); r.g.scale.setScalar(Math.max(0.02, k)); r.g.rotation.y = Math.atan2(-_ro.tx, -_ro.tz); r.m.rotation.x += RD_ROCK.v / RD_ROCK.r * dt; blob(_ro.x, _ro.z, 1.9 * k);
+    if (k > 0.6 && hitP(_ro.x, _ro.z, RD_ROCK.r + 0.4, 1.1)) knock(_ro.x, _ro.z, 'Камінь!');
+  }
+  // монстри
+  for (const m of RD.mons) {
+    m.g.visible = m.st < 2 && near(m.s); if (!m.g.visible) { blob(0, 9999, 0.01); continue; }
+    if (m.st === 0) {
+      let ds = Math.sin(t * 0.7 + m.ph) * 1.4 * dt, dl = Math.cos(t * 0.9 + m.ph) * 2.4 * dt; m.cool = Math.max(0, m.cool - dt); const a = S - m.s, b = RD.lat - m.l, d = Math.hypot(a, b) || 1;
+      if (run && d < 18 && a < 4 && m.cool <= 0 && P.state === 'ok') { ds = a / d * 4 * dt; dl = b / d * 4 * dt; }
+      m.s = clamp(m.s + ds, m.s0 - 8, m.s0 + 8); m.l = clamp(m.l + dl, -10, 10); roadPos(m.s, m.l, _ro);
+      m.g.position.set(_ro.x, Math.abs(Math.sin(t * 5 + m.ph)) * 0.18, _ro.z); m.g.rotation.y = d < 24 ? Math.atan2(P.x - _ro.x, P.z - _ro.z) : Math.atan2(-_ro.tx, -_ro.tz); m.g.rotation.z = Math.sin(t * 5 + m.ph) * 0.1;
+      m.fl.forEach((f, i) => { const k = 0.8 + 0.25 * Math.sin(t * 15 + i * 2 + m.ph); f.scale.set(0.75 * k, 1.05 * k, 1); });
+      if (run && P.jumpT >= 0 && Math.hypot(P.x - _ro.x, P.z - _ro.z) < 1.9) freezeMon(m);
+      else if (m.cool <= 0 && hitP(_ro.x, _ro.z, 1.35, 0.6)) { m.cool = 4; knock(_ro.x, _ro.z, 'Гаряче!'); }
+    } else if (m.st === 1) { m.t -= dt; if (m.t <= 0) { m.st = 2; const p = m.g.position; spray(p.x, p.z, 0, 0, 20, 5); let n = 0; for (const q of RD.sh) if (q.t <= 0 && n++ < 7) Object.assign(q, { t: 1, x: p.x, y: rnd(0.4, 1.4), z: p.z, vx: rnd(-5, 5), vy: rnd(2, 6), vz: rnd(-5, 5) }); sfx('kick'); tone(2200, 0.2, 'square', 0.03, -1500); addScore(40, p.x, p.z, 'Розбився!'); } }
+    blob(m.g.position.x, m.g.position.z, 1.5);
+  }
+  RD.sh.forEach((q, i) => { if (q.t > 0) { q.t -= dt; q.vy -= 12 * dt; q.x += q.vx * dt; q.y = Math.max(0.1, q.y + q.vy * dt); q.z += q.vz * dt; } setInst(RD.shM, i, q.x || 0, q.t > 0 ? q.y : -50, q.z || 0, q.t * 9, i, 0, q.t > 0 ? Math.min(1, q.t * 2) : 0); }); RD.shM.instanceMatrix.needsUpdate = true;
+  // вітер зліва направо, поривами
+  RD.wM.visible = S > RD_WIND.s0 - 30 && S < RD_WIND.s1 + 5; RD.wind = 0.45 + 0.55 * Math.max(0, Math.sin(t * 1.2));
+  if (RD.wM.visible) { const c = clamp(S + 8, RD_WIND.s0 + 24, RD_WIND.s1 - 24); RD.wA.forEach((w, i) => { w[2] += (7 + 13 * RD.wind) * w[3] * dt; if (w[2] > RDW) w[2] = -RDW; for (const k of [0, 1]) { roadPos(c + w[0], w[2] - k * (0.8 + 1.6 * RD.wind), _ro); RD.wP.set([_ro.x, w[1], _ro.z], i * 6 + k * 3); } }); RD.wM.geometry.attributes.position.needsUpdate = true; }
+  const key = '💎 ' + RD.got + '/' + RD.gems.length + ' · 🏁 ' + Math.min(100, Math.floor(S / (RD.L - 6) * 100)) + '%'; if (key !== RD.hudK) { RD.hudK = key; roadHud.textContent = key; } roadHud.style.display = game.mode === 'play' ? 'block' : 'none';
+}
+const roadSigns = [];
+function updateRoadGate(t) {
+  const on = game.free && game.mode === 'play' && !game.road;
+  if (on && !roadSigns.length) for (const g of GATES) if (g.side === 'z+') { const s = mkSign('ДОРОГА ПРИГОД', '🔥 ⬇ 💎', 8, 2.5); s.position.set(g.bx, 4.4, g.bz); scene.add(s); roadSigns.push(s); }
+  for (const s of roadSigns) { s.visible = on; if (on) s.position.y = 4.4 + 0.15 * Math.sin(t * 2 + s.position.x); }
+}
+Object.assign(window.__dbg, { RD, rdTiles, roadPos, roadSolid, openRoad, renderer, scene, camera });
 
 // ================= Червоний мисливець, таблиця рекордів, спільна арена (Firebase Realtime Database, REST + SSE) =================
 const FB_DEFAULT_URL = 'https://sonion-1d829-default-rtdb.europe-west1.firebasedatabase.app';                                      // <- сюди вписати адрес бази, напр. https://назва-default-rtdb.firebaseio.com
@@ -2396,6 +2677,7 @@ function updateSharks(dt, time) {
 // ================= Мова інтерфейсу: українська / English =================
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
 const EN = [
+  ['нижні ворота — дорога пригод', 'bottom gates — adventure road'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
   ['ЗАВДАННЯ', 'TASKS'], ['Зроби лібелу', 'Do a camel spin'], ['закрутись, стрибни й відпусти джойстик', 'spin, jump and let go of the joystick'], ['Засип снігом хлопців у синіх шапках', 'Spray snow on the guys in blue hats'], ['розженись із ⚡ і різко назад', 'speed up with ⚡, then pull back hard'],
   ['Перестрибни бортик', 'Jump over the boards'], ['розженись до бортика і стрибни', 'race to the boards and jump'], ['Усі завдання виконано!', 'All tasks done!'], ['Завдання виконано!', 'Task done!'],
   ['Збивай хокеїстів і фігуристів на арені', 'Knock down hockey players and skaters in the arena'], ['Стрибни через бортик — і біжи по колу, збирай ⭐', 'Jump over the boards — race around the ring, collect ⭐'],
