@@ -3128,7 +3128,7 @@ Object.assign(PZ, {
 });
 
 // ---------- музика програми: синтез наперед ----------
-const MU = { on: false, t: 0, t0: 0, next: 0, out: null, noise: null, bound: false, paused: false };
+const MU = { on: false, t: 0, t0: 0, next: 0, out: null, noise: null, bound: false, paused: false, last: -1, still: 0 };
 const mf = n => 440 * Math.pow(2, (n - 69) / 12);
 const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 55, 64], [55, 59, 62]], BASS = [45, 41, 48, 43];
 const TUNE = [
@@ -3136,7 +3136,7 @@ const TUNE = [
   [76, 0, 79, 0, 84, 0, 83, 0, 79, 0, 76, 0, 79, 0, 0, 0], [74, 0, 71, 0, 74, 0, 79, 0, 78, 0, 79, 0, 71, 0, 0, 0]
 ];
 function muStart() {
-  const a = ac(); muStop(); Object.assign(MU, { t: 0, next: 0, on: true, bound: false }); if (!a) return;
+  const a = ac(); muStop(); Object.assign(MU, { t: 0, next: 0, on: true, bound: false, still: 0 }); if (!a) return;
   MU.out = a.createGain(); MU.out.gain.value = 0.5; const c = a.createDynamicsCompressor(); MU.out.connect(c); c.connect(a.destination);
   if (!MU.noise) { MU.noise = a.createBuffer(1, a.sampleRate * 0.25, a.sampleRate); const d = MU.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
 }
@@ -3154,14 +3154,16 @@ function muStep(i, t) {                                            // i — ші
   if (s === 0) for (const n of CHORDS[c]) muNote(mf(n), t, BEAT * 3.8, 'sawtooth', 0.03);
   const n = TUNE[c][s]; if (n) { muNote(mf(n), t, q * 3, 'triangle', 0.2); muNote(mf(n) * 2.003, t, q * 2, 'sine', 0.06); }
 }
-function muClock(dt) {                                             // час музики: веде звук, а без звуку — годинник кадрів
-  if (!MU.on || MU.paused) return; const a = audioCtx;
-  if (a && a.state === 'running' && MU.out) {
-    if (!MU.bound) { MU.bound = true; MU.t0 = a.currentTime + 0.08 - MU.t; MU.next = Math.ceil(MU.t / (BEAT / 4)); }
-    while (MU.t0 + MU.next * BEAT / 4 < a.currentTime + 0.18) { const at = MU.t0 + MU.next * BEAT / 4; if (at > a.currentTime - 0.02 && !muted) muStep(MU.next, Math.max(at, a.currentTime)); MU.next++; }
-    const lat = Math.min(0.35, a.outputLatency || a.baseLatency || 0), real = a.currentTime - MU.t0 - lat; MU.t += dt; const e = real - MU.t; MU.t += Math.abs(e) > 0.06 ? e : e * 0.12;
-  } else MU.t += dt;
+function muClock(dt) {                                             // час веде годинник кадрів, звук лише підправляє його: під час дзвінка звук телефона може завмерти
+  if (!MU.on || MU.paused) return; const a = audioCtx; MU.t += dt;
+  if (!a || a.state !== 'running' || !MU.out) { MU.bound = false; return; }
+  const now = a.currentTime; if (now !== MU.last) { MU.last = now; MU.still = 0; } else if ((MU.still += dt) > 0.2) { MU.bound = false; return; }
+  const lat = Math.min(0.35, a.outputLatency || a.baseLatency || 0);
+  if (!MU.bound) { if (MU.still) return; MU.bound = true; if (MU.t < 0.1) MU.t = -0.08 - lat; MU.t0 = now - lat - MU.t; MU.next = Math.max(0, Math.ceil(MU.t / (BEAT / 4))); }
+  while (MU.t0 + MU.next * BEAT / 4 < now + 0.18) { const at = MU.t0 + MU.next * BEAT / 4; if (at > now - 0.02 && !muted) muStep(MU.next, Math.max(at, now)); MU.next++; }
+  const e = now - MU.t0 - lat - MU.t; if (Math.abs(e) > 0.25) MU.bound = false; else MU.t += e * 0.12;   // велика розбіжність — переставляємо музику, а не час програми
 }
+addEventListener('pointerup', () => { if (audioCtx && audioCtx.state === 'interrupted') audioCtx.resume().catch(() => { }); });
 
 // ---------- програма: п'ять елементів, у кожного своя умова ----------
 const ZN = [[0, 0, 4.5], [-18, -8, 3.2], [18, -8, 3.2], [-18, 8, 3.2], [18, 8, 3.2]];   // кола, намальовані на льоду
@@ -3465,6 +3467,7 @@ const CP = {
     if (bigT > 0) { bigT -= dt; cpBig.style.opacity = clamp(bigT * 5, 0, 1); }
     if (this.pzT > 0) { this.pzT -= dt; if (this.pzT <= 0) this.pz = null; } this.hop = Math.max(0, this.hop - dt);
     for (const m of JT.ms) { const y = Math.atan2(P.x - m.group.position.x, P.z - JT.z + 1.5); m.group.rotation.y = clamp(y, -1, 1); m.armL.rotation.z = -0.16; m.armR.rotation.z = 0.16; }
+    if (MU.paused && !document.hidden) muWake();                    // телефон не завжди повідомляє про повернення на сторінку
     muClock(dt); if (MU.paused) return;
     if (RM.code && RM.d) this.beat(dt);
     if (this.view === 'card') { this.cardT -= dt; const c = $('cpCd'); if (c) setTxt(c, this.cardT > 0 ? (this.mine ? 'Старт через ' : 'Старт не пізніше ніж через ') + Math.ceil(this.cardT) + ' с…' : this.mine ? '' : 'Чекаємо на старт…'); if (this.mine && this.cardT <= 0) this.go(); }
@@ -3592,7 +3595,8 @@ const CP = {
 };
 let xT = 0; cpX.addEventListener('click', () => { if (xT) { clearTimeout(xT); xT = 0; cpX.textContent = '✕'; if (CP.solo) CP.menu(); else CP.exit(); return; } cpX.textContent = 'Вийти?'; xT = setTimeout(() => { xT = 0; cpX.textContent = '✕'; }, 2500); });
 lnEl.forEach((e, i) => e.addEventListener('pointerdown', ev => { ev.preventDefault(); CP.lane(i); })); hwEl.addEventListener('touchstart', ev => ev.preventDefault(), { passive: false });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { MU.paused = true; if (audioCtx) audioCtx.suspend(); } else { MU.paused = false; for (const k of SEATS) RM.seen[k] = performance.now(); if (audioCtx) audioCtx.resume(); lastT = performance.now(); } });
+const muWake = () => { MU.paused = false; for (const k of SEATS) RM.seen[k] = performance.now(); if (audioCtx) audioCtx.resume().catch(() => { }); lastT = performance.now(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { MU.paused = true; if (audioCtx) audioCtx.suspend().catch(() => { }); } else muWake(); });
 Object.assign(window.__dbg, { CP, RM, MU, PD, SP, TZ, EL, makeProgram, ZN });
 CP.menu();
 
