@@ -1100,6 +1100,65 @@ function updatePlayerModel(dt, t) {
   }
 }
 
+// ================= SWAGA: туманний шлейф (тільки вільне катання) =================
+// Розсіяні частинки тягнуться за гравцем ~8 м; хто в'їхав — падає із запамороченням, потім сам встає.
+const SF = { N: 260, LEN: 8, LIFE: 3.5, HIT: 1.5, PTS: 100, D: 0, acc: 0, cur: 0, lx: 0, lz: 0, on: false, path: [] };
+{ const g = new THREE.BufferGeometry(), N = SF.N;
+  SF.pos = new Float32Array(N * 3); SF.dat = new Float32Array(N * 3); SF.col = new Float32Array(N * 3);   // dat: розмір, прозорість, іскра
+  SF.p = Array.from({ length: N }, () => ({ live: false }));
+  g.setAttribute('position', new THREE.BufferAttribute(SF.pos, 3)); g.setAttribute('dat', new THREE.BufferAttribute(SF.dat, 3)); g.setAttribute('col', new THREE.BufferAttribute(SF.col, 3));
+  SF.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 } },
+    vertexShader: 'attribute vec3 dat; attribute vec3 col; varying vec3 vC; varying vec2 vD; uniform float h; void main(){ vC = col; vD = dat.yz; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_PointSize = dat.x * h * projectionMatrix[1][1] * 0.5 / max(0.1, -p.z); }',
+    fragmentShader: 'varying vec3 vC; varying vec2 vD; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; float a = mix(pow(1.0 - r, 1.4), 1.0 - r * r, vD.y); gl_FragColor = vec4(vC, a * vD.x); }' });
+  SF.m = new THREE.Points(g, SF.mat); SF.m.frustumCulled = false; SF.m.renderOrder = 4; SF.m.visible = false; scene.add(SF.m); }
+const SF_COL = [[0.72, 0.16, 0.95], [0.95, 0.14, 0.42], [0.5, 0.2, 1], [1, 0.35, 0.75]], _sfv = new THREE.Vector2();
+function swagFogClear() { SF.on = false; SF.path.length = 0; SF.acc = 0; for (const q of SF.p) q.live = false; SF.m.visible = false; }
+function swagFogPuff(x, z, d) {
+  const i = SF.cur, q = SF.p[i]; SF.cur = (i + 1) % SF.N; const sp = Math.random() < 0.45, c = pick(SF_COL), a = rnd(0, TWO_PI), r = rnd(0, sp ? 1.15 : 0.55);
+  Object.assign(q, { live: true, x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: rnd(0.15, sp ? 1.7 : 1.1), vx: Math.cos(a) * rnd(0.1, 0.7), vz: Math.sin(a) * rnd(0.1, 0.7), vy: rnd(0.05, 0.4), d, t: 0, sp, sz: sp ? rnd(0.16, 0.34) : rnd(1.1, 1.9) });
+  for (let k = 0; k < 3; k++) SF.col[i * 3 + k] = sp ? c[k] * 0.8 : c[k];
+}
+function dizzyStars(s, on, t) {
+  if (!s.dzS) { if (!on) return; s.dzS = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(stars[0].geometry, starMat); s.m.group.add(m); s.dzS.push(m); } }
+  s.dzS.forEach((m, i) => { m.visible = on; if (on) { const a = t * 5 + i * TWO_PI / 4; m.position.set(Math.cos(a) * 0.5, 2.15 - 0.35 * s.pose + Math.sin(t * 9 + i) * 0.05, Math.sin(a) * 0.5); m.rotation.y = a * 2; } });
+  s.m.inner.rotation.z = on ? Math.sin(t * 7 + s.ph) * 0.16 : 0;
+}
+function updateSwagFog(dt, t) {
+  for (const s of skaters) {
+    if (s.fogCd > 0 && s.state === 'ok') s.fogCd -= dt;
+    if (!s.diz) continue;
+    if (s.state === 'fall' && s.t > 2.5 && s.dizT > 0) { s.dizT -= dt; s.t = 2.5; }   // паморочиться трохи довше, ніж від удару
+    if (s.state === 'ok') { s.diz = false; s.fogCd = 1.5; }
+    dizzyStars(s, s.diz, t);
+  }
+  if (!(dressIdx === SWAGA && game.free && game.mode === 'play' && game.zone === 'arena' && !game.road)) { if (SF.on) swagFogClear(); return; }
+  let step = Math.hypot(P.x - SF.lx, P.z - SF.lz);
+  if (!SF.on || step > 4) { swagFogClear(); SF.on = true; SF.m.visible = true; SF.lx = P.x; SF.lz = P.z; step = 0; }
+  if (P.state === 'ok' && step > 0.001) {
+    const d0 = SF.D; SF.D += step; SF.acc += step * 20; const n = Math.floor(SF.acc); SF.acc -= n;
+    for (let k = 0; k < n; k++) { const f = (k + Math.random()) / n; swagFogPuff(SF.lx + (P.x - SF.lx) * f, SF.lz + (P.z - SF.lz) * f, d0 + step * f); }
+    const e = SF.path[SF.path.length - 1]; if (!e || SF.D - e.d > 0.5) SF.path.push({ x: P.x, z: P.z, d: SF.D, t: 0 });
+  }
+  SF.lx = P.x; SF.lz = P.z;
+  for (const q of SF.path) q.t += dt;
+  while (SF.path.length && (SF.D - SF.path[0].d > SF.LEN || SF.path[0].t > SF.LIFE * 0.8)) SF.path.shift();
+  for (let i = 0; i < SF.N; i++) {
+    const q = SF.p[i], j = i * 3; if (!q.live) { SF.dat[j + 1] = 0; continue; }
+    q.t += dt; const k = Math.min((SF.LEN + 1.5 - (SF.D - q.d)) / 3.5, (SF.LIFE - q.t) / 1.4, 1); if (k <= 0) { q.live = false; SF.dat[j + 1] = 0; continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+    SF.pos[j] = q.x; SF.pos[j + 1] = q.y; SF.pos[j + 2] = q.z;
+    SF.dat[j] = q.sz * (q.sp ? 1 : 1 + q.t * 0.35); SF.dat[j + 1] = k * Math.min(1, q.t * 8) * (q.sp ? 0.95 : 0.34); SF.dat[j + 2] = q.sp ? 1 : 0;
+  }
+  const at = SF.m.geometry.attributes; at.position.needsUpdate = at.dat.needsUpdate = at.col.needsUpdate = true;
+  SF.mat.uniforms.h.value = renderer.getDrawingBufferSize(_sfv).y;
+  for (const s of skaters) {
+    if (s.state !== 'ok' || s.fogCd > 0 || !s.m.group.visible) continue;
+    if (!SF.path.some(q => SF.D - q.d > 1 && Math.hypot(q.x - s.x, q.z - s.z) < SF.HIT)) continue;
+    s.state = 'fall'; s.t = 0; s.slide = s.v * 0.6; s.diz = true; s.dizT = 1.2; game.kicks++;
+    addScore(SF.PTS, s.x, s.z, 'Туман!'); sfx('kick'); tone(700, 0.5, 'sine', 0.05, -450); spray(s.x, s.z, 0, 0, 8, 3);
+  }
+}
+
 // ================= Головний цикл =================
 let lastT = performance.now(), time = 0, fpsAcc = 0, fpsN = 0;
 const fpsEl = $('fps');
@@ -1119,7 +1178,7 @@ function frame(now) {
     if (game.time <= 0) { game.time = 0; showEnd(); }
   }
   if (game.zone === 'arena') updatePlayer(dt); else updateRingPlayer(dt);
-  if (game.road) updateRoad(dt, time); else updateSkaters(dt, time); updateRoadGate(time);
+  if (game.road) updateRoad(dt, time); else updateSkaters(dt, time); updateSwagFog(dt, time); updateRoadGate(time);
   updateSharks(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
   updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
@@ -2710,7 +2769,7 @@ const EN = [
   ['Збери всі зірки!', 'Collect all the stars!'], ['Усі зірки!', 'All stars!'], ['Бульк!', 'Splash!'], ['Втомилася!', 'Tired!'], ['Ой!', 'Oops!'],
   ['ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!', 'THE RED HOCKEY PLAYER IS HUNTING YOU!'], ['ВРІЗАВСЯ В КОЛОНУ!', 'CRASHED INTO THE PILLAR!'], ['Червоний хокеїст пішов', 'The red hockey player left'], ['Червоний вибув!', 'Red is out!'], ['Він кинувся!', 'He charged!'], ['Червоний!', 'Red!'],
   ['ЗЕМЛЕТРУС!', 'EARTHQUAKE!'], ['ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК!', 'ZAMBONI! RUN BACK TO THE RINK!'], ['Втекла від машини!', 'Escaped the zamboni!'], ['Розчавила!', 'Squashed!'], ['Слизько!', 'Slippery!'], ['Ухилилась', 'Dodged'],
-  ['Підсічка!', 'Trip!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
+  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
   ['ЗАБІГ!', 'RUN!'], ['НА КРИЖИНУ!', 'TO THE ICE!'], ['До сортування!', 'To sorting!'], ['Сортування', 'Sorting'],
   ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
   ['Виступ на катку', 'Rink performance'], ['Каток світиться — глядачі чекають!', 'The rink is lit — the crowd is waiting!'], ['30 секунд · стрибки, обертання, комбо', '30 seconds · jumps, spins, combos'], ['Кожні 12 очок =', 'Every 12 points ='], ['для ремонту міста', 'for city repairs'],
