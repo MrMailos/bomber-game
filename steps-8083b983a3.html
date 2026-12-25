@@ -2911,13 +2911,14 @@ const sqCss = document.createElement('style'); sqCss.textContent = `
 #stepBtn.on{background:#ffd23f;color:#2a0a24;transform:scale(.94)}
 #sqBig{position:fixed;left:0;right:0;top:19%;text-align:center;font:900 34px sans-serif;color:#fff;text-shadow:0 3px 0 #1b0f33,0 0 14px #1b0f33;pointer-events:none;z-index:7;opacity:0}
 #sqBar{position:fixed;left:64px;right:64px;top:92px;height:8px;border-radius:5px;background:rgba(20,12,40,.55);overflow:hidden;display:none;z-index:5;pointer-events:none}#sqBar i{display:block;height:100%;width:100%;background:#ff6fcf;transform-origin:0 50%}
-.ver{display:grid;grid-template-columns:46px 1fr;gap:2px 12px;align-items:center;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;margin:10px 0;cursor:pointer;color:#1d0d33;font-family:inherit}
-.ver i{grid-row:1/3;font:900 36px/1 sans-serif;text-align:center}.ver b{font-size:19px}.ver span{font-size:14px;line-height:1.3}
+.ver{display:flex;gap:16px;align-items:center;width:100%;text-align:left;border:0;border-radius:14px;padding:18px 18px;margin:12px 0;cursor:pointer;color:#1d0d33;font-family:inherit}
+.ver i{font:900 34px/1 sans-serif;width:30px;text-align:center}.ver b{font-size:22px}
+.pick,.hey{width:min(90vw,420px);box-sizing:border-box}.pick h1,.hey p{text-wrap:balance}.pick h1{font-size:25px;letter-spacing:.5px}.hey{padding:30px 26px}.hey h1{letter-spacing:.5px}.hey p{font-size:21px;line-height:1.35;margin:14px 0 20px}
 .jd{display:flex;gap:10px;justify-content:center;margin:14px 0 8px}.jd div{background:#fff;color:#1d0d33;border-radius:10px;padding:8px 0;width:78px;font-weight:900;font-size:27px;opacity:0;transform:translateY(26px) rotate(-5deg)}.jd div.up{opacity:1;transform:none;transition:all .28s cubic-bezier(.2,1.6,.4,1)}.jd small{display:block;font-size:12px;font-weight:600}
 .lvl{font-size:32px;font-weight:900;color:#ffd24a;margin:6px 0;opacity:0}.lvl.up{opacity:1;transition:opacity .3s}.lvl em{font-style:normal;letter-spacing:4px}.lvl em u{text-decoration:none;opacity:.25}
 .sqR{width:100%;font-size:15px;border-collapse:collapse;margin:8px 0}.sqR td{padding:4px 2px;text-align:left}.sqR td+td{text-align:right;font-weight:800}
 @media (orientation:landscape){#hw{left:auto;right:0;transform:none;height:100%;width:min(46vw,400px)}.pad{bottom:16px;width:66px;height:66px;margin-left:-33px}.nt{width:60px;height:60px;margin-left:-30px}#stepBtn{bottom:36px}#sqBig{top:14%}#sqBar{top:20px;left:260px}}
-@media (orientation:landscape) and (max-height:480px){.card{padding:10px 20px}.ver{margin:6px 0;padding:7px 12px}}
+@media (orientation:landscape) and (max-height:480px){.card{padding:10px 20px}.ver{margin:8px 0;padding:12px 16px}}
 `; document.head.appendChild(sqCss);
 const mkDiv = (id, h = '') => { const d = document.createElement('div'); d.id = id; d.innerHTML = h; document.body.appendChild(d); return d; };
 const hwEl = mkDiv('hw', LANE_C.map((c, i) => `<div class="ln" style="--c:${c}"><div class="pad">${LANE_A[i]}</div></div>`).join('')), lnEl = [...hwEl.children];
@@ -3072,19 +3073,19 @@ const SQ = {
     overlayEl.style.display = 'flex'; overlayEl.innerHTML = `<div class="card"><h1>${jd ? 'Оцінка суддів' : 'Твій результат'}</h1>`
       + (jd ? `<div class="jd">${[1, 2, 3].map(i => `<div><small>Суддя ${i}</small>${clamp(a * 10 + rnd(-0.35, 0.35), 0, 10).toFixed(1)}</div>`).join('')}</div><div class="lvl">Рівень ${lv}<br><em>${'★'.repeat(lv)}<u>${'★'.repeat(4 - lv)}</u></em></div>` : `<div class="lvl up">⭐ ${game.score}</div>`)
       + `<table class="sqR">${row('Точність', pc + '%')}${row('Точно · добре · повз', this.cnt.join(' · '))}${this.v !== 2 ? row('Найдовша серія', this.bestS) + row('Очки за кроки', this.base) + row('Бонус за серії', '+' + this.bonus) : ''}${jd ? row('Разом', '⭐ ' + game.score) : ''}</table>`
-      + `<button class="big" id="sqAgain">Ще раз</button> <button class="big alt" id="sqMenu">Версії</button></div>`;
+      + `<button class="big" id="sqAgain">Ще раз</button> <button class="big alt" id="sqMenu">Варіанти</button></div>`;
     $('sqAgain').addEventListener('click', () => this.start(this.v)); $('sqMenu').addEventListener('click', () => showMenu());
     const c = [...overlayEl.querySelectorAll('.jd div')]; c.forEach((e, i) => setTimeout(() => { e.classList.add('up'); tone(520 + i * 130, 0.12, 'triangle', 0.07); }, 350 + i * 420));
     if (jd) setTimeout(() => { const l = overlayEl.querySelector('.lvl'); if (l) l.classList.add('up'); if (lv >= 3) { sfx('end'); fwSpark(); } }, 1750);
   },
   menu() {
     this.on = false; muStop(); this.ui(); trM.visible = false; for (const q of ntPool) { q.n = null; q.e.style.display = 'none'; } bigT = 0; sqBig.style.opacity = 0; this.pz = null; this.tw = 0;
-    const b = (i, c, h, t) => `<button class="ver" id="ver${i}" style="background:${c}"><i>${i}</i><b>${h}</b><span>${t}</span></button>`;
-    overlayEl.style.display = 'flex'; overlayEl.innerHTML = `<div class="card"><h1>Доріжка кроків</h1>`
-      + b(1, '#ff8fc4', 'Ритм', 'Стрілки летять під музику. Тисни їх у такт, за серії без помилок є бонус.')
-      + b(2, '#8adfff', 'Фінал програми', 'Веди фігуристку по стрілках на льоду. Судді поставлять рівень 1–4.')
-      + b(3, '#ffdc6b', 'Ритм і фінал разом', 'Лівою рукою кермуй по стрілках, правою тисни «КРОК», коли кільце зійдеться.')
-      + `<p class="small">Увімкни звук</p></div>`;
+    overlayEl.style.display = 'flex';
+    if (!this.seen) {                                             // спершу привітання для тестерів
+      overlayEl.innerHTML = `<div class="card hey"><h1>Шановні тестери!</h1><p>Який варіант має право на життя, чи не має?&nbsp;:)</p><button class="big" id="lookBtn">Зараз подивимось</button></div>`;
+      $('lookBtn').addEventListener('click', () => { this.seen = true; ac(); this.menu(); }); return;
+    }
+    overlayEl.innerHTML = `<div class="card pick"><h1>Варіанти доріжки кроків</h1>` + [['#ff8fc4', 'Ритм'], ['#8adfff', 'Маршрут'], ['#ffdc6b', 'Ритм + маршрут']].map(([c, h], i) => `<button class="ver" id="ver${i + 1}" style="background:${c}"><i>${i + 1}</i><b>${h}</b></button>`).join('') + '</div>';
     for (const i of [1, 2, 3]) $('ver' + i).addEventListener('click', () => this.start(i));
   }
 };
@@ -3132,7 +3133,7 @@ const EN = [
   ['Головне меню', 'Main menu'], ['рух', 'move'], ['Пробіл', 'Space'], ['стрибок', 'jump'], ['прискорення', 'boost'], ['заново', 'restart'], ['ПКМ камера', 'RMB camera'], ['колесо зум', 'wheel zoom'], ['СКМ скинути', 'MMB reset'], ['M звук', 'M sound'],
   ['стрибни через бортик або в ворота — забіг', 'jump over the boards or through a gate — run'], ['стрибни через бортик', 'jump over the boards'], [' с · ', ' s · '], [' с…', ' s…'], ['−3 с', '−3 s'], ['−5 с', '−5 s'], ['−5с', '−5s'],
 ];
-EN.push(...[["Доріжка кроків", "Step sequence"], ["Ритм і фінал разом", "Rhythm and finale together"], ["Фінал програми", "Programme finale"], ["Стрілки летять під музику. Тисни їх у такт, за серії без помилок є бонус.", "Arrows fly to the music. Tap them on the beat; clean streaks earn a bonus."], ["Веди фігуристку по стрілках на льоду. Судді поставлять рівень 1–4.", "Steer the skater along the arrows on the ice. Judges give level 1–4."], ["Лівою рукою кермуй по стрілках, правою тисни «КРОК», коли кільце зійдеться.", "Steer along the arrows with your left hand, tap STEP with your right when the ring closes."], ["Увімкни звук", "Turn the sound on"], ["Ритм", "Rhythm"], ["КРОК", "STEP"], ["Точність", "Accuracy"], ["Точно · добре · повз", "Perfect · good · missed"], ["Точно!", "Perfect!"], ["Добре", "Good"], ["Повз такт", "Off the beat"], ["Повз стрілку", "Off the arrow"], ["Повз", "Missed"], ["Зарано", "Too early"], ["Запізно", "Too late"], ["Майже в такт", "Almost on beat"], ["У такт!", "On beat!"], ["Тисни в такт!", "Tap on the beat!"], ["Проїдь по стрілках!", "Skate along the arrows!"], ["Кермуй і тисни «КРОК» у такт!", "Steer and tap STEP on the beat!"], ["Поїхали!", "Go!"], ["Увага!", "Ready!"], ["Музика закінчилась", "The music is over"], ["Оцінка суддів", "Judges' score"], ["Твій результат", "Your result"], ["Суддя", "Judge"], ["Рівень", "Level"], ["Найдовша серія", "Longest streak"], ["Очки за кроки", "Step points"], ["Бонус за серії", "Streak bonus"], ["Разом", "Total"], ["Ще раз", "Again"], ["Версії", "Versions"], ["Серія", "Streak"], ["Стрілки", "Arrows"]]);
+EN.push(...[["Доріжка кроків", "Step sequence"], ["Шановні тестери!", "Dear testers!"], ["Який варіант має право на життя, чи не має?", "Which version deserves to live, and which does not?"], ["Зараз подивимось", "Let's see"], ["Варіанти доріжки кроків", "Step sequence versions"], ["Ритм + маршрут", "Rhythm + route"], ["Маршрут", "Route"], ["Ритм", "Rhythm"], ["КРОК", "STEP"], ["Точність", "Accuracy"], ["Точно · добре · повз", "Perfect · good · missed"], ["Точно!", "Perfect!"], ["Добре", "Good"], ["Повз такт", "Off the beat"], ["Повз стрілку", "Off the arrow"], ["Повз", "Missed"], ["Зарано", "Too early"], ["Запізно", "Too late"], ["Майже в такт", "Almost on beat"], ["У такт!", "On beat!"], ["Тисни в такт!", "Tap on the beat!"], ["Проїдь по стрілках!", "Skate along the arrows!"], ["Кермуй і тисни «КРОК» у такт!", "Steer and tap STEP on the beat!"], ["Поїхали!", "Go!"], ["Увага!", "Ready!"], ["Музика закінчилась", "The music is over"], ["Оцінка суддів", "Judges' score"], ["Твій результат", "Your result"], ["Суддя", "Judge"], ["Рівень", "Level"], ["Найдовша серія", "Longest streak"], ["Очки за кроки", "Step points"], ["Бонус за серії", "Streak bonus"], ["Разом", "Total"], ["Ще раз", "Again"], ["Варіанти", "Versions"], ["Серія", "Streak"], ["Стрілки", "Arrows"]]);
 EN.sort((a, b) => b[0].length - a[0].length);
 function trText(s) { if (!s || !/[А-Яа-яІіЇїЄєҐґ]/.test(s)) return s; for (const [u, e] of EN) if (s.includes(u)) s = s.split(u).join(e); return s; }
 function trNode(root) {
