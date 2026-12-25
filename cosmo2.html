@@ -7,6 +7,7 @@ canvas{display:block}
 #hud{position:fixed;left:64px;top:8px;background:rgba(20,12,40,.55);border:1px solid rgba(190,120,255,.5);padding:6px 11px;border-radius:8px;font-size:15px;line-height:1.45;pointer-events:none}
 #hud small{opacity:.8;font-size:11px}.combo{color:#ffd24a;font-weight:700}
 #tasks{position:fixed;left:10px;top:88px;width:148px;box-sizing:border-box;background:rgba(20,12,40,.6);border:1px solid rgba(122,208,255,.6);border-radius:10px;padding:7px 9px 8px;font-size:12.5px;line-height:1.25;pointer-events:none;z-index:3;display:none}
+#tasks.min{width:auto;min-width:64px;min-height:44px;padding:0 12px;display:none;align-items:center;justify-content:center;font-size:16px;font-weight:800;cursor:pointer}#tasks.min,#tasks.tap{pointer-events:auto;z-index:5;touch-action:none}
 #tasks b{display:block;font-size:13px;letter-spacing:.6px;color:#7ad0ff;margin-bottom:2px}.tk{display:flex;gap:6px;margin-top:6px}.tk small{display:block;font-size:10.5px;opacity:.7;margin-top:1px}.tk.ok{color:#9bff9b}.tk.ok small{display:none}
 @media (max-height:600px){.tk small{display:none}}
 @media (max-height:480px){#tasks{width:276px;top:90px;padding:5px 9px 6px;font-size:12px}.tk{margin-top:3px}}
@@ -52,6 +53,14 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 #btnJump{right:12px;bottom:128px;width:100px;height:100px;font-size:42px}
 #btnBoost{right:28px;bottom:30px;width:72px;height:72px;font-size:30px}
 .tb.on{background:rgba(255,160,230,.85)}
+#bal{position:fixed;left:0;top:0;display:none;pointer-events:none;z-index:5;width:180px;height:14px;border-radius:9px;border:2px solid #fff;background:linear-gradient(90deg,#ff3b6b 0,#ffb13b 22%,#22b868 30%,#22b868 70%,#ffb13b 78%,#ff3b6b 100%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#bal i{position:absolute;left:84px;top:-7px;width:12px;height:28px;border-radius:6px;border:2px solid #1b1030;box-sizing:border-box}
+#coach{display:none;position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 10px);transform:translateX(-50%);width:min(94vw,460px);max-height:50vh;overflow:auto;box-sizing:border-box;background:rgba(31,21,54,.96);border:2px solid #7ad0ff;border-radius:14px;padding:12px 14px;z-index:7;text-align:left;box-shadow:0 8px 30px rgba(0,0,0,.6);touch-action:pan-y}
+#coach h2{margin:0 0 6px;font-size:18px;color:#7ad0ff}#coach p{margin:4px 0 8px;font-size:16px;line-height:1.35}
+#coach ol{margin:0 0 6px;padding:0;list-style:none}#coach li{font-size:15px;line-height:1.3;padding:5px 9px;margin:3px 0;border-radius:8px;border:1px solid transparent;color:#cfc3ea}#coach li.on{background:rgba(255,210,74,.2);border-color:#ffd24a;color:#fff;font-weight:700}
+.coR{display:flex;flex-wrap:wrap;gap:8px}.coR button{flex:1 1 auto;min-height:46px;padding:8px 12px;border:0;border-radius:10px;font:800 16px "Segoe UI",Arial,sans-serif;background:#7ad0ff;color:#0a1c33;cursor:pointer}.coR button.no{background:#3b2a63;color:#fff}.coR button.go{background:#ffd24a;color:#2a1a00}
+.coI{display:flex;align-items:center;gap:12px;margin:2px 0 8px}.coI .j{position:relative;width:54px;height:54px;border-radius:50%;border:2px solid #ffbeff;background:rgba(255,255,255,.08);flex:none}.coI .j i{position:absolute;left:16px;top:16px;width:22px;height:22px;border-radius:50%;background:#ffa0e6}.coI .k{width:44px;height:44px;border-radius:50%;border:2px solid #ffbeff;display:flex;align-items:center;justify-content:center;font-size:22px;opacity:.45;flex:none}.coI .k.on{opacity:1;background:#ff6fcf;box-shadow:0 0 14px #ff6fcf}.coI small{font-size:13px;color:#cfc3ea}
+@media (max-height:500px) and (orientation:landscape){#coach{left:auto;right:10px;bottom:8px;transform:none;width:min(48vw,430px);max-height:calc(100vh - 16px);padding:9px 11px}#coach li{font-size:13.5px;padding:3px 8px;margin:1px 0}.coI{margin:0 0 5px}.coR button{min-height:44px;font-size:14px;padding:6px 9px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
@@ -554,7 +563,7 @@ const blobList = [{ x: 0, z: 0, r: 1 }]; for (let i = 0; i < skaters.length; i++
 
 // ================= Керування та камера =================
 const keys = {};
-let touchMx = 0, touchMz = 0, touchBoost = false, camShake = 0;
+let touchRawX = 0, touchMx = 0, touchMz = 0, touchBoost = false, camShake = 0;
 const cam = { yaw: 0, pitch: 1.12, dist: 30, tx: 0, tz: 0, reset: false };
 const CAM_DEF = { pitch: 1.12, dist: 30 };
 let dragging = false, lastX = 0, lastY = 0;
@@ -566,11 +575,13 @@ addEventListener('keydown', ev => {
   keys[ev.code] = true;
   if (game.zone !== 'arena' && game.mode === 'play') { ringKey(ev.code); if (ev.code === 'KeyR') startRound(); return; }
   if (ev.code === 'Space') { if (game.mode === 'menu') startRound(); else doJump(); }
+  if (ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') EL.down();
+  if (ev.code === 'Escape') coClose();
   if (ev.code === 'KeyR') startRound();
   if (ev.code === 'KeyM') muted = !muted;
 });
-addEventListener('keyup', ev => { keys[ev.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', ev => { keys[ev.code] = false; if (ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') EL.held = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; EL.held = false; });
 canvasEl.addEventListener('contextmenu', ev => ev.preventDefault());
 canvasEl.addEventListener('mousedown', ev => {
   ac();
@@ -641,7 +652,7 @@ function showMenu() {
     <div class="stats" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap">Нік: <input id="nickIn" value="${esc(game.nick)}" maxlength="12" placeholder="Гравець" autocomplete="off" spellcheck="false" style="width:120px"> <button class="big" id="wardBtn" style="margin-top:0;padding:8px 14px;font-size:15px">👗 Роздягальня</button></div>
     <div class="stats small">👗 Сукня, ковзани й зачіска — у <b>Роздягальні</b></div>
     <button class="big" id="tutBtn" style="background:#ffd24a;color:#2a1a00">🎓 Туторіал</button><br><button class="big" id="simpleBtn">Звичайний</button> <button class="big" id="startBtn" style="background:#ff6b8a">Челендж</button><br><button class="big alt" id="mpBtn" style="display:none">👥 Грати разом</button><button class="big" id="freeBtn" style="background:#7ad0ff">🧊 Вільне катання</button> <button class="big alt" id="lbBtn">🏆 Таблиця рекордів</button><div id="menuLb" class="lbBox" style="display:none"></div>
-    <div class="stats small">Вільне: без таймера, хокеїстів і машини · ворота з табличкою «Сортування» — гра в сортування ковзанів · нижні ворота — дорога пригод 🔥</div>
+    <div class="stats small">Вільне: без таймера, хокеїстів і машини · у центрі катка — тренери 🎓 · дорога пригод і сортування поки на ремонті 🚧</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
     <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="lockBtn" title="Закритий режим">🔒</button>`;
   $('lockBtn').addEventListener('click', openLock);
@@ -727,20 +738,25 @@ function setDizzy(on) { dizzyEl.style.opacity = on ? 1 : 0; }
 const TASK_CAPS = 3, TK = { camel: false, vault: false, caps: 0, all: false, shown: false }, tasksEl = $('tasks');
 function tasksRender() {
   const row = (ok, txt, tip) => `<div class="tk${ok ? ' ok' : ''}"><span>${ok ? '✅' : '⬜'}</span><div>${txt}<small>${tip}</small></div></div>`;
+  const open = TK.ot > 0; tasksEl.className = open ? (TK.tap ? 'tap' : '') : 'min'; tasksEl.style.display = TK.panel ? (open ? 'block' : 'flex') : 'none'; comboEl.style.paddingLeft = TK.panel && open ? '158px' : 0;
+  if (!open) { tasksEl.textContent = '📋 ' + ((TK.camel ? 1 : 0) + (TK.vault ? 1 : 0) + (TK.caps >= TASK_CAPS ? 1 : 0)) + '/3'; return; }
   tasksEl.innerHTML = '<b>📋 ЗАВДАННЯ</b>' + row(TK.camel, 'Зроби лібелу', 'закрутись, стрибни й відпусти джойстик')
     + row(TK.caps >= TASK_CAPS, `Засип снігом хлопців у синіх шапках <span>${TK.caps}/${TASK_CAPS}</span>`, 'розженись із ⚡ і різко назад')
     + row(TK.vault, 'Перестрибни бортик', 'розженись до бортика і стрибни');
 }
-function tasksReset() { Object.assign(TK, { camel: false, vault: false, caps: 0, all: false }); FW.left = 0; tasksRender(); }
+// sec — скільки секунд панель відкрита; tap — відкрив гравець (дотик ще раз згортає)
+function tasksPop(sec, tap = false) { TK.ot = sec; TK.tap = tap; tasksRender(); }
+{ const go = ev => { ev.preventDefault(); ev.stopPropagation(); if (TK.ot > 0) tasksPop(0); else tasksPop(6, true); }; tasksEl.addEventListener('touchstart', go, { passive: false }); tasksEl.addEventListener('mousedown', go); }
+function tasksReset() { Object.assign(TK, { ot: 0, tap: false, camel: false, vault: false, caps: 0, all: false }); FW.left = 0; tasksRender(); }
 function taskDone(k) { if (!game.free || game.mode !== 'play' || TK[k]) return; TK[k] = true; taskTick(); }
 function taskCap(s) {
   if (!game.free || game.mode !== 'play' || s.capDone) return;
   s.capDone = true; s.glow.material.opacity = 0;                    // уже засипаний: шапка яскрава, але без сяйва
   if (TK.caps >= TASK_CAPS) return;
-  TK.caps++; if (TK.caps >= TASK_CAPS) taskTick(); else { tasksRender(); tone(880, 0.14, 'triangle', 0.06); }
+  TK.caps++; if (TK.caps >= TASK_CAPS) taskTick(); else { tasksPop(3.5); tone(880, 0.14, 'triangle', 0.06); }
 }
 function taskTick() {
-  tasksRender(); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09));
+  tasksPop(3.5); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09));
   const all = TK.camel && TK.vault && TK.caps >= TASK_CAPS;
   if (all && !TK.all) { TK.all = true; FW.left = 6; FW.t = 0.3; }
   taskMsg(all ? '🎉 Усі завдання виконано!' : '✅ Завдання виконано!', all ? 4200 : 1800);
@@ -766,7 +782,8 @@ function fwBurst() {
   tone(180, 0.3, 'triangle', 0.07, -120); tone(1500, 0.25, 'sine', 0.025, -700, 0.05);
 }
 function updateTasks(dt) {
-  const on = game.free && game.mode === 'play', panel = on && !game.road; if (panel !== TK.panel) { TK.panel = panel; tasksEl.style.display = panel ? 'block' : 'none'; comboEl.style.paddingLeft = panel ? '158px' : 0; }   // на дорозі пригод панель не заважає
+  const on = game.free && game.mode === 'play', panel = on && !game.road && !CO.cur; if (panel !== TK.panel) { TK.panel = panel; tasksRender(); }
+  if (TK.ot > 0) { TK.ot -= dt; if (TK.ot <= 0) tasksPop(0); }   // на дорозі пригод панель не заважає
   if (on !== TK.shown) { TK.shown = on; if (!on) taskMsgEl.style.opacity = 0; }
   if (!on) { FW.left = 0; FW.m.visible = false; FW.life.fill(0); return; }
   if (FW.left > 0) { FW.t -= dt; if (FW.t <= 0) { FW.left--; FW.t = rnd(0.35, 0.6); FW.m.visible = true; fwBurst(); } }
@@ -791,7 +808,7 @@ function startRound() {
   setPillarSize(game.quake ? 2 : 4);
   game.best = loadBest(); SRA = mulberry(hashStr(game.code + 'A')); SRR = mulberry(hashStr(game.code + 'R'));
   resetSkaters(SRA);
-  setDizzy(false); resetRing(); quakeReset(); P.water = false; tasksReset(); updateHud(0, true); onRoundStart();
+  setDizzy(false); resetRing(); quakeReset(); P.water = false; tasksReset(); coReset(); updateHud(0, true); onRoundStart();
   if (hintEl) hintEl.style.opacity = 0.7;
 }
 function addScore(base, x, z, label) {
@@ -807,11 +824,12 @@ document.body.appendChild(comboEl);
 function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.12)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 750); try { tone(520 + n * 80, 0.15, 'triangle', 0.06); } catch (e) { } }
 function doJump() {
   if (game.zone !== 'arena') { ringJump(); return; }
-  if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0 || RD.tr) return;
-  const fl = BK.bk > 0, j = fl ? ['Сальто назад', 0, 150] : pick(JUMPS); BK.flip = fl; P.jumpH = fl ? 2 : 1.5;
+  if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0 || RD.tr || CO.cur) return;
+  if (EL.pose) EL.end(true);
+  const fl = BK.bk > 0, bf = !fl && game.free && !game.road && EL.turnT > 0 && !(P.scratchT > 0), j = fl ? ['Сальто назад', 0, 150] : bf ? ['Метелик', 1, 45] : pick(JUMPS); BK.flip = fl; EL.bfly = bf; P.jumpH = fl ? 2 : bf ? 0.9 : 1.5;
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
-  P.tiredJump = !fl && (P.fat || 0) >= 3; if (!fl) { P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
-  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : 0.7 + 0.12 * j[1]; sfx('jump');
+  P.tiredJump = !fl && !bf && (P.fat || 0) >= 3; if (!fl && !bf) { P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
+  P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : bf ? 0.9 : 0.7 + 0.12 * j[1]; sfx('jump');
   if (fl) { BK.bk = 0.7; clapStart(P.jumpDur + 4.2); }
 }
 function fallPlayer(speed) {
@@ -842,7 +860,8 @@ function updatePlayer(dt) {
   const boost = !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
   if (game.mode !== 'play') mag = 0;
   let speed = Math.hypot(P.vx, P.vz);
-  if (BK.step(dt, mag, mx, mz, speed, boost)) mag = 0;
+  if (CO.cur) { const k = Math.exp(-5 * dt); P.vx *= k; P.vz *= k; mag = 0; EL.pose = null; BK.bk = BK.rv = 0; }
+  else if (EL.step(dt, mag, mx, mz, speed) || BK.step(dt, mag, mx, mz, speed, boost)) mag = 0;
 
   if (P.state === 'ok') {
     P.inv = Math.max(0, P.inv - dt); P.cd = Math.max(0, P.cd - dt); P.stopCd = Math.max(0, (P.stopCd || 0) - dt);
@@ -879,7 +898,7 @@ function updatePlayer(dt) {
       if (Math.hypot(lx, lz) > 2.5) spray(P.x, P.z, -lx * 0.2, -lz * 0.2, 1, 2.5);
       if (boost && speed > 12) spray(P.x - fx * 0.5, P.z - fz * 0.5, -fx * 2, -fz * 2, 1, 1.5);
     } else {
-      const k = Math.exp(-(BK.bk > 0 ? 0.13 : 0.5) * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
+      const k = Math.exp(-(BK.bk > 0 || EL.pose ? 0.13 : 0.5) * dt); P.vx *= k; P.vz *= k;   // ковзаємо по інерції
     }
     P.idleT = speed < 0.8 ? P.idleT + dt : 0;
     if (mag <= 0.06) P.hdAcc *= Math.exp(-3 * dt);
@@ -899,7 +918,7 @@ function updatePlayer(dt) {
     if (t >= 1) {
       P.jumpT = -1; P.y = 0; P.cd = 0.35; game.jumps++; sfx('land');
       if (P.tiredJump) { P.tiredJump = false; P.fromScratch = false; fallPlayer(speed); game.score = Math.max(0, game.score - 50); if (!game.free) game.time = Math.max(1, game.time - 5); floatText('Втомилася! −50 · −5 с', P.x, P.z, '#ff6a6a', 2.5); return; }
-      addScore(P.jumpPts, P.x, P.z, P.jumpName + '!');
+      addScore(P.jumpPts, P.x, P.z, P.jumpName + '!'); if (BK.flip) coDone('flip'); else if (EL.bfly) coDone('bfly');
       spray(P.x, P.z, 0, 0, 8, 3);
       if (P.fromScratch) { P.fromScratch = false; if (mag < 0.35) { P.camelT = 2.6; addScore(80, P.x, P.z, 'Лібела!'); taskDone('camel'); } }
     }
@@ -1126,16 +1145,153 @@ const BK = {
     return false;
   }
 };
-function flipModel(dt) {
-  const ui = BK.bk > 0 && P.jumpT < 0 && game.zone === 'arena'; if (ui !== BK.ui) { BK.ui = ui; $('btnJump').textContent = ui ? '🤸' : '⤴'; }
-  const m = player, on = BK.flip && P.jumpT >= 0 && P.state === 'ok' && game.zone === 'arena' && !game.road;
-  if (!on && BK.w === 0) return;
-  BK.w += ((on ? 1 : 0) - BK.w) * Math.min(1, dt * 10); if (game.zone !== 'arena' || P.state !== 'ok' || (!on && BK.w < 0.01)) BK.w = 0;
-  const w = BK.w, mix = (a, b) => a + (b - a) * w;
-  m.legL.scale.y = m.legR.scale.y = mix(1, 0.8); m.inner.position.y = 0; if (!w) return;
-  m.legL.rotation.x = mix(m.legL.rotation.x, -1.1); m.legR.rotation.x = mix(m.legR.rotation.x, -1.1);
-  m.armL.rotation.x = mix(m.armL.rotation.x, -1.2); m.armR.rotation.x = mix(m.armR.rotation.x, -1.2); m.armL.rotation.z = mix(m.armL.rotation.z, -0.2); m.armR.rotation.z = mix(m.armR.rotation.z, 0.2);
-  if (on) { const q = clamp(P.jumpT, 0, 1), th = -TWO_PI * q * q * (3 - 2 * q), c = 1.05; m.inner.rotation.x = m.inner.rotation.x * (1 - w) + th; m.inner.position.y = c - c * Math.cos(th); m.inner.position.z -= c * Math.sin(th); }   // оберт назад навколо центра тіла
+// --- пози: нахил a — навколо стегон, ноги задано відносно льоду, руки — відносно корпуса ---
+const PZ = {   // a, лівa нога x z y довжина, права нога x z y довжина, руки x z довжина, висота, поворот
+  spiral: [1.1, 0, 0, 0, 1, 1.95, 0, 0, 1, 0, 1.5, 1, 0, 0],
+  boat: [-0.2, 0, -0.48, -1.35, 1, 0, 0.48, 1.35, 1, 0, 1.6, 1, -0.09, Math.PI / 2],
+  bfly: [1.25, 1.5, -0.35, 0, 1, 1.5, 0.35, 0, 1, 0, 1.5, 1, 0, 0],
+  flip: [0, -1.1, 0, 0, 0.8, -1.1, 0, 0, 0.8, -1.2, 0.2, 1, 0, 0]
+};
+const newPose = () => ({ c: PZ.spiral.slice(), w: 0 }), PW = newPose();
+function applyPose(m, W, k, dt, q, tilt = 0) {                      // q — частка стрибка 0..1
+  const T = k && PZ[k], e = Math.min(1, dt * 9); m.legL.rotation.order = m.legR.rotation.order = 'XZY';
+  if (!T && W.w === 0) return;
+  if (T) for (let i = 0; i < T.length; i++) W.c[i] = W.w < 0.02 ? T[i] : W.c[i] + (T[i] - W.c[i]) * e;
+  W.w += ((T ? 1 : 0) - W.w) * Math.min(1, dt * 10); if (!T && W.w < 0.01) W.w = 0;
+  const w = W.w, mix = (a, b) => a + (b - a) * w, [a, lx, lz, ly, ls, rx, rz, ry, rs, ax, az, as, dy, yaw] = W.c, la = a * w, sc = k === 'bfly' ? Math.sin(q * TWO_PI * 1.5) * 0.6 : 0;   // ножиці ногами в метелику
+  m.inner.rotation.x = m.inner.rotation.x * (1 - w) + la; m.inner.position.z += -0.8 * Math.sin(la); m.inner.position.y = 0;
+  m.legL.rotation.x = mix(m.legL.rotation.x, lx + sc) - la; m.legR.rotation.x = mix(m.legR.rotation.x, rx - sc) - la;
+  m.legL.rotation.z = lz * w; m.legR.rotation.z = rz * w; m.legL.rotation.y = ly * w; m.legR.rotation.y = ry * w; m.legL.scale.y = mix(1, ls); m.legR.scale.y = mix(1, rs);
+  m.armL.rotation.x = mix(m.armL.rotation.x, ax); m.armR.rotation.x = mix(m.armR.rotation.x, ax); m.armL.rotation.z = mix(m.armL.rotation.z, -az); m.armR.rotation.z = mix(m.armR.rotation.z, az); m.armL.scale.y = m.armR.scale.y = mix(1, as);
+  if (m.hips && w > 0) m.hips.rotation.x += -la * 0.9;
+  m.group.position.y += (0.8 * (1 - Math.cos(la)) + dy * w) * m.sc; m.group.rotation.y += yaw * w; m.inner.rotation.z += tilt * w;
+  if (k === 'flip') { q = clamp(q, 0, 1); const th = -TWO_PI * q * q * (3 - 2 * q), c = 1.05; m.inner.rotation.x += th; m.inner.position.y = c - c * Math.cos(th); m.inner.position.z -= c * Math.sin(th); }   // оберт назад навколо центра тіла
+}
+// ================= Ластівка й кораблик: подвійне ⚡ і рівновага; метелик: ⤴ на різкому повороті =================
+const EL = {
+  pose: null, bfly: false, turnT: 0, pt: 0, sum: 0, b: 0, bv: 0, nz: 0, nzT: 0, raw0: 0, k0: 0, tapAt: -1e9, held: false, cd: 0, av: 0, named: false,
+  kx() { return (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); },
+  down() {
+    this.held = true; const now = performance.now(), dbl = now - this.tapAt < 330; this.tapAt = dbl ? -1e9 : now;
+    if (!dbl || !game.free || game.road || game.zone !== 'arena' || CO.cur || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.scratchT > 0 || this.pose || this.cd > 0) return;
+    if (Math.hypot(P.vx, P.vz) < 3.5) { floatText('Спершу розженись!', P.x, P.z, '#7ad0ff'); return; }
+    if (BK.bk > 0) BK.face();
+    P.camelT = 0; this.pose = this.turnT > 0 ? 'boat' : 'spiral'; this.pt = this.sum = this.bv = this.nzT = this.nz = this.av = 0; this.b = Math.random() < 0.5 ? -0.1 : 0.1; this.raw0 = touchRawX; this.k0 = this.kx(); this.named = false; sfx('kick');
+  },
+  end(ok) {
+    const k = this.pose, n = k === 'boat' ? 'Кораблик' : 'Ластівка'; this.pose = null; this.cd = 0.4; P.hdAcc = 0;
+    if (ok) { if (this.pt > 0.7) { game.comboT = Math.max(game.comboT, 4); floatText(n + ' +' + Math.round(this.sum), P.x, P.z, '#9bff9b'); tone(1046, 0.16, 'triangle', 0.06); coDone(k); } }
+    else { game.combo = 0; game.comboT = 0; P.vx *= 0.45; P.vz *= 0.45; this.cd = 0.9; addShake(0.2); sfx('bump'); spray(P.x, P.z, 0, 0, 10, 2.5); floatText('Не втримала рівновагу!', P.x, P.z, '#ff8ad0'); }
+  },
+  step(dt, mag, mx, mz, speed) {                                   // true — джойстик зайнятий рівновагою
+    this.cd = Math.max(0, this.cd - dt); this.turnT = Math.max(0, this.turnT - dt);
+    if (!game.free || game.road || game.mode !== 'play' || P.state !== 'ok') { this.pose = null; this.turnT = 0; return false; }
+    if (this.pose) { this.balance(dt, mag, mx, mz, speed); return true; }
+    const d = Math.abs(wrapA(Math.atan2(mx, mz) - P.hd)); if (mag > 0.3 && speed > 5 && P.jumpT < 0 && !(BK.bk > 0) && d > 0.5 && d < 2.2) this.turnT = 0.5;
+    return false;
+  },
+  balance(dt, mag, mx, mz, speed) {
+    this.pt += dt;
+    if (this.pose === 'spiral' && this.pt < 0.3 && mag > 0.3 && Math.abs(wrapA(Math.atan2(mx, mz) - P.hd)) > 0.55) this.pose = 'boat';
+    const boat = this.pose === 'boat';
+    if (!this.named && this.pt >= 0.3) { this.named = true; floatText(boat ? 'Кораблик!' : 'Ластівка!', P.x, P.z, '#ffd24a'); this.raw0 = touchRawX; this.k0 = this.kx(); }
+    // рівновага: стрілку веде вбік, гравець повертає її пальцем у протилежний бік
+    const kx = this.kx(); if (kx !== this.k0) this.k0 = 0; const inp = clamp((touchRawX - this.raw0) / 45 + (kx - this.k0), -1, 1);
+    this.nzT -= dt; if (this.nzT <= 0) { this.nzT = rnd(0.5, 1.1); this.nz = rnd(-0.7, 0.7); }
+    const hard = 1 + Math.min(1.2, this.pt * 0.12);
+    if (this.pt > 0.3) { this.bv += (this.b * 1.5 * hard + this.nz * hard + inp * 4.2) * dt; this.bv *= Math.exp(-1.6 * dt); this.b += this.bv * dt; }
+    if (Math.abs(this.b) >= 1) { this.end(false); return; }
+    const v = (boat ? 26 : 20) * (Math.abs(this.b) < 0.45 ? 1 : 0.4) * dt; game.score += v; this.sum += v;
+    // дуга: нахил трохи повертає, а перед бортом, колоною чи тренером фігуристка завертає сама
+    const right = cam.yaw + Math.PI / 2, side = this.b >= 0 ? right : right + Math.PI;
+    let turn = Math.sin(wrapA(side - P.hd)) * Math.abs(this.b) * 0.7;
+    const clear = r => { let h = P.hd, x = P.x, z = P.z; for (let i = 0; i < 9; i++) { h += r * 0.15; x += Math.sin(h) * speed * 0.15; z += Math.cos(h) * speed * 0.15; if (Math.abs(x) > HW - 1.4 || Math.abs(z) > HH - 1.4 || nearPillar(x, z, 1.1) || CO.list.some(c => Math.hypot(x - c.x, z - c.z) < 1.8)) return i; } return 9; };
+    if (clear(turn) < 9) { const q = this.av || (turn < 0 ? -1 : 1); let best = -1, tr = turn; for (const r of [1.1 * q, -1.1 * q, 2.1 * q, -2.1 * q, 3 * q, -3 * q]) { const c = clear(r); if (c > best) { best = c; tr = r; } } turn = tr; this.av = Math.sign(tr); } else this.av = 0;
+    P.hd = wrapA(P.hd + turn * dt); P.vx = Math.sin(P.hd) * speed; P.vz = Math.cos(P.hd) * speed;
+    if (Math.random() < 0.3) spray(P.x, P.z, -P.vx * 0.1, -P.vz * 0.1, 1, 1);
+    if (speed < 2.2 || (!this.held && this.pt > 0.7)) this.end(true);
+  }
+};
+const balEl = document.createElement('div'); balEl.id = 'bal'; balEl.innerHTML = '<i></i>'; document.body.append(balEl); const balI = balEl.firstChild; let balOn = false;
+function elemModel(dt) {
+  const ar = game.zone === 'arena', ui = BK.bk > 0 && P.jumpT < 0 && ar; if (ui !== BK.ui) { BK.ui = ui; $('btnJump').textContent = ui ? '🤸' : '⤴'; }
+  const bal = !!EL.pose && ar; if (bal !== balOn) { balOn = bal; balEl.style.display = bal ? 'block' : 'none'; }
+  if (bal) { _pv.set(P.x, 3.4, P.z).project(camera); balEl.style.transform = `translate(${((_pv.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_pv.y * 0.5 + 0.5) * innerHeight - 26).toFixed(1)}px) translate(-50%,-50%)`; balI.style.transform = `translateX(${(EL.b * 78).toFixed(1)}px)`; balI.style.background = Math.abs(EL.b) < 0.45 ? '#9bff9b' : '#ff6b8a'; }
+  const air = P.jumpT >= 0, k = !ar || game.road || P.state !== 'ok' ? null : air ? (BK.flip ? 'flip' : EL.bfly ? 'bfly' : null) : EL.pose;
+  if (!ar && PW.w > 0) dt = 1;                                     // вийшла з катка — одразу звичайна поза
+  applyPose(player, PW, k, dt, air ? P.jumpT : 0, EL.pose ? EL.b * 0.28 : 0);
+}
+// ================= Тренери =================
+const CO_EL = {
+  spiral: { n: '🕊 Ластівка', T: 5.2, st: ['Розженись і їдь рівно', 'Двічі швидко натисни ⚡ і тримай', 'Води палець вліво-вправо: тримай смужку в зеленому', 'Відпусти ⚡, щоб випрямитись'], at: [0, 1.5, 2.2, 4.4] },
+  boat: { n: '⛵ Кораблик', T: 5.2, st: ['Розженись і почни повертати', 'На повороті двічі швидко натисни ⚡ і тримай', 'Води палець вліво-вправо: тримай смужку в зеленому', 'Відпусти ⚡, щоб випрямитись'], at: [0, 1.5, 2.2, 4.4] },
+  flip: { n: '🤸 Сальто назад', T: 5, st: ['Розженись і відпусти ⚡', 'Різко смикни джойстик назад і одразу відпусти', 'Їдеш спиною вперед — тисни ⤴', 'Сальто! Усі плещуть'], at: [0, 1.5, 2.1, 2.9] },
+  bfly: { n: '🦋 Метелик', T: 4, st: ['Розженись', 'Різко поверни джойстик убік', 'Одразу коротко натисни ⤴'], at: [0, 1.5, 2] }
+};
+const CO = { cur: null, w: 0, ui: '', el: null, t: 0, home: false, step: -1, learn: null, zo: 2, list: [] };
+const coEl = document.createElement('div'); coEl.id = 'coach'; document.body.append(coEl);
+function coBuild() {
+  const mk = (x, name, els, o, sub) => { const m = mkSkater(Object.assign({ kind: 'player', skin: 0xf6d0b0, scale: 1.2, shorts: true, sleeve: true, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xffd24a, belt: 0xffd24a, glove: 0xf6d0b0 }, o)); scene.add(m.group);
+    const sg = mkSign('🎓 ' + name, sub, 4.6, 1.44); sg.position.set(x, 4, 0); sg.renderOrder = 7; scene.add(sg);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x101830, transparent: true, opacity: 0.3, depthWrite: false })); sh.position.y = 0.05; scene.add(sh);
+    CO.list.push({ m, sg, sh, hx: x, x, z: 0, y: 0, hd: 0, s: Math.sign(x), v: 0, walk: 0, spin: 0, ph: x, name, els, pw: newPose(), away: true }); };
+  mk(-6, 'Катя', ['spiral', 'boat'], { hair: 0x8a3a1a, hs: 2, shirt: 0x1aa7b8, skirt: 0x14324a, pants: 0x14324a, legC: 0x14324a }, 'ластівка · кораблик');
+  mk(6, 'Макс', ['flip', 'bfly'], { hair: 0x2a1c14, hs: -1, shirt: 0xe8652a, skirt: 0x22222c, pants: 0x22222c, legC: 0x22222c }, 'сальто · метелик');
+}
+const coSay = { 'Катя': 'Привіт! Я Катя. Можу навчити тебе ластівки й кораблика. Хочеш?', 'Макс': 'Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?' };
+function coHtml(h) { coEl.innerHTML = h; coEl.style.display = 'block'; coEl.scrollTop = 0; coEl.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; tone(660, 0.08, 'triangle', 0.05); if (a === 'no') coClose(); else if (a === 'list') coList(); else if (a === 'try') { const k = CO.el; coClose(); CO.learn = k; taskMsg('Твоя черга: ' + CO_EL[k].n, 2600); } else coPick(a); })); }
+function coOpen(c) { CO.cur = c; CO.el = null; CO.home = false; CO.learn = null; $('touchui').style.visibility = 'hidden'; $('joyZone').style.pointerEvents = 'none'; tone(784, 0.12, 'triangle', 0.06); tone(988, 0.14, 'triangle', 0.06, 0, 0.1);
+  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>${coSay[c.name]}</p><div class="coR"><button data-a="list">Так, навчи!</button><button class="no" data-a="no">Ні, дякую</button></div>`); }
+function coList() { const c = CO.cur; if (!c) return; if (CO.el) CO.home = true; CO.el = null; CO.step = -1;
+  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>Обирай, що вчимо. Я покажу!</p><div class="coR">${c.els.map(k => `<button data-a="${k}">${CO_EL[k].n}</button>`).join('')}<button class="no" data-a="no">✖ Закрити</button></div>`); }
+function coPick(k) { const c = CO.cur; if (!c) return; const E = CO_EL[k]; CO.el = k; CO.t = 0; CO.home = Math.hypot(c.x - c.hx, c.z) > 0.3; CO.step = -1; CO.zo = P.z > 0 ? -2.2 : 2.2;
+  coHtml(`<h2>${E.n}</h2><div class="coI"><div class="j"><i></i></div><div class="k" id="coKb">⚡</div><div class="k" id="coKj">⤴</div><small>Дивись, що натискає тренер</small></div><ol>${E.st.map((x, i) => `<li>${i + 1}. ${x}</li>`).join('')}</ol><div class="coR"><button class="go" data-a="try">⛸ Спробую!</button><button class="no" data-a="list">⬅ Інший</button></div>`);
+  CO.li = [...coEl.querySelectorAll('li')]; CO.jk = coEl.querySelector('.j i'); CO.kb = $('coKb'); CO.kj = $('coKj'); }
+function coClose() { if (!CO.cur) return; CO.cur.away = false; CO.cur = null; CO.el = null; CO.home = false; coEl.style.display = 'none'; $('touchui').style.visibility = ''; $('joyZone').style.pointerEvents = ''; }
+function coReset() { coClose(); CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = 0; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
+function coDone(k) { if (CO.learn !== k) return; CO.learn = null; taskMsg('✅ Вийшло! Молодець!', 2600); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09)); }
+const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+function coHome(c, dt) {                                            // їде на своє місце; true — уже там
+  const dx = c.hx - c.x, dz = -c.z, d = Math.hypot(dx, dz); c.y = 0; if (d < 0.08) { c.x = c.hx; c.z = 0; c.v = 0; return true; }
+  c.v += (Math.min(6, 0.6 + d * 1.6) - c.v) * Math.min(1, dt * 4); const st = Math.min(d, c.v * dt); c.x += dx / d * st; c.z += dz / d * st; c.hd += wrapA(Math.atan2(dx, dz) - c.hd) * Math.min(1, dt * 7); return false;
+}
+function coDemo(c, dt) {                                            // показ: повертає [поза, частка стрибка]
+  const k = CO.el, E = CO_EL[k], t = CO.t += dt, s = c.s, zo = CO.zo; let pose = null, q = 0, jx = 0, jy = 0, b = false, j = false;
+  const ox = c.x, oz = c.z; c.v = 4.6 * smooth(0, 1.4, t) * (1 - 0.6 * smooth(E.T - 0.7, E.T, t)); c.x += s * c.v * dt; c.z = zo * smooth(0, 1.3, t); c.y = 0; let face = 0;
+  if (t < 1.4) jx = s;
+  if (k === 'spiral' || k === 'boat') { if (k === 'boat') { c.z -= 2 * zo * smooth(1.2, 4.6, t); if (t > 1.1 && t < 1.9) { jx = s * 0.6; jy = -Math.sign(zo) * 0.8; } }
+    b = (t > 1.5 && t < 1.62) || (t > 1.76 && t < 4.4); if (t > 1.76 && t < 4.4) pose = k; if (t > 2.2 && t < 4.4) { jx = Math.sin(t * 4) * 0.55; jy = 0; } }
+  else if (k === 'flip') { if (t > 1.5 && t < 1.8) jx = -s; face = Math.PI * (smooth(1.7, 1.95, t) - smooth(4.4, 4.8, t)); j = t > 2.7 && t < 2.95; q = (t - 2.8) / 1.35; if (q > 0 && q < 1) { pose = 'flip'; c.y = 8 * q * (1 - q); } }
+  else { c.z -= 2 * zo * smooth(1.5, 3.2, t); if (t > 1.5 && t < 2.1) { jx = s * 0.25; jy = -Math.sign(zo); } j = t > 2 && t < 2.2; q = (t - 2.1) / 1.15; if (q > 0 && q < 1) { pose = 'bfly'; c.y = 3.6 * q * (1 - q); face = q * TWO_PI; } }
+  const dx = c.x - ox, dz = c.z - oz; if (Math.hypot(dx, dz) > 1e-4) c.hd += wrapA(Math.atan2(dx, dz) - c.hd) * Math.min(1, dt * 10); c.face = face;
+  let st = 0; while (st + 1 < E.at.length && t >= E.at[st + 1]) st++; if (st !== CO.step) { CO.step = st; CO.li.forEach((l, i) => l.className = i === st ? 'on' : ''); }
+  CO.jk.style.transform = `translate(${(jx * 17).toFixed(1)}px,${(jy * 17).toFixed(1)}px)`; CO.kb.className = 'k' + (b ? ' on' : ''); CO.kj.className = 'k' + (j ? ' on' : '');
+  if (c.wasAir && !(c.y > 0)) { sfx('land'); spray(c.x, c.z, 0, 0, 8, 3); } c.wasAir = c.y > 0;
+  if (t >= E.T) { CO.home = true; CO.t = 0; c.face = 0; }
+  return [pose, q];
+}
+function updateCoaches(dt, t) {
+  const on = game.free && game.zone === 'arena' && !game.road; if (on && !CO.list.length) coBuild();
+  if (CO.cur && (!on || game.mode !== 'play' || P.state !== 'ok')) coClose();
+  CO.w += ((CO.cur ? 1 : 0) - CO.w) * Math.min(1, dt * 5); if (!CO.cur && CO.w < 0.005) CO.w = 0;
+  for (const c of CO.list) {
+    const m = c.m; m.group.visible = c.sg.visible = c.sh.visible = game.free && !game.road && game.mode !== 'menu'; if (!on) continue;
+    let k = null, q = 0; c.face = 0; const demo = CO.cur === c && CO.el && !CO.home, dP = Math.hypot(P.x - c.x, P.z - c.z);
+    if (demo) [k, q] = coDemo(c, dt); else { const at = coHome(c, dt); if (at) { if (CO.cur === c) CO.home = false; const w = dP < 9 ? Math.atan2(P.x - c.x, P.z - c.z) : 0; c.hd += wrapA(w - c.hd) * Math.min(1, dt * 4); } }
+    const idle = !demo && c.v < 0.1; c.idle = (c.idle || 0) + ((idle ? 1 : 0) - (c.idle || 0)) * Math.min(1, dt * 6); c.walk += dt * (2 + c.v * 0.9);
+    // стоїть і колупає лід носком ковзана
+    const dig = smooth(-0.3, 0.2, Math.sin(t * 0.8 + c.ph)) * c.idle, sw = Math.sin(c.walk) * 0.5 * Math.min(1, c.v / 2) * (c.y > 0 ? 0 : 1);
+    m.group.position.set(c.x, c.y, c.z); m.group.rotation.y = c.hd + c.face; m.inner.rotation.set(c.v > 2 ? 0.16 : 0.02, 0, 0.05 * dig + 0.02 * Math.sin(t * 1.7 + c.ph)); m.inner.position.set(0, 0, 0); if (m.hips) m.hips.rotation.x = 0;
+    m.legL.rotation.set(sw, 0, 0); m.legR.rotation.set(-sw + dig * (0.38 + 0.24 * Math.sin(t * 7.5)), 0, 0.1 * dig);
+    m.armL.rotation.set(-sw, 0, -0.18 - 0.4 * Math.min(1, c.v / 4)); m.armR.rotation.set(sw, 0, 0.18 + 0.4 * Math.min(1, c.v / 4));
+    if (dig > 0.7 && Math.random() < dt * 5) spray(c.x - Math.sin(c.hd) * 0.4, c.z - Math.cos(c.hd) * 0.4, -Math.sin(c.hd), -Math.cos(c.hd), 1, 0.9, 0.35);
+    applyPose(m, c.pw, k, dt, q);
+    c.sg.position.set(c.x, 3.9 + c.y * 0.4, c.z); c.sg.visible = c.sg.visible && !CO.cur; c.sh.position.set(c.x, 0.05, c.z);
+    for (const s of skaters) if (s.cap && s.x < 900) { const dx = s.x - c.x, dz = s.z - c.z, d = Math.hypot(dx, dz) || 1; if (d < 1.6) { s.x += dx / d * (1.6 - d); s.z += dz / d * (1.6 - d); } }
+    if (!CO.cur && dP < 1.2 && P.y < 1.5 && P.state === 'ok') { const ux = (P.x - c.x) / (dP || 1), uz = (P.z - c.z) / (dP || 1), into = -(P.vx * ux + P.vz * uz); P.x += ux * (1.2 - dP); P.z += uz * (1.2 - dP); if (into > 0) { P.vx += ux * into * 1.1; P.vz += uz * into * 1.1; } }
+    if (dP > 4.5) c.away = true;
+    if (!CO.cur && c.away && dP < 3 && idle && game.mode === 'play' && P.state === 'ok' && P.jumpT < 0 && !EL.pose && !(BK.bk > 0) && !(P.scratchT > 0) && Math.hypot(P.vx, P.vz) < 8) coOpen(c);
+  }
 }
 // --- оплески: усі на льоду зупиняються, повертаються до гравця й плещуть ---
 const CL = { t: 0, k: 0, buf: null, src: null };
@@ -1253,7 +1409,7 @@ function frame(now) {
   if (game.road) updateRoad(dt, time); else updateSkaters(dt, time); updateSwagFog(dt, time); updateRoadGate(time);
   updateSharks(dt, time); updateHunter(dt, time); updateOnline(dt, time); updateQuake(dt, time);
   if (game.zone === 'arena') updatePlayerModel(dt, time); else updatePlayerModelRing(dt, time);
-  flipModel(dt);
+  elemModel(dt); updateCoaches(dt, time);
   updateSpray(dt); updateLights(time); updateFollowSpot(P.x, P.z, game.zone === 'arena'); updateSortGate(time, dt0); updateRingLights(time); updateFloats(dt);
   blobList[0].x = P.x; blobList[0].z = P.z; blobList[0].r = 1.1 * (1 - Math.min(0.5, P.y * 0.3));
   for (let i = 0; i < skaters.length; i++) { const s = skaters[i], q = blobList[i + 1]; q.x = s.x; q.z = s.z; q.r = s.hockey ? 1.3 : 0.8; }
@@ -1275,13 +1431,13 @@ function frame(now) {
   let joyId = null, cx = 0, cy = 0; const R = 60;
   const setKnob = (dx, dy) => { knob.style.transform = `translate(${dx}px,${dy}px)`; };
   const move = t => {
-    let dx = t.clientX - cx, dy = t.clientY - cy; const d = Math.hypot(dx, dy);
+    let dx = t.clientX - cx, dy = t.clientY - cy; touchRawX = dx; const d = Math.hypot(dx, dy);
     if (d > R) { dx = dx / d * R; dy = dy / d * R; }
     setKnob(dx, dy);
     const k = Math.hypot(dx, dy) / R;
     if (k < 0.12) { touchMx = 0; touchMz = 0; } else { const q = (k - 0.12) / 0.88; touchMx = dx / Math.max(1e-6, Math.hypot(dx, dy)) * q; touchMz = -dy / Math.max(1e-6, Math.hypot(dx, dy)) * q; }
   };
-  const end = () => { joyId = null; touchMx = 0; touchMz = 0; setKnob(0, 0); base.style.opacity = 0.5; };
+  const end = () => { joyId = null; touchRawX = 0; EL.raw0 = 0; touchMx = 0; touchMz = 0; setKnob(0, 0); base.style.opacity = 0.5; };
   zone.addEventListener('touchstart', ev => {
     ac(); if (joyId !== null) return;
     const t = ev.changedTouches[0]; joyId = t.identifier; cx = t.clientX; cy = t.clientY;
@@ -1297,7 +1453,7 @@ function frame(now) {
     el.addEventListener('touchend', u); el.addEventListener('touchcancel', u);
   };
   btn('btnJump', () => { if (game.mode === 'menu') return; doJump(); });
-  btn('btnBoost', () => { touchBoost = true; }, () => { touchBoost = false; });
+  btn('btnBoost', () => { touchBoost = true; EL.down(); }, () => { touchBoost = false; EL.held = false; });
   let pd = 0;
   addEventListener('touchmove', ev => {
     if (ev.touches.length === 2) {
@@ -1313,7 +1469,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { BK, CL,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
@@ -1526,6 +1682,7 @@ function arenaEdge(R) {                          // викликається з 
   const sides = [['z+', P.x, P.z - (HH - R), 0, 1], ['z-', P.x, -P.z - (HH - R), 0, -1], ['x+', P.z, P.x - (HW - R), 1, 0], ['x-', P.z, -P.x - (HW - R), -1, 0]];
   for (const [side, a, d, ox, oz] of sides) {
     const vo = P.vx * ox + P.vz * oz;
+    if (game.free && GATES.some(g => g.side === side && gateShut(g) && Math.abs(a - g.c) < GATE_HALF + 0.3)) { if (d > -1.3) { P.x -= ox * (d + 1.3); P.z -= oz * (d + 1.3); if (vo > 0) { P.vx -= ox * vo * 1.35; P.vz -= oz * vo * 1.35; } tapeHit(); } continue; }   // перекрито стрічкою
     if (game.free && side === 'z+' && (d > 0 || (P.jumpT > 0.08 && vo > 4 && d > -2.5)) && GATES.some(g => g.side === side && Math.abs(a - g.c) < GATE_HALF - 0.5)) { openRoad(); return true; }
     if (P.jumpT > 0.08 && P.jumpT < 0.92 && vo > 4 && d > -2.5) { enterRingFrom('vault', ox, oz); return true; }
     if (d > 0) {
@@ -1539,7 +1696,7 @@ function leaveRing() {
   if (zam.active && !zam.hit) { addScore(150, P.x, P.z, 'Втекла від машини!'); }
   ringPos(Q.s, rLane(Q.lane), _rp); const px = _rp.x, pz = _rp.z;
   let best = null, bd = 1e9;
-  for (const g of GATES) { const d = wrapS(g.s - Q.s); if (d > -2 && d < 15 && d < bd) { bd = d; best = g; } }
+  for (const g of GATES) { if (game.free && gateShut(g)) continue; const d = wrapS(g.s - Q.s); if (d > -2 && d < 15 && d < bd) { bd = d; best = g; } }
   if (best) {                                     // через проріз у борті
     const [ox, oz] = SIDE_OUT[best.side];
     startTransition('out', 'gate', px, pz, 0, best.ax, best.az, Math.atan2(_rp.tx, _rp.tz), Math.atan2(-ox, -oz));
@@ -1726,14 +1883,15 @@ function updateCamera(dt, t) {
     cam.yaw += (0 - cam.yaw) * k; cam.pitch += (CAM_DEF.pitch - cam.pitch) * k; cam.dist += (CAM_DEF.dist - cam.dist) * k;
     if (Math.abs(cam.yaw) < 0.01 && Math.abs(cam.pitch - CAM_DEF.pitch) < 0.01 && Math.abs(cam.dist - CAM_DEF.dist) < 0.1) cam.reset = false;
   }
-  const lead = 0.35, fw = game.road ? 6 : 0, tx = P.x + P.vx * lead - Math.sin(cam.yaw) * fw, tz = P.z + P.vz * lead - Math.cos(cam.yaw) * fw, k = Math.min(1, dt * 4.5);
+  const lead = 0.35, fw = game.road ? 6 : 0, cw = CO.w, coS = innerHeight <= 500 && innerWidth > innerHeight, coA = coS ? 0 : 3.4 * cw, coB = coS ? 3.6 * cw : 0, cfx = CO.cur ? CO.cur.x : P.x, cfz = CO.cur ? CO.cur.z : P.z,
+    tx = (P.x + P.vx * lead) * (1 - cw) + cfx * cw - Math.sin(cam.yaw) * (fw - coA) + Math.cos(cam.yaw) * coB, tz = (P.z + P.vz * lead) * (1 - cw) + cfz * cw - Math.cos(cam.yaw) * (fw - coA) - Math.sin(cam.yaw) * coB, k = Math.min(1, dt * 4.5);
   cam.tx += (tx - cam.tx) * k; cam.tz += (tz - cam.tz) * k;
-  const cp = Math.cos(cam.pitch);
+  const pit = cam.pitch + (0.72 - cam.pitch) * CO.w, cp = Math.cos(pit);
   let sx = 0, sy = 0;
   if (camShake > 0) { sx = rnd(-1, 1) * camShake * 0.6; sy = rnd(-1, 1) * camShake * 0.6; camShake = Math.max(0, camShake - dt * 2.5); }
   const zt = 0.86 + Math.min(1, Math.hypot(P.vx, P.vz) / 16) * 0.34; camZoom += (zt - camZoom) * Math.min(1, dt * 1.6);   // швидко — камера далі, повільно — ближче
-  const cd = cam.dist * camZoom;
-  const ax = cam.tx + Math.sin(cam.yaw) * cp * cd + sx, ay = Math.sin(cam.pitch) * cd + sy, az = cam.tz + Math.cos(cam.yaw) * cp * cd;
+  const cd = cam.dist * camZoom * (1 - CO.w) + 12.5 * CO.w;
+  const ax = cam.tx + Math.sin(cam.yaw) * cp * cd + sx, ay = Math.sin(pit) * cd + sy, az = cam.tz + Math.cos(cam.yaw) * cp * cd;
   const afov = 52 + Math.min(10, Math.hypot(P.vx, P.vz) * 0.6);
   let X = ax, Y = ay, Z = az, LX = cam.tx, LY = 0, LZ = cam.tz, fovT = afov;
   if (camMix > 0.001) {
@@ -1789,7 +1947,7 @@ function stepSortAnim(dt) {
   if (A.dir === 'in' && Math.random() < 0.6) spray(P.x, P.z, 0, 0, 1, 1.2);
   if (k >= 1) { sortAnim = null; if (A.dir === 'in') showSortFrame(); else { fadeEl.style.opacity = 0; game.mode = 'play'; P.vx = -3; P.inv = 1; } }
 }
-function updateSortGate(t, dt) { stepSortAnim(dt || 1 / 60); const on = game.free && (game.mode === 'play' || game.mode === 'sort'); sortSign.visible = sortGlow.visible = on && !game.road; if (on) { sortGlow.material.opacity = 0.14 + 0.08 * Math.sin(t * 3); sortSign.position.y = 4.6 + 0.15 * Math.sin(t * 2); } }
+function updateSortGate(t, dt) { stepSortAnim(dt || 1 / 60); const on = game.free && (game.mode === 'play' || game.mode === 'sort'); sortSign.visible = sortGlow.visible = on && !game.road && !gateShut(SORT_GATE); if (on) { sortGlow.material.opacity = 0.14 + 0.08 * Math.sin(t * 3); sortSign.position.y = 4.6 + 0.15 * Math.sin(t * 2); } }
 let sortFrame = null;
 function openSort(ox, oz) {
   if (sortFrame || sortAnim) return; game.mode = 'sort'; sfx('jump');
@@ -2081,10 +2239,25 @@ function updateRoad(dt, t) {
   const key = '💎 ' + RD.got + '/' + RD.gems.length + ' · 🏁 ' + Math.min(100, Math.floor(S / (RD.L - 6) * 100)) + '%'; if (key !== RD.hudK) { RD.hudK = key; roadHud.textContent = key; } roadHud.style.display = game.mode === 'play' ? 'block' : 'none';
 }
 const roadSigns = [];
+const tapeG = [];
+function gateShut(g) { return g.side === 'z+' || g === SORT_GATE; }   // у вільному катанні поки закриті: дорога пригод і сортування
+function buildTape() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#ffd400'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#141414';
+  for (let x = -64; x < 128; x += 64) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 32, 64); g.lineTo(x + 96, 0); g.lineTo(x + 64, 0); g.fill(); }
+  const tx = new THREE.CanvasTexture(c); tx.wrapS = THREE.RepeatWrapping; tx.repeat.set(5, 1); tx.colorSpace = THREE.SRGBColorSpace; const mat = new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide }), w = GATE_HALF * 2;
+  const cone = bake([B(0.6, 0.08, 0.6, 0, 0.04, 0, 0xff6a00), Cy(0.05, 0.24, 0.75, 12, 0, 0.45, 0, 0xff6a00), Cy(0.13, 0.18, 0.18, 12, 0, 0.45, 0, 0xffffff)]);
+  for (const q of GATES) if (gateShut(q)) {
+    const G = new THREE.Group(), zs = q.side === 'z+'; if (zs) G.position.set(q.c, 0, HH + 0.1); else { G.position.set(HW + 0.1, 0, q.c); G.rotation.y = Math.PI / 2; }
+    for (const [y, rz, len] of [[1.1, 0.24, w * 1.04], [1.12, -0.24, w * 1.04], [0.3, 0, w], [1.95, 0, w]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.55), mat); m.rotation.set(-0.95, 0, rz); m.position.set(0, y, -1.3); G.add(m); }
+    for (const x of [-1.5, 0, 1.5]) { const m = new THREE.Mesh(cone, VMAT); m.position.set(x, 0, -2.5); G.add(m); }
+    const sg = mkSign('🚧 ПЕРЕКРИТО', 'на ремонті', 5.6, 1.76); sg.position.set(0, 1.2, 3.4); G.add(sg); scene.add(G); tapeG.push(G);
+  }
+}
+let tapeT = 0;
+function tapeHit() { const n = performance.now(); if (n - tapeT < 1500) return; tapeT = n; floatText('🚧 Перекрито, на ремонті!', P.x, P.z, '#ffd24a'); sfx('bump'); }
 function updateRoadGate(t) {
-  const on = game.free && game.mode === 'play' && !game.road;
-  if (on && !roadSigns.length) for (const g of GATES) if (g.side === 'z+') { const s = mkSign('ДОРОГА ПРИГОД', '🔥 ⬇ 💎', 8, 2.5); s.position.set(g.bx, 4.4, g.bz); scene.add(s); roadSigns.push(s); }
-  for (const s of roadSigns) { s.visible = on; if (on) s.position.y = 4.4 + 0.15 * Math.sin(t * 2 + s.position.x); }
+  const on = game.free && game.mode !== 'menu' && !game.road; if (on && !tapeG.length) buildTape();
+  for (const g of tapeG) g.visible = on;
 }
 Object.assign(window.__dbg, { RD, rdTiles, roadPos, roadSolid, openRoad, renderer, scene, camera });
 
@@ -2825,7 +2998,7 @@ function updateSharks(dt, time) {
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
 const EN = [
   ['Закритий режим', 'Locked mode'], ['Введи пароль', 'Enter the password'], ['Невірний пароль', 'Wrong password'], ['Відкрити', 'Open'], ['Назад', 'Back'],
-  ['нижні ворота — дорога пригод', 'bottom gates — adventure road'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
+  ['у центрі катка — тренери', 'coaches in the middle of the rink'], ['дорога пригод і сортування поки на ремонті', 'adventure road and skate sorting are closed for repairs'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
   ['ЗАВДАННЯ', 'TASKS'], ['Зроби лібелу', 'Do a camel spin'], ['закрутись, стрибни й відпусти джойстик', 'spin, jump and let go of the joystick'], ['Засип снігом хлопців у синіх шапках', 'Spray snow on the guys in blue hats'], ['розженись із ⚡ і різко назад', 'speed up with ⚡, then pull back hard'],
   ['Перестрибни бортик', 'Jump over the boards'], ['розженись до бортика і стрибни', 'race to the boards and jump'], ['Усі завдання виконано!', 'All tasks done!'], ['Завдання виконано!', 'Task done!'],
   ['Збивай хокеїстів і фігуристів на арені', 'Knock down hockey players and skaters in the arena'], ['Стрибни через бортик — і біжи по колу, збирай ⭐', 'Jump over the boards — race around the ring, collect ⭐'],
@@ -2842,7 +3015,8 @@ const EN = [
   ['Збери всі зірки!', 'Collect all the stars!'], ['Усі зірки!', 'All stars!'], ['Бульк!', 'Splash!'], ['Втомилася!', 'Tired!'], ['Ой!', 'Oops!'],
   ['ЧЕРВОНИЙ ХОКЕЇСТ ПОЛЮЄ НА ТЕБЕ!', 'THE RED HOCKEY PLAYER IS HUNTING YOU!'], ['ВРІЗАВСЯ В КОЛОНУ!', 'CRASHED INTO THE PILLAR!'], ['Червоний хокеїст пішов', 'The red hockey player left'], ['Червоний вибув!', 'Red is out!'], ['Він кинувся!', 'He charged!'], ['Червоний!', 'Red!'],
   ['ЗЕМЛЕТРУС!', 'EARTHQUAKE!'], ['ЗАЛИВОЧНА МАШИНА! ТІКАЙ НА КАТОК!', 'ZAMBONI! RUN BACK TO THE RINK!'], ['Втекла від машини!', 'Escaped the zamboni!'], ['Розчавила!', 'Squashed!'], ['Слизько!', 'Slippery!'], ['Ухилилась', 'Dodged'],
-  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['Сальто назад', 'Backflip'], ['Спиною вперед!', 'Skating backwards!'], ['БРАВО!', 'BRAVO!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
+  ['Підсічка!', 'Trip!'], ['Туман!', 'Fog!'], ['Привіт! Я Катя. Можу навчити тебе ластівки й кораблика. Хочеш?', "Hi! I'm Katya. I can teach you the spiral and the spread eagle. Want to?"], ['Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?', "Hi! I'm Max. I can teach you the backflip and the butterfly. Want to?"], ['Так, навчи!', 'Yes, teach me!'], ['Ні, дякую', 'No, thanks'], ['Обирай, що вчимо. Я покажу!', "Pick what to learn. I'll show you!"], ['Дивись, що натискає тренер', 'Watch what the coach presses'], ['Спробую!', "I'll try!"], ['Інший', 'Other'], ['Закрити', 'Close'], ['Твоя черга:', 'Your turn:'], ['Вийшло! Молодець!', 'You did it! Well done!'],
+  ['Розженись і їдь рівно', 'Speed up and go straight'], ['На повороті двічі швидко натисни ⚡ і тримай', 'While turning, double-tap ⚡ and hold'], ['Двічі швидко натисни ⚡ і тримай', 'Double-tap ⚡ and hold'], ['Води палець вліво-вправо: тримай смужку в зеленому', 'Slide your finger left-right: keep the marker in the green'], ['Відпусти ⚡, щоб випрямитись', 'Let go of ⚡ to stand up'], ['Розженись і почни повертати', 'Speed up and start turning'], ['Розженись і відпусти ⚡', 'Speed up and let go of ⚡'], ['Різко смикни джойстик назад і одразу відпусти', 'Flick the joystick back and let go at once'], ['Їдеш спиною вперед — тисни ⤴', 'Skating backwards — press ⤴'], ['Сальто! Усі плещуть', 'Backflip! Everyone claps'], ['Різко поверни джойстик убік', 'Turn the joystick sharply to the side'], ['Одразу коротко натисни ⤴', 'Tap ⤴ right away'], ['Спершу розженись!', 'Speed up first!'], ['Не втримала рівновагу!', 'Lost balance!'], ['Перекрито, на ремонті!', 'Closed for repairs!'], ['ПЕРЕКРИТО', 'CLOSED'], ['на ремонті', 'for repairs'], ['ластівка · кораблик', 'spiral · spread eagle'], ['сальто · метелик', 'backflip · butterfly'], ['ластівка і кораблик', 'spiral and spread eagle'], ['сальто і метелик', 'backflip and butterfly'], ['Ластівка', 'Spiral'], ['Кораблик', 'Spread eagle'], ['Метелик', 'Butterfly'], ['Тренер ', 'Coach '], ['Катя', 'Katya'], ['Макс', 'Max'], ['Сальто назад', 'Backflip'], ['Спиною вперед!', 'Skating backwards!'], ['БРАВО!', 'BRAVO!'], ['Хокеїст!', 'Hockey player!'], ['Перестрибнула!', 'Jumped over!'], ['Кантилівер під перекладиною!', 'Cantilever under the bar!'], ['Кантилівер!', 'Cantilever!'], ['Над калюжею!', 'Over the puddle!'], ['Круг!', 'Lap!'], ['Лібела!', 'Camel spin!'],
   ['ЗАБІГ!', 'RUN!'], ['НА КРИЖИНУ!', 'TO THE ICE!'], ['До сортування!', 'To sorting!'], ['Сортування', 'Sorting'],
   ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
   ['Виступ на катку', 'Rink performance'], ['Каток світиться — глядачі чекають!', 'The rink is lit — the crowd is waiting!'], ['30 секунд · стрибки, обертання, комбо', '30 seconds · jumps, spins, combos'], ['Кожні 12 очок =', 'Every 12 points ='], ['для ремонту міста', 'for city repairs'],
