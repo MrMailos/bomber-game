@@ -833,9 +833,10 @@ function doJump(z = -1) {                                         // z — зо�
   if (EL.pose) EL.end(true);
   const fl = BK.bk > 0, bf = !fl && z < 1 && elOn() && EL.turnT > 0 && !(P.scratchT > 0), L = !fl && !bf && z >= 0 ? JC.Z[z] : null, j = fl ? ['Сальто назад', 0, 150] : bf ? ['Метелик', 1, 45] : L ? [L.w + ' ' + pick(JC.N), L.rot, L.pts] : pick(JUMPS); P.pop = z === 3 && !!L; BK.flip = fl; EL.bfly = bf; P.jumpH = fl ? 2 : bf ? 0.9 : L ? L.h : 1.5;
   P.fromScratch = P.scratchT > 0; if (P.fromScratch) P.scratchT = 0; P.camelT = 0;
-  P.tiredJump = !fl && !bf && (P.fat || 0) >= 3; if (!fl && !bf) { P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
+  P.tiredJump = !bf && (P.fat || 0) >= 3; if (!bf) {   // сальто теж коштує одну поділку енергії
+    P.fat = Math.min(4, (P.fat || 0) + 1); P.fatRest = 0; }
   P.armsUp = Math.hypot(P.vx, P.vz) > 13.5; P.jumpT = 0; P.jumpRot = j[1]; P.jumpName = j[0]; P.jumpPts = j[2]; P.jumpDur = fl ? 1.05 : bf ? 0.9 : L ? L.dur : 0.7 + 0.12 * j[1]; sfx('jump');
-  if (fl) { BK.bk = 0.7; clapStart(P.jumpDur + 4.2); }
+  if (fl) { BK.bk = 0.7; if (!P.tiredJump) clapStart(P.jumpDur + 4.2); }
 }
 function fallPlayer(speed) {
   P.state = 'fall'; P.t = 0; P.jumpT = -1; P.y = 0; game.falls++; game.combo = 0; game.comboT = 0;
@@ -2595,6 +2596,7 @@ showMenu();
 // ================= Роздягальня: детальна фігуристка на п'єдесталі =================
 const WR = { open: false, el: null, r: null, scene: null, cam: null, fig: null, rot: 0.4, drag: null, auto: true, raf: 0, aw: false };
 const REG_DRESS = [4, 0, 1, 5, 9, 10, 11, 6, 3, 2];
+const lastReg = () => REG_DRESS.includes(LOOK.lastDress) ? LOOK.lastDress : 4;   // у що перевдягти, коли знімають нагороду (сама нагорода сюди не потрапляє)
 function wrStd(c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.55, metalness: 0 }, o || {})); }
 const _swT = {};
 function swagaTex(big) { if (_swT[big]) return _swT[big]; const c = document.createElement('canvas'); c.width = big ? 1024 : 512; c.height = big ? 1024 : 256; const x = c.getContext('2d');
@@ -2819,7 +2821,7 @@ function wrPanel() {
     const sc = $('swCode'); if (sc) { sc.addEventListener('click', e => e.stopPropagation()); sc.addEventListener('keydown', e => e.stopPropagation()); $('swGo').addEventListener('click', e => { e.stopPropagation(); if (sc.value.trim() === SWAGA_CODE) { swagaOK = true; try { localStorage.setItem('cosmo_swaga', '1'); } catch (x) { } wantGold = wantFire = false; applyDress(SWAGA); wrRefresh(); wrAnim('dress'); wrPanel(); } else { sc.value = ''; sc.placeholder = '✖ Ні'; sc.style.borderColor = '#ff4a4a'; } }); }
     const tc = $('tsCode'); if (tc) { tc.addEventListener('click', e => e.stopPropagation()); tc.addEventListener('keydown', e => e.stopPropagation()); $('tsGo').addEventListener('click', e => { e.stopPropagation(); if (tc.value.trim() === TEST_CODE) { testOK = true; try { localStorage.setItem('cosmo_test', '1'); } catch (x) { } wantGold = wantFire = false; applyDress(TEST); wrRefresh(); wrAnim('dress'); wrPanel(); } else { tc.value = ''; tc.placeholder = '✖ Ні'; tc.style.borderColor = '#ff4a4a'; } }); }
     p.querySelectorAll('[data-aw]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.aw; if ((i === GOLD && !goldOK) || (i === FIRE && !fireOK) || (i === SWAGA && !swagaOK) || (i === TEST && !testOK)) return; wantGold = i === GOLD; wantFire = i === FIRE; applyDress(i); wrAnim('dress'); wrRefresh(); wrPanel(); }));
-    if ($('wrTake')) $('wrTake').addEventListener('click', () => { wantGold = wantFire = false; applyDress(LOOK.lastDress ?? 4); wrRefresh(); wrPanel(); });
+    if ($('wrTake')) $('wrTake').addEventListener('click', () => { wantGold = wantFire = false; applyDress(lastReg()); wrRefresh(); wrPanel(); });
   } else {
     const br = BRANDS[LOOK.brand] || BRANDS[0];
     p.innerHTML = `<h2>👗 Роздягальня</h2>
@@ -2832,11 +2834,11 @@ function wrPanel() {
     <div class="wrT">💇 Зачіска</div>
     <div class="wrRow">${HAIRS.map((h, i) => chip(LOOK.hair === i, h, `data-hr="${i}"`)).join('')}</div>
     <div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
-    const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => { fn(b); saveLook(); if (dressIdx !== GOLD && dressIdx !== FIRE) LOOK.lastDress = dressIdx; saveLook(); applyDress(dressIdx); wrRefresh(); wrPanel(); }));
+    const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => { fn(b); saveLook(); if (REG_DRESS.includes(dressIdx)) LOOK.lastDress = dressIdx; saveLook(); applyDress(dressIdx); wrRefresh(); wrPanel(); }));
     on('[data-br]', b => { LOOK.brand = +b.dataset.br; wrAnim('boot'); }); on('[data-bc]', b => { LOOK.boot = +b.dataset.bc; wrAnim('boot'); }); on('[data-hr]', b => { LOOK.hair = +b.dataset.hr; wrAnim('hair'); }); 
     p.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { WR.tab = b.dataset.tab; wrPanel(); }));
     p.querySelectorAll('[data-dr]').forEach(b => b.addEventListener('click', () => { const v = +b.dataset.dr, wasAw = dressIdx === GOLD || dressIdx === FIRE; wantGold = wantFire = false;
-      if (WR.tab === 'top') { LOOK.top = v; saveLook(); wrAnim('dress'); applyDress(wasAw ? (LOOK.lastDress ?? 4) : dressIdx); }
+      if (WR.tab === 'top') { LOOK.top = v; saveLook(); wrAnim('dress'); applyDress(wasAw ? lastReg() : dressIdx); }
       else { LOOK.lastDress = v; saveLook(); wrAnim('skirt'); applyDress(v); } wrRefresh(); wrPanel(); }));
   }
   $('wrDone').addEventListener('click', closeWardrobe);
