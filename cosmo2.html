@@ -421,7 +421,10 @@ const DRESSES = [['Червоний', 0xd32f2f], ['Синій', 0x1e66e0], ['Ч�
 const BRANDS = [{ n: 'Edea', blade: 0xd8dde6, accent: 0x1fb5c9 }, { n: 'Risport', blade: 0xe3c46a, accent: 0xd8262e }, { n: 'Jackson', blade: 0xb8c2d0, accent: 0x1b2f7a }];
 const BOOTC = [['Бежеві', 0xe3c9a3], ['Білі', 0xf7f7f9], ['Чорні', 0x18181c]];
 const HAIRS = ['Гулька', 'Розпущене', 'Хвіст', 'Хвостики'];
-const LOOK = { brand: 0, boot: 1, hair: 0, top: 3 };
+// колір волосся: назва, відтінок у грі, відтінок у роздягальні (там інше світло)
+const HAIRC = [['Брюнетка', 0x2b1a12, 0x2a1812], ['Шатенка', 0x7a4a28, 0x74431f], ['Блондинка', 0xe9c46a, 0xe0b85a], ['Руда', 0xc4501f, 0xc2481a]];
+const hairCol = L => HAIRC[L.hairC] || HAIRC[2];
+const LOOK = { brand: 0, boot: 1, hair: 0, hairC: 2, top: 3 };
 try { Object.assign(LOOK, JSON.parse(localStorage.getItem('cosmo_look') || '{}')); } catch (e) { }
 function saveLook() { try { localStorage.setItem('cosmo_look', JSON.stringify(LOOK)); } catch (e) { } }
 const GOLD = 7, GOLD_NEED = 20000, FIRE = 8, FIRE_NEED = 30000, SWAGA = 12, SWAGA_CODE = '6767', TEST = 13, TEST_CODE = '67'; let goldOK = false, fireOK = false;
@@ -498,7 +501,7 @@ function applyDress(i) {
   const br = BRANDS[LOOK.brand] || BRANDS[0], aw = i === GOLD || i === FIRE, top = aw ? dressShade(c, 0.9) : DRESSES[LOOK.top ?? 3][1];
   player = i === TEST ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x24150e, shirt: 0xc49a66, skirt: 0x141a2e, pants: 0x141a2e, scale: 1.15, hs: -2, shorts: true, big: true, legC: 0x141a2e, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x1f2740, sleeve: true, glove: 0xf6d0b0 })
     : i === SWAGA ? mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0x3a2418, shirt: 0x16161a, skirt: 0x16161a, pants: 0x16161a, scale: 1.15, hs: -1, shorts: true, hood: 0x16161a, legC: 0x5a464a, chest: 0xd8263a, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xe8e2d8, belt: 0x16161a, sleeve: true, glove: 0xf6d0b0 })
-    : mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: 0xe9c46a, shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: aw ? 0xffffff : c, sleeve: true, glove: dressShade(c, 0.85) });
+    : mkSkater({ kind: 'player', skin: 0xf6d0b0, hair: hairCol(LOOK)[1], shirt: top, skirt: c, pants: 0xffffff, scale: 1.15, hs: LOOK.hair, boot: (BOOTC[LOOK.boot] || BOOTC[1])[1], blade: br.blade, accent: br.accent, belt: aw ? 0xffffff : c, sleeve: true, glove: dressShade(c, 0.85) });
   if (i === GOLD) addWings(player); if (i === FIRE) addWings(player, true);
   scene.add(player.group);
   if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
@@ -2686,7 +2689,7 @@ function sheerTights() { const m = wrStd(0xc8a094, { roughness: 0.36 });
 function wrBuildFigure() {
   const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE, SW = di === SWAGA, TS = di === TEST, CAS = SW || TS;
   const col = DRESSES[di][1], br = CAS ? { accent: 0xe8e2d8, blade: 0xc8d0da } : (BRANDS[LOOK.brand] || BRANDS[0]), boot = CAS ? 0xf6f2ea : (BOOTC[LOOK.boot] || BOOTC[1])[1];
-  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = SW ? sheerTights() : TS ? wrStd(0x222b46, { roughness: 0.85 }) : wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(TS ? 0x2e1c13 : SW ? 0x3a2418 : 0xe0b85a, { roughness: 0.5 });
+  const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = SW ? sheerTights() : TS ? wrStd(0x222b46, { roughness: 0.85 }) : wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(TS ? 0x2e1c13 : SW ? 0x3a2418 : hairCol(LOOK)[2], { roughness: 0.5 });
   const hoodM = TS ? wrStd(0xeee2cf, { roughness: 0.62 }) : wrStd(0x16161a, { roughness: 0.85 });
   const dressM = wrStd(col, { roughness: award ? 0.3 : 0.45, metalness: di === GOLD ? 0.55 : 0.05, side: THREE.DoubleSide });
   const topCol = award ? col : DRESSES[LOOK.top ?? 3][1], gloveM = wrStd(award ? dressShade(col, 0.8) : dressShade(col, 0.85), { roughness: 0.6 });
@@ -2855,9 +2858,11 @@ function wrPanel() {
     <div class="wrRow">${REG_DRESS.map(i => `<span class="dot${(WR.tab === 'top' ? (LOOK.top ?? 3) === i && !award : di === i) ? ' on' : ''}" data-dr="${i}" title="${DRESSES[i][0]}" style="background:${hx(DRESSES[i][1])}"></span>`).join('')}</div>
     <div class="wrT">💇 Зачіска</div>
     <div class="wrRow">${HAIRS.map((h, i) => chip(LOOK.hair === i, h, `data-hr="${i}"`)).join('')}</div>
+    <div class="wrT">🎨 Колір волосся</div>
+    <div class="wrRow">${HAIRC.map((h, i) => chip(hairCol(LOOK) === h, `<span class="sw" style="background:${hx(h[1])}"></span>${h[0]}`, `data-hc="${i}"`)).join('')}</div>
     <div class="wrRow"><button class="big" id="wrDone">✓ Готово</button></div>`;
     const on = (sel, fn) => p.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => { fn(b); saveLook(); if (REG_DRESS.includes(dressIdx)) LOOK.lastDress = dressIdx; saveLook(); applyDress(dressIdx); wrRefresh(); wrPanel(); }));
-    on('[data-br]', b => { LOOK.brand = +b.dataset.br; wrAnim('boot'); }); on('[data-bc]', b => { LOOK.boot = +b.dataset.bc; wrAnim('boot'); }); on('[data-hr]', b => { LOOK.hair = +b.dataset.hr; wrAnim('hair'); }); 
+    on('[data-br]', b => { LOOK.brand = +b.dataset.br; wrAnim('boot'); }); on('[data-bc]', b => { LOOK.boot = +b.dataset.bc; wrAnim('boot'); }); on('[data-hr]', b => { LOOK.hair = +b.dataset.hr; wrAnim('hair'); }); on('[data-hc]', b => { LOOK.hairC = +b.dataset.hc; wrAnim('hair'); });
     p.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { WR.tab = b.dataset.tab; wrPanel(); }));
     p.querySelectorAll('[data-dr]').forEach(b => b.addEventListener('click', () => { const v = +b.dataset.dr, wasAw = dressIdx === GOLD || dressIdx === FIRE; wantGold = wantFire = false;
       if (WR.tab === 'top') { LOOK.top = v; saveLook(); wrAnim('dress'); applyDress(wasAw ? lastReg() : dressIdx); }
@@ -3172,7 +3177,7 @@ const EN = [
   ['Тулуп', 'Toe loop'], ['Сальхов', 'Salchow'], ['Рітбергер', 'Loop'], ['Флип', 'Flip'], ['Лутц', 'Lutz'], ['Аксель', 'Axel'], ['Гран-жете', 'Grand jeté'], ['Арабеск', 'Arabesque'], ['Стрибок', 'Jump'],
   ['Виступ на катку', 'Rink performance'], ['Каток світиться — глядачі чекають!', 'The rink is lit — the crowd is waiting!'], ['30 секунд · стрибки, обертання, комбо', '30 seconds · jumps, spins, combos'], ['Кожні 12 очок =', 'Every 12 points ='], ['для ремонту міста', 'for city repairs'],
   ['Обережно: після 3 стрибків поспіль фігуристка втомлюється', 'Careful: after 3 jumps in a row the skater gets tired'], ['Повернення до міста через', 'Back to the city in'], ['До міста', 'To the city'],
-  ['крути фігуристку пальцем', 'spin the skater with your finger'], ['Нагороди', 'Awards'], ['Ковзани', 'Skates'], ['Одяг', 'Clothes'], ['Зачіска', 'Hairstyle'], ['Готово', 'Done'],
+  ['крути фігуристку пальцем', 'spin the skater with your finger'], ['Нагороди', 'Awards'], ['Ковзани', 'Skates'], ['Одяг', 'Clothes'], ['Зачіска', 'Hairstyle'], ['Колір волосся', 'Hair colour'], ['Брюнетка', 'Brunette'], ['Шатенка', 'Brown'], ['Блондинка', 'Blonde'], ['Руда', 'Red'], ['Готово', 'Done'],
   ['зараз нагорода — обери колір, щоб зняти', 'award on — pick a colour to take it off'], ['Спідничка', 'Skirt'], ['Топ', 'Top'],
   ['Звичайний — сьогодні', 'Normal — today'], ['Челендж — сьогодні', 'Challenge — today'], ['Ще ніхто не грав', 'Nobody has played yet'], ['🎓 Туторіал', '🎓 Tutorial'], ['Звичайний', 'Normal'], ['Челендж', 'Challenge'],
   ['Відкривається кодом', 'Unlocked with a code'], ['✖ Ні', '✖ Nope'], ['Код', 'Code'],
