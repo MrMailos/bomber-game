@@ -65,6 +65,13 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 .coR{display:flex;flex-wrap:wrap;gap:8px}.coR button{flex:1 1 auto;min-height:46px;padding:8px 12px;border:0;border-radius:10px;font:800 16px "Segoe UI",Arial,sans-serif;background:#7ad0ff;color:#0a1c33;cursor:pointer}.coR button.no{background:#3b2a63;color:#fff}.coR button.go{background:#ffd24a;color:#2a1a00}
 .coI{display:flex;align-items:center;gap:12px;margin:2px 0 8px}.coI .j{position:relative;width:54px;height:54px;border-radius:50%;border:2px solid #ffbeff;background:rgba(255,255,255,.08);flex:none}.coI .j i{position:absolute;left:16px;top:16px;width:22px;height:22px;border-radius:50%;background:#ffa0e6}.coI .k{width:44px;height:44px;border-radius:50%;border:2px solid #ffbeff;display:flex;align-items:center;justify-content:center;font-size:22px;opacity:.45;flex:none}.coI .k.on{opacity:1;background:#ff6fcf;box-shadow:0 0 14px #ff6fcf}.coI small{font-size:13px;color:#cfc3ea}
 #coach.ask{top:calc(env(safe-area-inset-top) + 64px);bottom:auto}#coIn{width:100%;box-sizing:border-box;font-size:20px;padding:10px 12px;margin:0 0 10px;border-radius:10px;border:2px solid #7ad0ff;background:#120b22;color:#fff}
+#mad{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#mad div{position:absolute;max-width:62vw;text-align:center;font:900 30px Georgia,"Times New Roman",serif;color:#fff;-webkit-text-stroke:1px #1a0004;text-shadow:3px 0 0 #d00020,-3px 0 0 #000,0 0 14px #000,0 0 4px #000;opacity:0;animation:madIn var(--d) steps(1) forwards}
+@keyframes madIn{0%{opacity:0;transform:var(--r) translate(-50%,-50%)}4%{opacity:.9;transform:var(--r) translate(-48%,-52%)}9%{opacity:.5;transform:var(--r) translate(-53%,-49%)}14%{opacity:1;transform:var(--r) translate(-50%,-50%) scale(1.06)}30%{transform:var(--r) translate(-51%,-48%) scale(1.06)}44%{transform:var(--r) translate(-49%,-51%) scale(1.08)}58%{opacity:.95;transform:var(--r) translate(-52%,-50%) scale(1.08)}70%{opacity:.6;transform:var(--r) translate(-47%,-52%) scale(1.1)}76%{opacity:.9;transform:var(--r) translate(-50%,-49%) scale(1.12)}90%{opacity:.5}100%{opacity:0;transform:var(--r) translate(-50%,-50%) scale(1.14)}}
+#fin{position:fixed;inset:0;z-index:35;background:#000;opacity:0;display:flex;flex-direction:column;box-sizing:border-box;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 12px);font-family:Georgia,"Times New Roman",serif;color:#b9b2b2;text-align:center}
+#finG{flex:0 0 42%;min-height:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center}#finG canvas{animation:finPop .16s ease-out;transition:filter 2.5s,opacity 2.5s}#finG.off canvas{filter:grayscale(1) brightness(.55)}@keyframes finPop{0%{transform:scale(1.5);filter:brightness(3)}100%{transform:none;filter:none}}
+#finT{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;padding-top:8px}#finT p{margin:0 0 9px;font-size:16px;line-height:1.35;animation:finIn 1.1s ease-out}#finT p.n{font-size:23px;color:#e8e0e0}#finT p.q{font-size:19px;color:#a01020;margin-top:14px}#finT p.w{display:flex;align-items:center;gap:10px;text-align:left;font-size:14.5px}#finT p.w canvas{flex:none;width:28px;filter:grayscale(.7)}#finT b{color:#e8e0e0}@keyframes finIn{0%{opacity:0;transform:translateY(6px)}100%{opacity:1;transform:none}}
+#finT button{background:none;border:1px solid #5a5050;color:#b9b2b2;font:17px Georgia,serif;padding:11px 34px;margin:8px 0 4px;border-radius:4px;cursor:pointer;animation:finIn 1.5s}
+@media (orientation:landscape){#fin{flex-direction:row;gap:16px}#finG{flex:0 0 48%}}
 #aimZone{position:absolute;right:0;top:0;width:42%;height:100%;pointer-events:auto;display:none}#aimBase{position:absolute;right:16px;bottom:36px;width:150px;height:150px;border-radius:50%;box-sizing:border-box;background:rgba(255,0,40,.12);border:2px solid rgba(47,255,240,.6)}#aimKnob{position:absolute;left:48px;top:48px;width:50px;height:50px;border-radius:50%;background:rgba(47,255,240,.75)}
 .night #aimZone{display:block}.night #btnJump,.night #btnBoost{display:none}.night #joyBase{border-color:rgba(255,40,70,.7)}.night #joyKnob{background:rgba(255,40,70,.75)}
 .night::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 4px),radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.7) 100%)}
@@ -281,7 +288,7 @@ function mkSkater(o) {
   const sx = 0.25 * bw + 0.1;
   const armLM = mk(armL, -sx, 1.4), armRM = mk(armR, sx, 1.4);
   const sc = o.scale || 1; group.scale.setScalar(sc);
-  return { group, inner, body: bodyM, hips: hipsM, legL, legR, armL: armLM, armR: armRM, sc };
+  return { girl, group, inner, body: bodyM, hips: hipsM, legL, legR, armL: armLM, armR: armRM, sc };
 }
 const SKIN = [0xf1c7a0, 0xe0a97c, 0xc68642, 0x8d5524, 0xffdcb8];
 const HAIR = [0x2a1a10, 0x6b4423, 0xe6c068, 0xb5462a, 0x111111, 0xd8d8d8];
@@ -876,7 +883,7 @@ function updatePlayer(dt) {
   if (tmag > mag) { mag = Math.min(1, tmag); mx = -sy * touchMz + cy * touchMx; mz = -cy * touchMz - sy * touchMx; }
   const ml = Math.hypot(mx, mz); if (ml > 0.001) { mx /= ml; mz /= ml; } else mag = 0;
   const boost = !SH.on && !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
-  if (game.mode !== 'play') mag = 0;
+  if (game.mode !== 'play' || GUILT.fin) mag = 0;
   let speed = Math.hypot(P.vx, P.vz);
   if (FA.step(dt, tmag > kmag ? touchMx : ix, tmag > kmag ? touchMz : iz) || JC.step(dt, speed)) mag = 0;
   if (CO.cur) { const k = Math.exp(-5 * dt); P.vx *= k; P.vz *= k; mag = 0; EL.pose = null; BK.bk = BK.rv = 0; SP.n = 0; TZ.reset(); }
@@ -1724,7 +1731,7 @@ const SH = {
     document.body.classList.add('night'); clapHush(); flash(); addShake(0.8); tone(70, 1.1, 'sawtooth', 0.12, -35); tone(140, 0.5, 'square', 0.05, -90);
   },
   off() {
-    if (!this.on) return; this.on = false; this.scare = 0; for (const f of this.saved) f(); this.saved.length = 0; this.gun.removeFromParent(); this.release(); this.mouse = null;
+    if (!this.on) return; GUILT.reset(); this.on = false; this.scare = 0; for (const f of this.saved) f(); this.saved.length = 0; this.gun.removeFromParent(); this.release(); this.mouse = null;
     for (const s of skaters) this.heal(s); this.limbs.length = 0; this.wipe();
     this.ice.visible = this.drops.visible = this.bm.visible = this.line.visible = this.dot.visible = this.fl.visible = false; document.body.classList.remove('night');
   },
@@ -1769,16 +1776,16 @@ const SH = {
   fire() {
     const b = this.bul.find(q => !q.live), dx = this.ax, dz = this.az, x = P.x + dx * 0.4, z = P.z + dz * 0.4; if (!b) return;
     Object.assign(b, { live: true, x, z, dx, dz, left: this.wall(x, z, dx, dz) }); this.cd = 0.17; this.flashT = 0.06; this.scare = 6; P.vx -= dx * 0.2; P.vz -= dz * 0.2; addShake(0.14);
-    this.noise(0.17, 0.3, 3800); tone(170, 0.12, 'square', 0.07, -120);
+    const q = GUILT.vol; this.noise(0.17, 0.3 * q, 400 + 3400 * q * q); tone(170, 0.12, 'square', 0.07 * q, -120);
   },
   hit(s, dx, dz) {
     const m = s.m; s.hp = (s.hp ?? 2) - 1; this.gush(s.x, 1.3, s.z, dx, dz, 26, 9); for (let i = 0; i < 5; i++) { const d = rnd(0.4, 3.6), q = rnd(-0.35, 0.35); this.blot(s.x + dx * d - dz * q * d, s.z + dz * d + dx * q * d, rnd(0.6, 1.3) * (1.2 - d * 0.2), rnd(1, 2), Math.atan2(dx, dz)); }
-    this.noise(0.14, 0.32, 900); tone(120, 0.14, 'triangle', 0.12, -70);
+    this.noise(0.14, 0.32 * GUILT.vol, 900); tone(120, 0.14, 'triangle', 0.12 * GUILT.vol, -70);
     const left = ['armL', 'armR', 'legL', 'legR'].filter(k => m[k].visible);
     if (s.hp > 0) { this.tear(s, pick(['armL', 'armR'].filter(k => m[k].visible)), dx, dz); return; }
     s.dead = true; s.dt = 0; s.state = 'dead'; s.diz = false; s.vx = dx * rnd(5, 8); s.vz = dz * rnd(5, 8); s.face = Math.random() < 0.5; s.ang = Math.atan2(dx, dz); s.sp = rnd(-1.2, 1.2); s.px = s.x; s.pz = s.z; s.pw = 1; s.pose = 0; if (s.clS) s.clS.visible = false; if (s.glow) s.glow.material.opacity = 0;
     if (!s.cap && Math.random() < 0.35) this.tear(s, 'head', dx, dz); else this.tear(s, pick(left), dx, dz); if (Math.random() < 0.4) this.tear(s, pick(['legL', 'legR'].filter(k => m[k].visible)), dx, dz);
-    this.gush(s.x, 1, s.z, dx, dz, 26, 6); game.kicks++; addScore(50, s.x, s.z); addShake(0.3);
+    this.gush(s.x, 1, s.z, dx, dz, 26, 6); game.kicks++; addScore(50, s.x, s.z); addShake(0.3); GUILT.killed(s);
   },
   head(m) {                                                        // голову відокремлюємо від склеєного корпуса один раз
     if (m.hd) return m.hd; const g = m.body.geometry, a = g.attributes, out = [0, 1].map(() => ({ position: [], normal: [], color: [] }));
@@ -1804,7 +1811,7 @@ const SH = {
     const bx = s.x + Math.sin(s.ang) * 1.1 * e, bz = s.z + Math.cos(s.ang) * 1.1 * e; s.tr = s.tr || { x: bx, z: bz, wet: 1 }; s.tr.wet = 1; if (f > 0.6) this.drag(s.tr, bx, bz, 0.75, 9);
     if (s.dt > 0.7 && s.dt < 3.2 && Math.random() < dt * 9) this.blot(bx + rnd(-0.3, 0.3), bz + rnd(-0.3, 0.3), 0.9 + s.dt * 0.6);
     if (s.dt > 11 && Math.hypot(s.x - P.x, s.z - P.z) > 24) {      // тіло далеко за екраном — на лід виїжджає новий фігурист
-      for (let i = 0; i < 12; i++) { const S = s.s + rnd(0, 300); trackAt(S, s.R, _tp); if (Math.hypot(_tp.x - P.x, _tp.z - P.z) > 27) { this.heal(s); s.s = S; if (s.free) { s.x = _tp.x; s.z = _tp.z; s.tgt.x = s.x; s.tgt.z = s.z; } break; } }
+      for (let i = 0; i < 12; i++) { const S = s.s + rnd(0, 300); trackAt(S, s.R, _tp); if (Math.hypot(_tp.x - P.x, _tp.z - P.z) > 27) { GUILT.replace(s); s.s = S; if (s.free) { s.x = _tp.x; s.z = _tp.z; s.tgt.x = s.x; s.tgt.z = s.z; } break; } }
     }
   },
   update(dt, t) {
@@ -1815,8 +1822,8 @@ const SH = {
     for (const l of neonLights) l.intensity = 0.15 + 0.75 * f; for (const b of beams) b.m.material.opacity = 0.03 + 0.09 * f; for (const s of spots) s.material.opacity = 0.04 + 0.12 * f;
     // приціл
     if (this.mouse) { _pv.set(this.mouse.x / innerWidth * 2 - 1, 1 - this.mouse.y / innerHeight * 2, 0.5).unproject(camera).sub(camera.position); const k = (1.5 - camera.position.y) / _pv.y, dx = camera.position.x + _pv.x * k - P.x, dz = camera.position.z + _pv.z * k - P.z, d = Math.hypot(dx, dz); if (d > 0.5) { this.ax = dx / d; this.az = dz / d; } }
-    const live = this.aim = (this.stick || !!this.mouse) && game.mode === 'play' && P.state === 'ok', gx = P.x + this.ax * 0.4, gz = P.z + this.az * 0.4;
-    this.cd -= dt; if (live && this.cd <= 0) this.fire(); this.scare = Math.max(0, this.scare - dt);
+    const live = this.aim = !GUILT.fin && (this.stick || !!this.mouse) && game.mode === 'play' && P.state === 'ok', gx = P.x + this.ax * 0.4, gz = P.z + this.az * 0.4;
+    GUILT.step(dt); this.cd -= dt; if (live && this.cd <= 0) this.fire(); this.scare = Math.max(0, this.scare - dt);
     this.line.visible = this.dot.visible = live;
     if (live) { const w = Math.min(45, this.wall(gx, gz, this.ax, this.az)); this.target(gx, gz, this.ax, this.az, w, 0.8); const L = this.hitT; this.line.position.set(gx, 1.5, gz); this.line.rotation.y = Math.atan2(this.ax, this.az); this.line.scale.z = Math.max(0.1, L); this.dot.position.set(gx + this.ax * L, 1.5, gz + this.az * L); const k = Math.min(1, dt * 4.5) * 5; cam.tx += this.ax * k; cam.tz += this.az * k; }
     // поза з пістолетом
@@ -1843,6 +1850,72 @@ const SH = {
   }
 };
 const _so = new THREE.Object3D();
+// ================= Нічний режим: провина =================
+// 15 убитих — фрази; 50 або 30 секунд від першої фрази — темрява, табло з усіма вбитими й хто вони були. Тексти: «українською|англійською», {жін/чол}.
+const GUILT = {
+  AT: 15, END: 50, SEC: 30, list: [], mad: false, t: 0, next: 0, bag: [], fin: null, black: false, vol: 1,
+  SAY: ['Вбивця|Murderer', 'Що ти накоїв?|What have you done?', 'У них були сім’ї|They had families', 'Вони просто каталися|They were only skating', 'Зупинись|Stop', 'Ти чуєш їх?|Can you hear them?', 'Їх чекали вдома|Someone was waiting at home', 'Подивись на свої руки|Look at your hands', 'Навіщо?|Why?', 'Це не гра|This is not a game', 'Ти погана людина|You are a bad person', 'Вона кликала маму|She was calling for her mum'],
+  F: 'Олена|Olena,Марта|Marta,Ірина|Iryna,Софія|Sofiia,Наталя|Natalia,Юлія|Yuliia,Дарина|Daryna,Оксана|Oksana,Віра|Vira,Соломія|Solomiia,Тетяна|Tetiana,Галина|Halyna,Леся|Lesia,Ганна|Hanna,Катерина|Kateryna'.split(','),
+  M: 'Андрій|Andrii,Тарас|Taras,Олег|Oleh,Богдан|Bohdan,Ігор|Ihor,Микола|Mykola,Роман|Roman,Павло|Pavlo,Юрій|Yurii,Дмитро|Dmytro,Василь|Vasyl,Остап|Ostap,Сергій|Serhii,Назар|Nazar,Петро|Petro'.split(','),
+  FAM: [[2, 'Двоє дітей.|Two children.'], [3, 'Троє дітей.|Three children.'], [1, 'Донька, шість років.|A daughter, six years old.'], [1, 'Син щойно пішов до школи.|A son who has just started school.'], [1, 'Немовля, чотири місяці.|A baby, four months old.'], [2, 'Близнюки.|Twins.'], [0, 'Місяць тому одружи{лася/вся}.|Married a month ago.'], [0, 'Догляда{ла/в} хвору маму.|Cared for a sick mother.'], [0, 'Чекали на первістка.|Expecting a first child.'], [0, 'Вдома чекає старий пес.|An old dog is waiting at home.'], [0, 'Єдина опора для батьків.|The only support for ageing parents.']],
+  DREAM: ['Мрія{ла/в} побачити море.|Dreamed of seeing the sea.', 'Хоті{ла/в} відкрити пекарню.|Wanted to open a bakery.', 'Відклада{ла/в} на власний дім.|Was saving for a house.', 'Писа{ла/в} книжку, лишився один розділ.|Was writing a book, one chapter left.', 'Мрія{ла/в} стрибнути аксель.|Dreamed of landing an axel.', 'Вчи{ла/в} італійську для Рима.|Was learning Italian for Rome.', 'Хоті{ла/в} побачити північне сяйво.|Wanted to see the northern lights.', 'Мрія{ла/в} заспівати зі сцени.|Dreamed of singing on stage.', 'Збира{ла/в} гроші на операцію для брата.|Was raising money for a brother’s surgery.', 'Нарешті переста{ла/в} боятися льоду.|Had finally stopped fearing the ice.'],
+  PLAN: ['Обіця{ла/в} повернутися до вечері.|Promised to be back for dinner.', 'Ввечері ма{ла/в} подзвонити мамі.|Was going to call mum tonight.', 'У понеділок був би перший день на новій роботі.|Monday would have been the first day at a new job.', 'Подарунок на річницю так і лежить у шафі.|The anniversary present is still in the wardrobe.', 'Навесні збира{лася/вся} в Карпати.|Was going to the Carpathians in spring.', 'Квитки в театр на суботу лишились на столі.|Theatre tickets for Saturday are still on the table.', 'Телефон досі дзвонить.|The phone is still ringing.', 'На плиті холоне суп.|The soup is getting cold on the stove.', 'Завтра був би день народження.|Tomorrow would have been a birthday.'],
+  ASK: ['Ти пам’ятаєш хоч одне обличчя?|Do you remember a single face?', 'Комусь доведеться їм подзвонити.|Someone will have to call them.', 'Лід завтра заллють. Їх уже не буде.|The ice will be resurfaced tomorrow. They will be gone.', 'Тобі сподобалось?|Did you enjoy it?'],
+  tr(q, girl) { return q.split('|')[LANG === 'en' ? 1 : 0].replace(/\{(.*?)\/(.*?)\}/g, girl ? '$1' : '$2'); },
+  num(n, a, b, c) { const d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d > 1 && d < 5 && (h < 12 || h > 14) ? b : c); },
+  killed(s) {
+    if (this.fin) return; const w = s.m.girl, f = pick(this.FAM); s.rec = { s, w, cv: null, name: pick(w ? this.F : this.M), age: rndi(23, 46), kids: f[0], fam: f[1], dream: pick(this.DREAM), plan: pick(this.PLAN) }; this.list.push(s.rec);
+    if (!this.mad && this.list.length >= this.AT) { this.mad = true; this.t = 0; this.next = 0.3; }
+  },
+  replace(s) {                                                     // на лід виходить нова людина, а не та сама
+    if (s.rec) this.photo(s.rec); else SH.heal(s); s.rec = null; if (s.cap) return;
+    const o = s.m, m = randomSkater(false); scene.remove(o.group); for (const g of [o.body.geometry, o.hd && o.hd.head, o.hd && o.hd.rest, o.hips && o.hips.geometry, o.legL.geometry, o.legR.geometry, o.armL.geometry, o.armR.geometry]) if (g) g.dispose();
+    s.m = m; s.clS = s.snowMat = s.snowMeshes = null; s.snow = 0; scene.add(m.group);
+  },
+  photo(q) {                                                       // портрет цілої людини на прозорому тлі
+    if (q.cv) return q.cv; const W = 88, H = 160, s = q.s, m = s.m; SH.heal(s);
+    if (!this.ps) { const p = this.ps = new THREE.Scene(); p.overrideMaterial = new THREE.MeshLambertMaterial({ vertexColors: true }); p.add(new THREE.HemisphereLight(0xffffff, 0x8a8a9a, 2.4)); const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(2, 3, 4); p.add(l); this.pc = new THREE.OrthographicCamera(-0.68, 0.68, 2.42, -0.05, 0.1, 20); this.pc.position.set(0, 0, 8); this.prt = new THREE.WebGLRenderTarget(W, H); this.buf = new Uint8Array(W * H * 4); this.lut = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 * Math.pow(i / 255, 1 / 2.2))); }
+    if (s.glow) s.glow.visible = false; const vis = m.group.visible; m.group.visible = true; m.group.position.set(0, 0, 0); m.group.rotation.set(0, rnd(-0.45, 0.45), 0); m.armL.rotation.z = -0.16; m.armR.rotation.z = 0.16; this.ps.add(m.group);
+    const c = new THREE.Color(), a = renderer.getClearAlpha(); renderer.getClearColor(c); renderer.setRenderTarget(this.prt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(this.ps, this.pc); renderer.readRenderTargetPixels(this.prt, 0, 0, W, H, this.buf); renderer.setRenderTarget(null); renderer.setClearColor(c, a);
+    scene.add(m.group); m.group.visible = vis; if (s.glow) s.glow.visible = true;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), d = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((H - 1 - y) * W + x) * 4, j = (y * W + x) * 4; for (let k = 0; k < 3; k++) d.data[j + k] = this.lut[this.buf[i + k]]; d.data[j + 3] = this.buf[i + 3]; } g.putImageData(d, 0, 0);
+    return q.cv = cv;
+  },
+  say() {
+    if (!this.bag.length) this.bag = [...this.SAY].sort(() => Math.random() - 0.5); const e = document.createElement('div'), d = rnd(1.1, 2.2); e.textContent = this.tr(this.bag.pop());
+    e.style.cssText = `left:${rnd(30, 70)}%;top:${rnd(17, 72)}%;font-size:${rnd(24, 46).toFixed(0)}px;--d:${d.toFixed(2)}s;--r:rotate(${rnd(-14, 14).toFixed(1)}deg)`; this.box().append(e); setTimeout(() => e.remove(), d * 1000);
+    SH.noise(0.4, 0.07, 1500); tone(rnd(52, 70), 0.7, 'sawtooth', 0.045, -14);
+  },
+  box() { if (!this.el) { this.el = document.createElement('div'); this.el.id = 'mad'; document.body.append(this.el); } return this.el; },
+  step(dt) {
+    if (this.fin) { this.finale(dt); return; } if (!this.mad) return;
+    this.t += dt; const k = clamp(Math.max(this.t / this.SEC, (this.list.length - this.AT) / (this.END - this.AT)), 0, 1); this.vol = 1 - 0.8 * k;
+    if ((this.next -= dt) <= 0) { this.say(); this.next = rnd(0.7, 1.1) * (1.7 - 1.3 * k); }
+    if (k >= 1) {
+      SH.release(); SH.mouse = null; const el = document.createElement('div'); el.id = 'fin'; el.innerHTML = '<div id="finG"></div><div id="finT"></div>'; document.body.append(el); void el.offsetWidth; el.style.transition = 'opacity 1.7s'; el.style.opacity = 1;
+      this.fin = { el, t: 0, i: 0, wait: 2.4, q: null }; tone(48, 1.8, 'sine', 0.1, -16);
+    }
+  },
+  finale(dt) {
+    const F = this.fin, n = this.list.length; F.t += dt; if (F.t > 1.8 && !this.black) { this.black = true; this.box().textContent = ''; }
+    if ((F.wait -= dt) > 0) return; const G = $('finG'), T = $('finT');
+    if (F.i < n) {                                                 // тик-тик-тик — по одному зліва направо
+      if (!F.w) { const W = G.clientWidth, H = G.clientHeight; let w = 64; while (w > 14 && Math.floor(W / w) * Math.floor(H / (w * 160 / 88)) < n) w--; F.w = w; }
+      const c = this.photo(this.list[F.i++]); c.style.width = F.w + 'px'; c.style.height = F.w * 160 / 88 + 'px'; G.append(c); SH.noise(0.04, 0.35, 5000); tone(1500, 0.025, 'square', 0.05); F.wait = F.i < n ? clamp(8 / n, 0.12, 0.3) : 1.5; return;
+    }
+    if (!F.q) {
+      G.classList.add('off'); const kids = this.list.reduce((a, q) => a + q.kids, 0), en = LANG === 'en', L = F.q = [];
+      L.push(['n', en ? `There were ${n} of them.` : `Їх було ${n}.`]); if (kids) L.push(['', en ? `${kids} ${kids === 1 ? 'child' : 'children'} will wait by the door tonight.` : this.num(kids, 'дитина чекатиме', 'дитини чекатимуть', 'дітей чекатимуть') + ' сьогодні біля дверей.']);
+      const used = new Set(); for (const q of [...this.list].sort(() => Math.random() - 0.5)) { if (used.size >= (innerWidth > innerHeight ? 12 : 16)) break; if (used.has(q.dream) || used.has(q.plan) || used.has(q.fam) || used.has(q.name)) continue; for (const k of ['dream', 'plan', 'fam', 'name']) used.add(q[k]); L.push(['w', q]); }
+      L.push(['q', this.tr(pick(this.ASK))]); L.push(['b']);
+    }
+    const x = F.q.shift(); if (!x) { F.wait = 1e9; return; } let e;
+    if (x[0] === 'b') { e = document.createElement('button'); e.textContent = this.tr('Далі|Continue'); e.addEventListener('click', () => startRound()); }
+    else { e = document.createElement('p'); e.className = x[0]; if (x[0] === 'w') { const q = x[1], c = document.createElement('canvas'), b = document.createElement('b'), sp = document.createElement('span'); c.width = 88; c.height = 160; c.getContext('2d').drawImage(q.cv, 0, 0); b.textContent = this.tr(q.name) + ', ' + q.age + '. '; sp.append(b, [q.fam, q.dream, q.plan].map(t => this.tr(t, q.w)).join(' ')); e.append(c, sp); } else e.textContent = x[1]; }
+    T.append(e); T.scrollTop = T.scrollHeight; if (x[0] !== 'b') tone(x[0] === 'q' ? 41 : 62, 1.4, 'sine', 0.07, -8); F.wait = x[0] === 'w' ? 2.6 : 1.8;
+  },
+  reset() { this.list.length = 0; this.mad = this.black = false; this.t = 0; this.vol = 1; if (this.fin) { this.fin.el.remove(); this.fin = null; } if (this.el) this.el.textContent = ''; for (const s of skaters) s.rec = null; }
+};
 { // правий джойстик; на комп'ютері — затиснута ліва кнопка миші
   const z = document.createElement('div'); z.id = 'aimZone'; z.innerHTML = '<div id="aimBase"><div id="aimKnob"></div></div>'; $('touchui').append(z); const base = $('aimBase'), knob = $('aimKnob'); let id = null, cx = 0, cy = 0;
   const mv = t => { const dx = t.clientX - cx, dy = t.clientY - cy, d = Math.hypot(dx, dy), k = Math.min(1, 60 / (d || 1)); knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; SH.stick = d > 14; if (SH.stick) { const x = dx / d, y = -dy / d, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); SH.ax = -s * y + c * x; SH.az = -c * y - s * x; } };
@@ -1886,7 +1959,7 @@ function frame(now) {
   SH.update(dt, time);
   updateHud(dt);
   updateCamera(dt, time); updateTasks(dt0);
-  renderer.render(scene, camera);
+  if (!GUILT.black) renderer.render(scene, camera);
 }
 
 // ================= Сенсорне керування =================
@@ -1937,7 +2010,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { SH, FA, TZ, SP, JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { SH, GUILT, FA, TZ, SP, JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
