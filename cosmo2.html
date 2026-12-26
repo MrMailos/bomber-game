@@ -512,6 +512,7 @@ function applyDress(i) {
   for (const s of stars) player.group.add(s);
 }
 applyDress(dressIdx);
+if (wantGold || wantFire) try { localStorage.setItem('cosmo_dress', wantGold ? GOLD : FIRE); } catch (e) { }   // вибір нагородного плаття живе, поки йде перевірка рекорду
 for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat); s.visible = false; player.group.add(s); stars.push(s); }
 const P = { x: 0, z: 0, vx: 0, vz: 0, hd: 0, state: 'ok', t: 0, inv: 0, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, jumpDur: 0.85, jumpRot: 1, jumpName: '', cd: 0, walk: 0, idleT: 0, spin: 0, y: 0, pose: 0 };
 

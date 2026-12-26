@@ -64,6 +64,10 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 #coach ol{margin:0 0 6px;padding:0;list-style:none}#coach li{font-size:15px;line-height:1.3;padding:5px 9px;margin:3px 0;border-radius:8px;border:1px solid transparent;color:#cfc3ea}#coach li.on{background:rgba(255,210,74,.2);border-color:#ffd24a;color:#fff;font-weight:700}
 .coR{display:flex;flex-wrap:wrap;gap:8px}.coR button{flex:1 1 auto;min-height:46px;padding:8px 12px;border:0;border-radius:10px;font:800 16px "Segoe UI",Arial,sans-serif;background:#7ad0ff;color:#0a1c33;cursor:pointer}.coR button.no{background:#3b2a63;color:#fff}.coR button.go{background:#ffd24a;color:#2a1a00}
 .coI{display:flex;align-items:center;gap:12px;margin:2px 0 8px}.coI .j{position:relative;width:54px;height:54px;border-radius:50%;border:2px solid #ffbeff;background:rgba(255,255,255,.08);flex:none}.coI .j i{position:absolute;left:16px;top:16px;width:22px;height:22px;border-radius:50%;background:#ffa0e6}.coI .k{width:44px;height:44px;border-radius:50%;border:2px solid #ffbeff;display:flex;align-items:center;justify-content:center;font-size:22px;opacity:.45;flex:none}.coI .k.on{opacity:1;background:#ff6fcf;box-shadow:0 0 14px #ff6fcf}.coI small{font-size:13px;color:#cfc3ea}
+#coach.ask{top:calc(env(safe-area-inset-top) + 64px);bottom:auto}#coIn{width:100%;box-sizing:border-box;font-size:20px;padding:10px 12px;margin:0 0 10px;border-radius:10px;border:2px solid #7ad0ff;background:#120b22;color:#fff}
+#aimZone{position:absolute;right:0;top:0;width:42%;height:100%;pointer-events:auto;display:none}#aimBase{position:absolute;right:16px;bottom:36px;width:150px;height:150px;border-radius:50%;box-sizing:border-box;background:rgba(255,0,40,.12);border:2px solid rgba(47,255,240,.6)}#aimKnob{position:absolute;left:48px;top:48px;width:50px;height:50px;border-radius:50%;background:rgba(47,255,240,.75)}
+.night #aimZone{display:block}.night #btnJump,.night #btnBoost{display:none}.night #joyBase{border-color:rgba(255,40,70,.7)}.night #joyKnob{background:rgba(255,40,70,.75)}
+.night::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 4px),radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.7) 100%)}
 @media (max-height:500px) and (orientation:landscape){#coach{left:auto;right:10px;bottom:8px;transform:none;width:min(48vw,430px);max-height:calc(100vh - 16px);padding:9px 11px}#coach li{font-size:13.5px;padding:3px 8px;margin:1px 0}.coI{margin:0 0 5px}.coR button{min-height:44px;font-size:14px;padding:6px 9px}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -511,7 +515,8 @@ function wearLook(i, look) {
   if (old) { player.group.position.copy(old.group.position); player.group.rotation.copy(old.group.rotation); scene.remove(old.group); }
   for (const s of stars) player.group.add(s);
 }
-applyDress(dressIdx);
+wearLook(dressIdx, LOOK);
+if (wantGold || wantFire) try { localStorage.setItem('cosmo_dress', wantGold ? GOLD : FIRE); } catch (e) { }   // вибір нагородного плаття живе, поки йде перевірка рекорду
 for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat); s.visible = false; player.group.add(s); stars.push(s); }
 const P = { x: 0, z: 0, vx: 0, vz: 0, hd: 0, state: 'ok', t: 0, inv: 0, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, jumpDur: 0.85, jumpRot: 1, jumpName: '', cd: 0, walk: 0, idleT: 0, spin: 0, y: 0, pose: 0 };
 
@@ -765,7 +770,7 @@ function fwBurst() {
   tone(180, 0.3, 'triangle', 0.07, -120); tone(1500, 0.25, 'sine', 0.025, -700, 0.05);
 }
 function updateTasks(dt) {
-  const on = game.free && game.mode === 'play', panel = on && !game.road && !CO.cur; if (panel !== TK.panel) { TK.panel = panel; tasksRender(); }
+  const on = game.free && game.mode === 'play', panel = on && !game.road && !CO.cur && !SH.on; if (panel !== TK.panel) { TK.panel = panel; tasksRender(); }
   if (TK.ot > 0) { TK.ot -= dt; if (TK.ot <= 0) tasksPop(0); }   // на дорозі пригод панель не заважає
   if (on !== TK.shown) { TK.shown = on; if (!on) taskMsgEl.style.opacity = 0; }
   if (!on) { FW.left = 0; FW.m.visible = false; FW.life.fill(0); return; }
@@ -785,6 +790,7 @@ function updateTasks(dt) {
 // ================= Правила раунду =================
 const JUMPS = [['Тулуп', 1, 25], ['Сальхов', 1, 25], ['Рітбергер', 2, 50], ['Флип', 2, 50], ['Лутц', 2, 55], ['Аксель', 2, 70]];
 function startRound() {
+  SH.off();
   overlayEl.style.display = 'none'; { const hb = $('btnHome'); if (hb) hb.style.display = 'block'; }
   Object.assign(game, { mode: 'play', time: game.free ? 1e9 : (RUN ? 30 : 90), score: 0, combo: 0, comboT: 0, kicks: 0, falls: 0, jumps: 0, slow: 0, huntDone: false });
   Object.assign(P, { x: -12, z: 0, vx: 0, vz: 0, hd: Math.PI / 2, state: 'ok', t: 0, inv: 1, kickT: 0, jumpT: -1, scratchT: 0, hdAcc: 0, cd: 0, y: 0, pose: 0, spin: 0, fat: 0, fatRest: 0, tiredJump: false });
@@ -807,7 +813,7 @@ comboEl.style.cssText = 'position:fixed;left:0;right:0;top:13%;text-align:center
 document.body.appendChild(comboEl);
 function comboPop(n) { comboEl.textContent = 'КОМБО ×' + n + '!'; comboEl.style.opacity = 1; comboEl.style.transform = 'scale(1.12)'; setTimeout(() => comboEl.style.transform = 'scale(1)', 160); clearTimeout(comboPop.t); comboPop.t = setTimeout(() => comboEl.style.opacity = 0, 750); try { tone(520 + n * 80, 0.15, 'triangle', 0.06); } catch (e) { } }
 function doJump(z = -1) {                                         // z — зона шкали: 0–2 оберти 1–3, 3 — розкрилась, 4 — четверний
-  if (game.zone !== 'arena') { ringJump(); return; }
+  if (game.zone !== 'arena') { ringJump(); return; } if (SH.on) return;
   if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.cd > 0 || RD.tr || CO.cur || FA.on) return;
   if (EL.pose) EL.end(true);
   const fl = BK.bk > 0, bf = !fl && z < 1 && elOn() && EL.turnT > 0 && !(P.scratchT > 0), L = !fl && !bf && z >= 0 ? JC.Z[z] : null, j = fl ? ['Сальто назад', 0, 150] : bf ? ['Метелик', 1, 45] : L ? [L.w + ' ' + pick(JC.N), L.rot, L.pts] : pick(JUMPS); P.pop = z === 3 && !!L; BK.flip = fl; EL.bfly = bf; P.jumpH = fl ? 2 : bf ? 0.9 : L ? L.h : 1.5;
@@ -824,6 +830,7 @@ function fallPlayer(speed) {
   floatText('Ой!', P.x, P.z, '#ff8ad0');
 }
 function startScratch() {
+  if (SH.on) return;
   if (elOn()) { SP.start(); return; }
   P.scratchT = 1.3; P.hdAcc = 0; addScore(35, P.x, P.z, 'scratch spin!');
   sfx('land'); spray(P.x, P.z, 0, 0, 14, 3.5); addShake(0.1);
@@ -844,7 +851,7 @@ function updatePlayer(dt) {
   const tmag = Math.hypot(touchMx, touchMz);
   if (tmag > mag) { mag = Math.min(1, tmag); mx = -sy * touchMz + cy * touchMx; mz = -cy * touchMz - sy * touchMx; }
   const ml = Math.hypot(mx, mz); if (ml > 0.001) { mx /= ml; mz /= ml; } else mag = 0;
-  const boost = !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
+  const boost = !SH.on && !!(keys.ShiftLeft || keys.ShiftRight || touchBoost);
   if (game.mode !== 'play') mag = 0;
   let speed = Math.hypot(P.vx, P.vz);
   if (FA.step(dt, tmag > kmag ? touchMx : ix, tmag > kmag ? touchMz : iz) || JC.step(dt, speed)) mag = 0;
@@ -993,12 +1000,13 @@ function snowHit(s) { if (!s.snowMat) { s.snowMat = VMAT.clone(); s.snowMat.emis
   if (!(s.snow > 0)) for (const o of s.snowMeshes) o.material = s.snowMat; s.snow = 1; floatText('❄', s.x, s.z, '#e8f6ff', 0.9); if (s.cap) taskCap(s); }
 // засніжений їде на 35% повільніше; коли сніг обсипається, плавно розганяється
 const SNOW_SLOW = 0.35;
-function snowK(s) { return s.snow > 0 ? 1 - SNOW_SLOW * Math.min(1, s.snow * 3) : 1; }
+function snowK(s) { return SH.scare > 0 ? 1.5 : s.snow > 0 ? 1 - SNOW_SLOW * Math.min(1, s.snow * 3) : 1; }
 function snowTick(s, dt) { if (!(s.snow > 0)) return; s.snow -= dt / 3; if (Math.random() < dt * 8 * s.snow) spray(s.x, s.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), 1, 1.2, 0.5);
   if (s.snow <= 0) { s.snow = 0; for (const o of s.snowMeshes) o.material = VMAT; } else s.snowMat.emissive.setScalar(0.62 * Math.min(1, s.snow * 1.3)); }
 function updateSkaters(dt, t) {
   if (!updateSkaters.marked) { updateSkaters.marked = true; skaters.forEach((s, i) => { s.qoff = !s.hockey && !s.cap && (i % 10 === 2 || i % 10 === 5 || i % 10 === 8); }); }
   for (const s of skaters) {
+    if (s.dead) { SH.corpse(s, dt); continue; }
     snowTick(s, dt);
     if (s.hockey) { const off = game.free || game.quake; s.m.group.visible = !off; if (off) { s.x = 9999; s.z = 9999; continue; } }
     if (s.cap) { s.m.group.visible = game.free; if (!game.free) { s.x = 9999; s.z = 9999; continue; } }
@@ -1028,7 +1036,7 @@ function updateSkaters(dt, t) {
       if (d < (s.hockey ? 1.55 : 1.25) + (dr ? 0.6 : 0)) {
         const along = (dx * s.tx + dz * s.tz) / (d || 1);          // 0 = збоку, ±1 = спереду/ззаду
         const towards = psp > 0.1 ? -(P.vx * dx + P.vz * dz) / (psp * (d || 1)) : 0;   // їде в бік фігуриста
-        if ((dr ? (psp > 3 && towards > -0.2) : (Math.abs(along) < 0.6 && psp > 3 && towards > 0.2))) {
+        if (!SH.on && (dr ? (psp > 3 && towards > -0.2) : (Math.abs(along) < 0.6 && psp > 3 && towards > 0.2))) {
           s.state = 'fall'; s.t = 0; s.slide = s.v * 0.8;
           P.kickT = 0.4; game.kicks++;
           addScore(s.hockey ? 40 : 15, s.x, s.z, dr ? 'Підсічка!' : (s.hockey ? 'Хокеїст!' : ''));
@@ -1114,7 +1122,7 @@ function updatePlayerModel(dt, t) {
 
 // Елементи (стрибки на 1–4 оберти, сальто, метелик, ластівка, кораблик, обертання) працюють у вільному катанні та в «Звичайному».
 // Челендж, «Виступ на катку» й спільна арена лишаються зі старими стрибками.
-const elOn = () => !game.road && (game.free || !(game.quake || game.mp || RUN));
+const elOn = () => !game.road && !SH.on && (game.free || !(game.quake || game.mp || RUN));
 
 // ================= Сальто назад =================
 // На ходу різко смикни джойстик назад і відпусти — їде спиною вперед; ⤴ у цей час — сальто.
@@ -1172,7 +1180,7 @@ const EL = {
   pose: null, bfly: false, turnT: 0, pt: 0, sum: 0, b: 0, bv: 0, nz: 0, nzT: 0, raw0: 0, k0: 0, tapAt: -1e9, held: false, cd: 0, av: 0, named: false,
   kx() { return (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); },
   down() {
-    if (FA.tap()) return; this.held = true; const now = performance.now(), dbl = now - this.tapAt < 330; this.tapAt = dbl ? -1e9 : now;
+    if (SH.tap() || FA.tap()) return; this.held = true; const now = performance.now(), dbl = now - this.tapAt < 330; this.tapAt = dbl ? -1e9 : now;
     if (!dbl || !elOn() || game.zone !== 'arena' || CO.cur || game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || P.scratchT > 0 || TZ.on || this.pose || this.cd > 0) return; JC.t = -1;
     if (Math.hypot(P.vx, P.vz) < 3.5) { floatText('Спершу розженись!', P.x, P.z, '#7ad0ff'); return; }
     if (BK.bk > 0) BK.face();
@@ -1415,36 +1423,47 @@ const CO_EL = {
   flip: { n: '🤸 Сальто назад', T: 5, st: ['Розженись і відпусти ⚡', 'Різко смикни джойстик назад і одразу відпусти', 'Їдеш спиною вперед — тисни ⤴', 'Сальто! Усі плещуть'], at: [0, 1.5, 2.1, 2.9] },
   bfly: { n: '🦋 Метелик', T: 4, st: ['Розженись', 'Різко поверни джойстик убік', 'Одразу коротко натисни ⤴'], at: [0, 1.5, 2] }
 };
-const CO = { cur: null, w: 0, ui: '', el: null, t: 0, home: false, step: -1, learn: null, zo: 2, list: [] };
+const CO = { cur: null, w: 0, ui: '', el: null, t: 0, home: false, step: -1, learn: null, zo: 2, Z: -21, list: [] };   // Z — де стоять: біля верхнього бортика
 const coEl = document.createElement('div'); coEl.id = 'coach'; document.body.append(coEl);
 function coBuild() {
   const mk = (x, name, els, o, sub) => { const m = mkSkater(Object.assign({ kind: 'player', skin: 0xf6d0b0, scale: 1.2, shorts: true, sleeve: true, boot: 0xf6f2ea, blade: 0xc8d0da, accent: 0xffd24a, belt: 0xffd24a, glove: 0xf6d0b0 }, o)); scene.add(m.group);
     const sg = mkSign('🎓 ' + name, sub, 4.6, 1.44); sg.position.set(x, 4, 0); sg.renderOrder = 7; scene.add(sg);
     const sh = new THREE.Mesh(new THREE.CircleGeometry(0.75, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x101830, transparent: true, opacity: 0.3, depthWrite: false })); sh.position.y = 0.05; scene.add(sh);
-    CO.list.push({ m, sg, sh, hx: x, x, z: 0, y: 0, hd: 0, s: Math.sign(x), v: 0, walk: 0, spin: 0, ph: x, name, els, pw: newPose(), away: true }); };
-  mk(-6, 'Анжелічічка', ['spiral', 'boat', 'twz'], { hair: 0x0e0e14, hs: 1, shirt: 0x1aa7b8, skirt: 0x14324a, pants: 0x14324a, legC: 0x14324a }, 'ластівка · кораблик · твізл');
-  mk(6, 'Макс', ['flip', 'bfly'], { hair: 0x2a1c14, hs: -1, shirt: 0xe8652a, skirt: 0x22222c, pants: 0x22222c, legC: 0x22222c }, 'сальто · метелик');
+    CO.list.push({ m, sg, sh, hx: x, x, z: CO.Z, y: 0, hd: 0, s: Math.sign(x), v: 0, walk: 0, spin: 0, ph: x, name, els, pw: newPose(), away: true }); };
+  mk(-5, 'Анжелічічка', ['spiral', 'boat', 'twz'], { hair: 0x0e0e14, hs: 1, shirt: 0x1aa7b8, skirt: 0x14324a, pants: 0x14324a, legC: 0x14324a }, 'ластівка · кораблик · твізл');
+  mk(5, 'Макс', ['flip', 'bfly'], { hair: 0x2a1c14, hs: -1, shirt: 0xe8652a, skirt: 0x22222c, pants: 0x22222c, legC: 0x22222c }, 'сальто · метелик');
 }
 const coSay = { 'Анжелічічка': 'Привіт! Я Анжелічічка. Можу навчити тебе ластівки, кораблика й твізла. Хочеш?', 'Макс': 'Привіт! Я Макс. Можу навчити тебе сальто й метелика. Хочеш?' };
-function coHtml(h) { coEl.innerHTML = h; coEl.style.display = 'block'; coEl.scrollTop = 0; coEl.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; tone(660, 0.08, 'triangle', 0.05); if (a === 'no') coClose(); else if (a === 'list') coList(); else if (a === 'try') { const k = CO.el; coClose(); CO.learn = k; taskMsg('Твоя черга: ' + CO_EL[k].n, 2600); } else coPick(a); })); }
+function coHtml(h) { coEl.classList.remove('ask'); coEl.innerHTML = h; coEl.style.display = 'block'; coEl.scrollTop = 0; coEl.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { const a = b.dataset.a; tone(660, 0.08, 'triangle', 0.05); if (a === 'no') coClose(); else if (a === 'list') coList(); else if (a === 'ask') coAsk(); else if (a === 'say') coSaid(); else if (a === 'try') { const k = CO.el; coClose(); CO.learn = k; taskMsg('Твоя черга: ' + CO_EL[k].n, 2600); } else coPick(a); })); }
 function coOpen(c) { CO.cur = c; CO.el = null; CO.home = false; CO.learn = null; $('touchui').style.visibility = 'hidden'; $('joyZone').style.pointerEvents = 'none'; tone(784, 0.12, 'triangle', 0.06); tone(988, 0.14, 'triangle', 0.06, 0, 0.1);
-  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>${coSay[c.name]}</p><div class="coR"><button data-a="list">Так, навчи!</button><button class="no" data-a="no">Ні, дякую</button></div>`); }
+  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>${coSay[c.name]}</p><div class="coR"><button data-a="list">Так, навчи!</button>${coAskBtn(c)}<button class="no" data-a="no">Ні, дякую</button></div>`); }
+const coAskBtn = c => c.name === 'Анжелічічка' ? '<button data-a="ask">А що ти ще вмієш?</button>' : '';
+function coAsk() {
+  const c = CO.cur; if (!c) return; if (CO.el) CO.home = true; CO.el = null; CO.step = -1;
+  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p id="coQ">А чого б тобі хотілося?</p><input id="coIn" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="coR"><button class="go" data-a="say">Сказати</button><button class="no" data-a="list">⬅ Назад</button></div>`);
+  coEl.classList.add('ask'); const i = $('coIn'); i.addEventListener('keydown', ev => { if (ev.key === 'Enter') coSaid(); else if (ev.key === 'Escape') coClose(); }); i.focus();   // вікно згори, щоб клавіатура телефона його не закрила
+}
+function coSaid() {
+  const i = $('coIn'), w = i ? i.value.toLowerCase().replace(/[^a-zа-яіїєґ]/g, '') : ''; if (!w || !CO.cur) return;
+  if ((w === 'крови' || w === 'крові') && game.mode === 'play' && P.state === 'ok') { i.blur(); SH.start(); return; }
+  $('coQ').textContent = 'Такого я не вмію. Спробуй щось інше.'; i.value = ''; i.focus();
+}
 function coList() { const c = CO.cur; if (!c) return; if (CO.el) CO.home = true; CO.el = null; CO.step = -1;
-  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>Обирай, що вчимо. Я покажу!</p><div class="coR">${c.els.map(k => `<button data-a="${k}">${CO_EL[k].n}</button>`).join('')}<button class="no" data-a="no">✖ Закрити</button></div>`); }
-function coPick(k) { const c = CO.cur; if (!c) return; const E = CO_EL[k]; CO.el = k; CO.t = 0; CO.home = Math.hypot(c.x - c.hx, c.z) > 0.3; CO.step = -1; CO.zo = P.z > 0 ? -2.2 : 2.2;
+  coHtml(`<h2>🎓 Тренер ${c.name}</h2><p>Обирай, що вчимо. Я покажу!</p><div class="coR">${c.els.map(k => `<button data-a="${k}">${CO_EL[k].n}</button>`).join('')}${coAskBtn(c)}<button class="no" data-a="no">✖ Закрити</button></div>`); }
+function coPick(k) { const c = CO.cur; if (!c) return; const E = CO_EL[k]; CO.el = k; CO.t = 0; CO.home = Math.hypot(c.x - c.hx, c.z - CO.Z) > 0.3; CO.step = -1; CO.zo = P.z > CO.Z ? -2.2 : 2.2;
   coHtml(`<h2>${E.n}</h2><div class="coI"><div class="j"><i></i></div><div class="k" id="coKb">⚡</div><div class="k" id="coKj">⤴</div><small>Дивись, що натискає тренер</small></div><ol>${E.st.map((x, i) => `<li>${i + 1}. ${x}</li>`).join('')}</ol><div class="coR"><button class="go" data-a="try">⛸ Спробую!</button><button class="no" data-a="list">⬅ Інший</button></div>`);
   CO.li = [...coEl.querySelectorAll('li')]; CO.jk = coEl.querySelector('.j i'); CO.kb = $('coKb'); CO.kj = $('coKj'); }
 function coClose() { if (!CO.cur) return; CO.cur.away = false; CO.cur = null; CO.el = null; CO.home = false; coEl.style.display = 'none'; $('touchui').style.visibility = ''; $('joyZone').style.pointerEvents = ''; }
-function coReset() { coClose(); FA.reset(); FA.build(); TZ.reset(); JC.t = -1; SP.n = SP.cd = 0; BK.bk = BK.rv = 0; P.camelT = 0; P.pop = false; CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = 0; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
+function coReset() { coClose(); FA.reset(); FA.build(); TZ.reset(); JC.t = -1; SP.n = SP.cd = 0; BK.bk = BK.rv = 0; P.camelT = 0; P.pop = false; CO.learn = null; CO.w = 0; EL.pose = null; EL.turnT = 0; for (const c of CO.list) { c.x = c.hx; c.z = CO.Z; c.y = 0; c.hd = 0; c.v = 0; c.away = true; } }
 function coDone(k) { if (CO.learn !== k) return; CO.learn = null; taskMsg('✅ Вийшло! Молодець!', 2600); [784, 1046, 1318].forEach((f, i) => tone(f, 0.16, 'triangle', 0.06, 0, i * 0.09)); }
 const smooth = (a, b, t) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 function coHome(c, dt) {                                            // їде на своє місце; true — уже там
-  const dx = c.hx - c.x, dz = -c.z, d = Math.hypot(dx, dz); c.y = 0; if (d < 0.08) { c.x = c.hx; c.z = 0; c.v = 0; return true; }
+  const dx = c.hx - c.x, dz = CO.Z - c.z, d = Math.hypot(dx, dz); c.y = 0; if (d < 0.08) { c.x = c.hx; c.z = CO.Z; c.v = 0; return true; }
   c.v += (Math.min(6, 0.6 + d * 1.6) - c.v) * Math.min(1, dt * 4); const st = Math.min(d, c.v * dt); c.x += dx / d * st; c.z += dz / d * st; c.hd += wrapA(Math.atan2(dx, dz) - c.hd) * Math.min(1, dt * 7); return false;
 }
 function coDemo(c, dt) {                                            // показ: повертає [поза, частка стрибка]
   const k = CO.el, E = CO_EL[k], t = CO.t += dt, s = c.s, zo = CO.zo; let pose = null, q = 0, jx = 0, jy = 0, b = false, j = false;
-  const ox = c.x, oz = c.z; c.v = 4.6 * smooth(0, 1.4, t) * (1 - 0.6 * smooth(E.T - 0.7, E.T, t)); c.x += s * c.v * dt; c.z = zo * smooth(0, 1.3, t); c.y = 0; let face = 0;
+  const ox = c.x, oz = c.z; c.v = 4.6 * smooth(0, 1.4, t) * (1 - 0.6 * smooth(E.T - 0.7, E.T, t)); c.x += s * c.v * dt; c.z = CO.Z + zo * smooth(0, 1.3, t); c.y = 0; let face = 0;
   if (t < 1.4) jx = s;
   if (k === 'spiral' || k === 'boat') { if (k === 'boat') { c.z -= 2 * zo * smooth(1.2, 4.6, t); if (t > 1.1 && t < 1.9) { jx = s * 0.6; jy = -Math.sign(zo) * 0.8; } }
     b = (t > 1.5 && t < 1.62) || (t > 1.76 && t < 4.4); if (t > 1.76 && t < 4.4) pose = k; if (t > 2.2 && t < 4.4) { jx = Math.sin(t * 4) * 0.55; jy = 0; } }
@@ -1459,11 +1478,11 @@ function coDemo(c, dt) {                                            // пока�
   return [pose, q];
 }
 function updateCoaches(dt, t) {
-  const on = game.free && game.zone === 'arena' && !game.road; if (on && !CO.list.length) coBuild();
+  const on = game.free && game.zone === 'arena' && !game.road && !SH.on; if (on && !CO.list.length) coBuild();
   if (CO.cur && (!on || game.mode !== 'play' || P.state !== 'ok')) coClose();
   CO.w += ((CO.cur ? 1 : 0) - CO.w) * Math.min(1, dt * 5); if (!CO.cur && CO.w < 0.005) CO.w = 0;
   for (const c of CO.list) {
-    const m = c.m; m.group.visible = c.sg.visible = c.sh.visible = game.free && !game.road && game.mode !== 'menu'; if (!on) continue;
+    const m = c.m; m.group.visible = c.sg.visible = c.sh.visible = game.free && !game.road && !SH.on && game.mode !== 'menu'; if (!on) continue;
     let k = null, q = 0; c.face = 0; const demo = CO.cur === c && CO.el && !CO.home, dP = Math.hypot(P.x - c.x, P.z - c.z);
     if (demo) [k, q] = coDemo(c, dt); else { const at = coHome(c, dt); if (at) { if (CO.cur === c) CO.home = false; const w = dP < 9 ? Math.atan2(P.x - c.x, P.z - c.z) : 0; c.hd += wrapA(w - c.hd) * Math.min(1, dt * 4); } }
     const idle = !demo && c.v < 0.1; c.idle = (c.idle || 0) + ((idle ? 1 : 0) - (c.idle || 0)) * Math.min(1, dt * 6); c.walk += dt * (2 + c.v * 0.9);
@@ -1488,6 +1507,7 @@ const JC = {
     { w: 'Зрив', rot: 1.4, dur: 1.05, h: 1.9, pts: 0 }, { w: 'Четверний', rot: 4, dur: 1.38, h: 3.1, pts: 250 }],
   N: ['тулуп', 'сальхов', 'рітбергер', 'фліп', 'лутц'],
   press() {
+    if (SH.jump()) return;
     if (!elOn() || game.zone !== 'arena' || BK.bk > 0) { doJump(); return; }   // спиною вперед — одразу сальто
     if (game.mode !== 'play' || P.state !== 'ok' || P.jumpT >= 0 || CO.cur || this.t >= 0 || FA.on) return;
     if (EL.pose) EL.end(true); if (TZ.on) TZ.end(); this.t = 0; this.z = 0;
@@ -1596,7 +1616,7 @@ function updateSwagFog(dt, t) {
     if (s.state === 'ok') { s.diz = false; s.fogCd = 1.5; }
     dizzyStars(s, s.diz, t);
   }
-  if (!(dressIdx === SWAGA && game.free && game.mode === 'play' && game.zone === 'arena' && !game.road)) { if (SF.on) swagFogClear(); return; }
+  if (!(dressIdx === SWAGA && !SH.on && game.free && game.mode === 'play' && game.zone === 'arena' && !game.road)) { if (SF.on) swagFogClear(); return; }
   let step = Math.hypot(P.x - SF.lx, P.z - SF.lz);
   if (!SF.on || step > 4) { swagFogClear(); SF.on = true; SF.m.visible = true; SF.lx = P.x; SF.lz = P.z; step = 0; }
   if (P.state === 'ok' && step > 0.001) {
@@ -1622,6 +1642,191 @@ function updateSwagFog(dt, t) {
     s.state = 'fall'; s.t = 0; s.slide = s.v * 0.6; s.diz = true; s.dizT = 1.2; game.kicks++;
     addScore(SF.PTS, s.x, s.z, 'Туман!'); sfx('kick'); tone(700, 0.5, 'sine', 0.05, -450); spray(s.x, s.z, 0, 0, 8, 3);
   }
+}
+
+// ================= Нічний режим =================
+// Лід із кров'ю — окрема текстура, у яку відеокарта домальовує лише нові плями, тож скільки їх, на швидкість не впливає.
+const SH = {
+  on: false, seq: [], taps: 0, tapT: 0, ax: 0, az: 1, aim: false, stick: false, mouse: null, cd: 0, flashT: 0, scare: 0, saved: [], limbs: [], me: { x: 0, z: 0, wet: 0 }, dist: 30,
+  // --- комбінація: джойстик вгору-вниз двічі, тричі ⚡, потім ⤴ ---
+  joy(x, up) {
+    if (this.on || !game.free) return; const m = Math.hypot(x, up); if (m < 0.5) return;
+    if (Math.abs(x) > 2 * Math.abs(up)) { this.seq.length = 0; return; } if (Math.abs(up) < 1.5 * Math.abs(x)) return;
+    const d = up > 0 ? 1 : -1, q = this.seq; if (q.length && q[q.length - 1].d === d) return; q.push({ d, t: performance.now() }); if (q.length > 4) q.shift();
+  },
+  tap() {                                                          // true — режим іде, ⚡ не працює
+    if (this.on) return true; const n = performance.now(), q = this.seq;
+    if (this.taps > 0 && this.taps < 3 && n - this.tapT < 1500) { this.taps++; this.tapT = n; return false; }
+    this.taps = q.length === 4 && q[0].d === 1 && n - q[0].t < 6000 && n - q[3].t < 3000 ? 1 : 0; this.tapT = n; if (this.taps) q.length = 0; return false;
+  },
+  jump() {                                                         // true — стрибок з'їла комбінація
+    if (this.on) return true; const ok = this.taps === 3 && performance.now() - this.tapT < 2500; this.taps = 0;
+    if (!ok || !game.free || game.mode !== 'play' || game.zone !== 'arena' || game.road || CO.cur || FA.on || P.state !== 'ok') return false;
+    this.start(); return true;
+  },
+  build() {
+    if (this.rt) return;
+    this.rt = new THREE.WebGLRenderTarget(2048, 1078, { depthBuffer: false }); this.rs = new THREE.Scene(); this.rc = new THREE.OrthographicCamera(-HW, HW, HH, -HH, -1, 1);
+    const tex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return new THREE.CanvasTexture(c); }, dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TWO_PI); g.fill(); };
+    const splat = tex(128, 128, g => { g.fillStyle = '#fff'; dot(g, 64, 64, 24); for (let i = 0; i < 11; i++) { const a = i / 11 * TWO_PI + rnd(-0.2, 0.2), l = rnd(24, 52); for (let r = 14; r < l; r += 3) dot(g, 64 + Math.cos(a) * r, 64 + Math.sin(a) * r, rnd(3, 7) * (1.15 - r / 64)); dot(g, 64 + Math.cos(a) * l, 64 + Math.sin(a) * l, rnd(2, 6)); } });
+    const smear = tex(32, 64, g => { for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(255,255,255,${rnd(0.45, 1)})`; g.fillRect(3 + i * 3, 0, rnd(1.5, 3.4), 64); } });
+    this.st = [splat, smear].map(map => { const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: 0x9c0010, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, toneMapped: false }), 160); m.frustumCulled = false; m.count = 0; this.rs.add(m); return m; });
+    this.ice = new THREE.Mesh(ice.geometry, new THREE.MeshBasicMaterial({ map: this.rt.texture, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+    this.ice.rotation.x = -Math.PI / 2; this.ice.position.y = 0.025; scene.add(this.ice);
+    this.grid = new Uint8Array(190 * 100);
+    // краплі
+    const N = this.N = 420; this.pp = new Float32Array(N * 3).fill(-50); this.pv = new Float32Array(N * 3); this.pl = new Uint8Array(N); this.pc = 0;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pp, 3));
+    this.drops = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xb00014, size: 0.34, fog: false })); this.drops.frustumCulled = false; scene.add(this.drops);
+    // кулі, лінія прицілу, спалах, пістолет, зрізи
+    this.bul = Array.from({ length: 24 }, () => ({ live: false })); this.bm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.1, 1.3), new THREE.MeshBasicMaterial({ color: 0xff7a00, fog: false }), 24); this.bm.frustumCulled = false; this.bm.count = 0; scene.add(this.bm);
+    this.line = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.03, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0x0088c8, transparent: true, opacity: 0.9, depthWrite: false, fog: false })); this.line.frustumCulled = false; this.line.renderOrder = 6; scene.add(this.line);
+    this.dot = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 20).rotateX(-Math.PI / 2), this.line.material); this.dot.renderOrder = 6; scene.add(this.dot);
+    this.fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: 0xffd060, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); scene.add(this.fl);
+    this.gun = new THREE.Mesh(bake([B(0.12, 0.62, 0.15, 0, -0.92, 0.1, 0xe8e8f0), B(0.08, 0.12, 0.08, 0, -1.26, 0.1, 0x30303a), B(0.11, 0.17, 0.32, 0, -0.7, -0.06, 0x30303a)]), new THREE.MeshBasicMaterial({ vertexColors: true })); this.gun.frustumCulled = false;
+    this.cut = new THREE.BoxGeometry(0.17, 0.07, 0.17); this.cutM = new THREE.MeshBasicMaterial({ color: 0xb00018 });
+  },
+  tint(c, hex) { const o = c.getHex(); this.saved.push(() => c.setHex(o)); c.setHex(hex); },
+  num(o, k, v) { const w = o[k]; this.saved.push(() => { o[k] = w; }); o[k] = v; },
+  start() {
+    this.build(); coReset(); TZ.reset(); P.scratchT = P.camelT = 0; P.jumpT = -1; P.y = 0; P.fat = 0; touchBoost = false; this.on = true; this.cd = 0.3; this.t0 = time; this.aim = this.stick = false; this.scare = 0; Object.assign(this.me, { x: P.x, z: P.z, wet: 0 });
+    this.hemi = scene.children.find(o => o.isHemisphereLight);
+    for (const [c, h] of [[scene.background, 0], [scene.fog.color, 0], [this.hemi.color, 0xffffff], [this.hemi.groundColor, 0x500010], [sun.color, 0xffd8d8], [ice.material.emissive, 0xffffff], [floor.material.color, 0x140408], [neonStripMat.color, 0xff0030], [gateMat.color, 0xff0030], [padMat.color, 0x901020], [padMat.emissive, 0x300008], [padLight.color, 0xff2040], [padLight.emissive, 0x600010], [followSpot.color, 0xffffff]]) this.tint(c, h);
+    scene.traverse(o => { const q = o.material; if (!q || !q.color) return; if (q.emissive && q.color.getHex() === 0xeef2ff) { this.tint(q.color, 0x2a0810); this.tint(q.emissive, 0x300008); } else if (q.color.getHex() === 0x6a8fff) this.tint(q.color, 0xff1838); });   // доріжка за бортом
+    for (const l of neonLights) { this.tint(l.color, 0xff0a28); this.num(l, 'intensity', 1); }
+    for (const q of [...beams.map(b => b.m), ...spots, ...ringBeams.flatMap(b => [b.m, b.sp])]) { this.tint(q.material.color, 0xff0a28); this.num(q.material, 'opacity', q.material.opacity); }
+    this.num(this.hemi, 'intensity', 1); this.num(sun, 'intensity', 0.5); this.num(ice.material, 'emissiveIntensity', 1); this.num(scene.fog, 'near', 45); this.num(scene.fog, 'far', 110); this.num(cam, 'dist', Math.max(cam.dist, 32));
+    this.ice.visible = this.drops.visible = this.bm.visible = true; this.wipe(); player.armR.add(this.gun);
+    document.body.classList.add('night'); clapHush(); flash(); addShake(0.8); tone(70, 1.1, 'sawtooth', 0.12, -35); tone(140, 0.5, 'square', 0.05, -90);
+  },
+  off() {
+    if (!this.on) return; this.on = false; this.scare = 0; for (const f of this.saved) f(); this.saved.length = 0; this.gun.removeFromParent(); this.release(); this.mouse = null;
+    for (const s of skaters) this.heal(s); this.limbs.length = 0; this.wipe();
+    this.ice.visible = this.drops.visible = this.bm.visible = this.line.visible = this.dot.visible = this.fl.visible = false; document.body.classList.remove('night');
+  },
+  wipe() {
+    const c = new THREE.Color(); renderer.getClearColor(c); const a = renderer.getClearAlpha(); renderer.setRenderTarget(this.rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.setRenderTarget(null); renderer.setClearColor(c, a);
+    this.grid.fill(0); for (const m of this.st) m.count = 0; for (const b of this.bul) b.live = false; this.bm.count = 0; this.pl.fill(0); this.pp.fill(-50); this.drops.geometry.attributes.position.needsUpdate = true;
+  },
+  release() { this.stick = this.aim = false; const k = $('aimKnob'); if (k) k.style.transform = ''; },
+  // --- пляма: w — упоперек, l — уздовж напрямку a ---
+  stamp(kind, x, z, w, l, a) {
+    const m = this.st[kind]; if (m.count >= 160) return; _so.position.set(x, -z, 0); _so.rotation.set(0, 0, Math.PI + a); _so.scale.set(w, l, 1); _so.updateMatrix(); m.setMatrixAt(m.count++, _so.matrix); m.instanceMatrix.needsUpdate = true;
+  },
+  blot(x, z, w, l = w, a = rnd(0, 6.28)) {
+    this.stamp(0, x, z, w, l, a); const r = w * 0.28; if (r < 0.2) return;
+    for (let i = Math.floor((x - r + HW) * 2); i <= (x + r + HW) * 2; i++) for (let j = Math.floor((z - r + HH) * 2); j <= (z + r + HH) * 2; j++) if (i >= 0 && j >= 0 && i < 190 && j < 100) this.grid[j * 190 + i] = 1;
+  },
+  drag(o, x, z, w, len) {                                          // хто проїхав по крові — розмазує її за собою
+    const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz); if (d < 0.35) return; o.x = x; o.z = z; if (d > 3) return;
+    const i = Math.floor((x + HW) * 2), j = Math.floor((z + HH) * 2); if (i >= 0 && j >= 0 && i < 190 && j < 100 && this.grid[j * 190 + i]) o.wet = 1;
+    if (o.wet > 0.05) { this.stamp(1, x - dx / 2, z - dz / 2, w * (0.35 + 0.65 * o.wet), d * 1.15, Math.atan2(dx, dz)); o.wet -= d / len; }
+  },
+  gush(x, y, z, dx, dz, n, v = 7) {
+    for (let k = 0; k < n; k++) { const i = this.pc, j = i * 3, q = rnd(0.15, 1) * v; this.pc = (i + 1) % this.N; this.pp[j] = x; this.pp[j + 1] = y; this.pp[j + 2] = z; this.pv[j] = dx * q + rnd(-2, 2); this.pv[j + 1] = rnd(0.5, 5); this.pv[j + 2] = dz * q + rnd(-2, 2); this.pl[i] = 1; }
+  },
+  noise(d, v, f) {
+    if (muted) return; const a = ac(); if (!a) return;
+    if (!this.nb) { this.nb = a.createBuffer(1, 12000, 24000); const c = this.nb.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
+    const s = a.createBufferSource(), g = a.createGain(), q = a.createBiquadFilter(), t = a.currentTime; s.buffer = this.nb; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(q); q.connect(g); g.connect(a.destination); s.start(t, Math.random() * 0.2, d);
+  },
+  wall(x, z, dx, dz) {                                             // відстань до борту чи колони
+    let m = Math.min(dx ? ((dx > 0 ? HW : -HW) - x) / dx : 1e9, dz ? ((dz > 0 ? HH : -HH) - z) / dz : 1e9); const h = PILLAR / 2;
+    for (const [px, pz] of PILLARS) {
+      const ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9), a = (px - h - x) * ix, b = (px + h - x) * ix, c = (pz - h - z) * iz, d = (pz + h - z) * iz, n = Math.max(Math.min(a, b), Math.min(c, d)), f = Math.min(Math.max(a, b), Math.max(c, d));
+      if (f > Math.max(0, n) && n < m) m = Math.max(0, n);
+    }
+    return Math.max(0, m);
+  },
+  target(x, z, dx, dz, len, r) {                                   // найближчий живий на відрізку
+    let best = null, bt = len; for (const s of skaters) { if (s.dead || !s.m.group.visible) continue; const ox = s.x - x, oz = s.z - z, t = clamp(ox * dx + oz * dz, 0, len); if (t <= bt && Math.hypot(ox - dx * t, oz - dz * t) < r) { bt = t; best = s; } }
+    this.hitT = bt; return best;
+  },
+  fire() {
+    const b = this.bul.find(q => !q.live), dx = this.ax, dz = this.az, x = P.x + dx * 0.4, z = P.z + dz * 0.4; if (!b) return;
+    Object.assign(b, { live: true, x, z, dx, dz, left: this.wall(x, z, dx, dz) }); this.cd = 0.17; this.flashT = 0.06; this.scare = 6; P.vx -= dx * 0.2; P.vz -= dz * 0.2; addShake(0.14);
+    this.noise(0.17, 0.3, 3800); tone(170, 0.12, 'square', 0.07, -120);
+  },
+  hit(s, dx, dz) {
+    const m = s.m; s.hp = (s.hp ?? 2) - 1; this.gush(s.x, 1.3, s.z, dx, dz, 26, 9); for (let i = 0; i < 5; i++) { const d = rnd(0.4, 3.6), q = rnd(-0.35, 0.35); this.blot(s.x + dx * d - dz * q * d, s.z + dz * d + dx * q * d, rnd(0.6, 1.3) * (1.2 - d * 0.2), rnd(1, 2), Math.atan2(dx, dz)); }
+    this.noise(0.14, 0.32, 900); tone(120, 0.14, 'triangle', 0.12, -70);
+    const left = ['armL', 'armR', 'legL', 'legR'].filter(k => m[k].visible);
+    if (s.hp > 0) { this.tear(s, pick(['armL', 'armR'].filter(k => m[k].visible)), dx, dz); return; }
+    s.dead = true; s.dt = 0; s.state = 'dead'; s.diz = false; s.vx = dx * rnd(5, 8); s.vz = dz * rnd(5, 8); s.face = Math.random() < 0.5; s.ang = Math.atan2(dx, dz); s.sp = rnd(-1.2, 1.2); s.px = s.x; s.pz = s.z; s.pw = 1; s.pose = 0; if (s.clS) s.clS.visible = false; if (s.glow) s.glow.material.opacity = 0;
+    if (!s.cap && Math.random() < 0.35) this.tear(s, 'head', dx, dz); else this.tear(s, pick(left), dx, dz); if (Math.random() < 0.4) this.tear(s, pick(['legL', 'legR'].filter(k => m[k].visible)), dx, dz);
+    this.gush(s.x, 1, s.z, dx, dz, 26, 6); game.kicks++; addScore(50, s.x, s.z); addShake(0.3);
+  },
+  head(m) {                                                        // голову відокремлюємо від склеєного корпуса один раз
+    if (m.hd) return m.hd; const g = m.body.geometry, a = g.attributes, out = [0, 1].map(() => ({ position: [], normal: [], color: [] }));
+    for (let i = 0; i < a.position.count; i += 3) { const o = out[Math.min(a.position.getY(i), a.position.getY(i + 1), a.position.getY(i + 2)) > 1.44 ? 1 : 0]; for (const k in o) for (let j = i * 3; j < i * 3 + 9; j++) o[k].push(a[k].array[j]); }
+    const mk = (o, y) => { const q = new THREE.BufferGeometry(); for (const k in o) q.setAttribute(k, new THREE.Float32BufferAttribute(o[k], 3)); return q.translate(0, -y, 0); };
+    return m.hd = { full: g, rest: mk(out[0], 0), head: mk(out[1], 1.62) };
+  },
+  tear(s, k, dx, dz) {
+    if (!k) return; const m = s.m, hd = k === 'head', src = hd ? m.body : m[k]; let geo = src.geometry; const c = new THREE.Mesh(this.cut, this.cutM), e = new THREE.Mesh(geo, VMAT);
+    if (hd) { const h = this.head(m); m.body.geometry = h.rest; e.geometry = h.head; c.position.set(0, 1.45, 0); } else { src.visible = false; c.position.copy(src.position); }
+    m.inner.add(c); m.group.updateMatrixWorld(true); src.getWorldPosition(e.position); if (hd) e.position.y += 1.62 * m.sc; e.scale.setScalar(m.sc); e.frustumCulled = false; e.rotation.order = 'YXZ'; e.rotation.y = rnd(0, 6.28);
+    const c2 = new THREE.Mesh(this.cut, this.cutM); if (hd) c2.position.y = -0.19; e.add(c2); scene.add(e); (s.gore = s.gore || []).push(c, e);
+    this.limbs.push({ s, e, hd, vx: dx * rnd(3, 8) + rnd(-3, 3), vy: rnd(3.5, 7), vz: dz * rnd(3, 8) + rnd(-3, 3), w: rnd(-12, 12), air: true, still: false, o: { x: e.position.x, z: e.position.z, wet: 1 } });
+  },
+  heal(s) {
+    const m = s.m; if (s.gore) { for (const q of s.gore) q.removeFromParent(); s.gore = null; for (let i = this.limbs.length - 1; i >= 0; i--) if (this.limbs[i].s === s) this.limbs.splice(i, 1); } if (m.hd) m.body.geometry = m.hd.full;
+    for (const k of ['armL', 'armR', 'legL', 'legR']) { m[k].visible = true; m[k].rotation.set(0, 0, 0); } m.inner.rotation.set(0, 0, 0); m.group.rotation.set(0, 0, 0); s.hp = 2; s.tr = null; if (s.dead) { s.dead = false; s.state = 'ok'; s.t = 0; s.pose = 0; }
+  },
+  corpse(s, dt) {
+    const m = s.m, k = Math.exp(-1.7 * dt); s.dt += dt; s.vx *= k; s.vz *= k; s.sp *= k; s.x = clamp(s.x + s.vx * dt, -HW + 1, HW - 1); s.z = clamp(s.z + s.vz * dt, -HH + 1, HH - 1); if (nearPillar(s.x, s.z, 0.5)) { s.x -= s.vx * dt; s.z -= s.vz * dt; s.vx = s.vz = 0; } s.ang += s.sp * dt;
+    const f = Math.min(1, s.dt * 4.5), e = f * f, sg = s.face ? 1 : -1; m.group.position.set(s.x, 0.17 * e * m.sc, s.z); m.group.rotation.y = s.ang + (s.face ? 0 : Math.PI); m.inner.rotation.set(sg * e * Math.PI / 2, 0, 0); m.body.rotation.x = 0;
+    m.legL.rotation.set(0, 0, -0.3 * e); m.legR.rotation.set(0, 0, 0.42 * e); m.armL.rotation.set(0, 0, -1.9 * e); m.armR.rotation.set(0, 0, 1.3 * e);
+    const bx = s.x + Math.sin(s.ang) * 1.1 * e, bz = s.z + Math.cos(s.ang) * 1.1 * e; s.tr = s.tr || { x: bx, z: bz, wet: 1 }; s.tr.wet = 1; if (f > 0.6) this.drag(s.tr, bx, bz, 0.75, 9);
+    if (s.dt > 0.7 && s.dt < 3.2 && Math.random() < dt * 9) this.blot(bx + rnd(-0.3, 0.3), bz + rnd(-0.3, 0.3), 0.9 + s.dt * 0.6);
+    if (s.dt > 11 && Math.hypot(s.x - P.x, s.z - P.z) > 24) {      // тіло далеко за екраном — на лід виїжджає новий фігурист
+      for (let i = 0; i < 12; i++) { const S = s.s + rnd(0, 300); trackAt(S, s.R, _tp); if (Math.hypot(_tp.x - P.x, _tp.z - P.z) > 27) { this.heal(s); s.s = S; if (s.free) { s.x = _tp.x; s.z = _tp.z; s.tgt.x = s.x; s.tgt.z = s.z; } break; } }
+    }
+  },
+  update(dt, t) {
+    if (!this.on) { if (game.free) { const x = EL.kx(), y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); if (x || y) this.joy(x, y); } return; }
+    // світло: чорне ↔ червоне навколо, 1,6 спалаху за секунду; сам лід лишається світлим і лише рожевіє, щоб було видно кров
+    const u = (t - this.t0) * 1.6 % 1, f = u < 0.5 ? Math.min(1, u * 14) : Math.max(0, 1 - (u - 0.5) * 14);
+    ice.material.emissive.setRGB(0.2 + 0.1 * f, 0.19 - 0.06 * f, 0.22 - 0.07 * f); this.hemi.color.setRGB(0.8 + 0.2 * f, 0.76 - 0.42 * f, 0.84 - 0.44 * f); this.hemi.intensity = 0.7 + 0.35 * f; scene.background.setRGB(0.13 * f, 0, 0.012 * f); scene.fog.color.copy(scene.background); neonStripMat.color.setRGB(0.25 + 0.75 * f, 0, 0.03);
+    for (const l of neonLights) l.intensity = 0.15 + 0.75 * f; for (const b of beams) b.m.material.opacity = 0.03 + 0.09 * f; for (const s of spots) s.material.opacity = 0.04 + 0.12 * f;
+    // приціл
+    if (this.mouse) { _pv.set(this.mouse.x / innerWidth * 2 - 1, 1 - this.mouse.y / innerHeight * 2, 0.5).unproject(camera).sub(camera.position); const k = (1.5 - camera.position.y) / _pv.y, dx = camera.position.x + _pv.x * k - P.x, dz = camera.position.z + _pv.z * k - P.z, d = Math.hypot(dx, dz); if (d > 0.5) { this.ax = dx / d; this.az = dz / d; } }
+    const live = this.aim = (this.stick || !!this.mouse) && game.mode === 'play' && P.state === 'ok', gx = P.x + this.ax * 0.4, gz = P.z + this.az * 0.4;
+    this.cd -= dt; if (live && this.cd <= 0) this.fire(); this.scare = Math.max(0, this.scare - dt);
+    this.line.visible = this.dot.visible = live;
+    if (live) { const w = Math.min(45, this.wall(gx, gz, this.ax, this.az)); this.target(gx, gz, this.ax, this.az, w, 0.8); const L = this.hitT; this.line.position.set(gx, 1.5, gz); this.line.rotation.y = Math.atan2(this.ax, this.az); this.line.scale.z = Math.max(0.1, L); this.dot.position.set(gx + this.ax * L, 1.5, gz + this.az * L); const k = Math.min(1, dt * 4.5) * 5; cam.tx += this.ax * k; cam.tz += this.az * k; }
+    // поза з пістолетом
+    const m = player, a = Math.atan2(this.ax, this.az); if (live) { m.group.rotation.y = a; P.spin = a; } if (P.state === 'ok') { m.armR.rotation.set(live ? -1.5 : -0.75, 0, live ? -0.12 : 0.1); if (live) m.armL.rotation.set(-1.45, 0, 0.5); }
+    this.flashT -= dt; this.fl.visible = this.flashT > 0; if (this.fl.visible) { this.fl.position.set(P.x + this.ax * 2.1, 1.65, P.z + this.az * 2.1); this.fl.scale.setScalar(rnd(1.6, 2.8)); }
+    // кулі
+    let n = 0; for (const b of this.bul) { if (!b.live) continue; const st = Math.min(b.left, 62 * dt), s = this.target(b.x, b.z, b.dx, b.dz, st, 0.8); if (s) { b.live = false; this.hit(s, b.dx, b.dz); continue; }
+      b.x += b.dx * st; b.z += b.dz * st; b.left -= st; if (b.left <= 0.01) { b.live = false; spray(b.x - b.dx * 0.3, b.z - b.dz * 0.3, -b.dx * 4, -b.dz * 4, 5, 4); continue; }
+      _so.position.set(b.x, 1.5, b.z); _so.rotation.set(0, Math.atan2(b.dx, b.dz), 0); _so.scale.set(1, 1, 1); _so.updateMatrix(); this.bm.setMatrixAt(n++, _so.matrix); }
+    this.bm.count = n; this.bm.instanceMatrix.needsUpdate = true;
+    // краплі
+    for (let i = 0; i < this.N; i++) { if (!this.pl[i]) continue; const j = i * 3, p = this.pp, v = this.pv; v[j + 1] -= 13 * dt; p[j] += v[j] * dt; p[j + 1] += v[j + 1] * dt; p[j + 2] += v[j + 2] * dt; if (p[j + 1] < 0.05) { if (Math.random() < 0.55) this.blot(p[j], p[j + 2], rnd(0.25, 0.7)); p[j + 1] = -50; this.pl[i] = 0; } }
+    this.drops.geometry.attributes.position.needsUpdate = true;
+    // відірване
+    for (const q of this.limbs) { if (q.still) continue; const p = q.e.position; q.vy -= 14 * dt; p.x += q.vx * dt; p.y += q.vy * dt; p.z += q.vz * dt;
+      if (Math.abs(p.x) > HW - 0.4) { p.x = Math.sign(p.x) * (HW - 0.4); q.vx *= -0.5; } if (Math.abs(p.z) > HH - 0.4) { p.z = Math.sign(p.z) * (HH - 0.4); q.vz *= -0.5; }
+      if (q.air) { q.e.rotation.x += q.w * dt; if (Math.random() < dt * 30) this.gush(p.x, p.y, p.z, 0, 0, 1, 0); }
+      const fl = q.hd ? 0.24 : 0.13; if (p.y < fl) { p.y = fl; if (q.air) { q.air = false; q.e.rotation.x = Math.PI / 2; this.blot(p.x, p.z, 0.9); } q.vy = Math.abs(q.vy) > 2.5 ? -q.vy * 0.3 : 0; }
+      if (!q.air) { const k = Math.exp(-1.5 * dt); q.vx *= k; q.vz *= k; q.w *= k; q.e.rotation.y += q.w * 0.5 * dt; if (Math.hypot(q.vx, q.vz) < 0.12) { q.still = true; this.blot(p.x, p.z, 0.8); } this.drag(q.o, p.x, p.z, 0.3, 7); } }
+    // сліди
+    if (P.state === 'ok') this.drag(this.me, P.x, P.z, 0.3, 11);
+    for (const s of skaters) { if (s.dead || !s.m.group.visible) continue; if (!s.tr) s.tr = { x: s.x, z: s.z, wet: 0 }; if (s.hp === 1) { s.tr.wet = Math.max(s.tr.wet, 0.3); if (Math.random() < dt * 14) this.gush(s.x, 1.5, s.z, 0, 0, 1, 0); } this.drag(s.tr, s.x, s.z, 0.26, 8); }
+    if (this.st[0].count + this.st[1].count) { const ac0 = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(this.rt); renderer.render(this.rs, this.rc); renderer.setRenderTarget(null); renderer.autoClear = ac0; for (const q of this.st) q.count = 0; }
+  }
+};
+const _so = new THREE.Object3D();
+{ // правий джойстик; на комп'ютері — затиснута ліва кнопка миші
+  const z = document.createElement('div'); z.id = 'aimZone'; z.innerHTML = '<div id="aimBase"><div id="aimKnob"></div></div>'; $('touchui').append(z); const base = $('aimBase'), knob = $('aimKnob'); let id = null, cx = 0, cy = 0;
+  const mv = t => { const dx = t.clientX - cx, dy = t.clientY - cy, d = Math.hypot(dx, dy), k = Math.min(1, 60 / (d || 1)); knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; SH.stick = d > 14; if (SH.stick) { const x = dx / d, y = -dy / d, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); SH.ax = -s * y + c * x; SH.az = -c * y - s * x; } };
+  z.addEventListener('touchstart', ev => { ac(); ev.preventDefault(); if (id !== null) return; const t = ev.changedTouches[0], r = z.getBoundingClientRect(); id = t.identifier; cx = t.clientX; cy = t.clientY; base.style.left = cx - r.left - 75 + 'px'; base.style.top = cy - r.top - 75 + 'px'; base.style.right = base.style.bottom = 'auto'; }, { passive: false });
+  z.addEventListener('touchmove', ev => { ev.preventDefault(); for (const t of ev.changedTouches) if (t.identifier === id) mv(t); }, { passive: false });
+  const up = ev => { for (const t of ev.changedTouches) if (t.identifier === id) { id = null; SH.release(); } }; z.addEventListener('touchend', up); z.addEventListener('touchcancel', up);
+  addEventListener('mousedown', ev => { if (SH.on && ev.button === 0 && !(ev.target.closest && ev.target.closest('button'))) SH.mouse = { x: ev.clientX, y: ev.clientY }; });
+  addEventListener('mousemove', ev => { if (SH.mouse) { SH.mouse.x = ev.clientX; SH.mouse.y = ev.clientY; } }); addEventListener('mouseup', ev => { if (ev.button === 0) SH.mouse = null; }); addEventListener('blur', () => { SH.mouse = null; });
 }
 
 // ================= Головний цикл =================
@@ -1652,6 +1857,7 @@ function frame(now) {
   if (game.road && P.jumpT >= 0 && !roadOn(RD.s, RD.lat) || P.state === 'drop') blobList[0].r = 0.01;   // над дірою тіні немає
   updateBlobs(game.road ? RD.blobs : blobList);
   ringMesh.position.x = P.x; ringMesh.position.z = P.z; ringMesh.scale.setScalar(1 + Math.sin(time * 5) * 0.06 + P.y * 0.15); ringMesh.visible = P.state === 'ok' && game.zone === 'arena';
+  SH.update(dt, time);
   CP.update(dt0); updateCamera(dt, time);
   renderer.render(scene, camera);
 }
@@ -1670,7 +1876,7 @@ function frame(now) {
     if (d > R) { dx = dx / d * R; dy = dy / d * R; }
     setKnob(dx, dy);
     const k = Math.hypot(dx, dy) / R;
-    if (k < 0.12) { touchMx = 0; touchMz = 0; } else { const q = (k - 0.12) / 0.88; touchMx = dx / Math.max(1e-6, Math.hypot(dx, dy)) * q; touchMz = -dy / Math.max(1e-6, Math.hypot(dx, dy)) * q; }
+    if (k < 0.12) { touchMx = 0; touchMz = 0; } else { const q = (k - 0.12) / 0.88; touchMx = dx / Math.max(1e-6, Math.hypot(dx, dy)) * q; touchMz = -dy / Math.max(1e-6, Math.hypot(dx, dy)) * q; SH.joy(touchMx, touchMz); }
   };
   const end = () => { joyId = null; touchRawX = 0; EL.raw0 = 0; touchMx = 0; touchMz = 0; setKnob(0, 0); base.style.opacity = 0.5; };
   zone.addEventListener('touchstart', ev => {
@@ -1704,7 +1910,7 @@ $('btnRestart').addEventListener('touchstart', ev => { ev.preventDefault(); ac()
 // ================= Старт =================
 P.x = -12; P.hd = Math.PI / 2; cam.tx = P.x; cam.tz = 0;
 requestAnimationFrame(frame);
-window.__dbg = { FA, TZ, SP, JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
+window.__dbg = { SH, FA, TZ, SP, JC, TK, taskCap, BK, CL, EL, CO, coOpen, coPick,  checkGold, applyDress, get player() { return player; }, P, game, skaters, startRound, doJump, get cam() { return cam; } };
 
 
 // ================= ЗАБІГ ПО КОЛУ: траса навколо арени =================
@@ -1914,7 +2120,7 @@ function enterRingFrom(kind, nx, nz) {          // nx,nz — напрям наз
   startTransition('in', kind, P.x, P.z, P.y, _rp.x, _rp.z, P.spin, hd, s);
 }
 function arenaEdge(R) { return false;                          // викликається з updatePlayer перед обмеженням бортами
-  if (game.mode !== 'play' || game.zone !== 'arena' || P.state !== 'ok' || FA.on) return false;
+  if (game.mode !== 'play' || game.zone !== 'arena' || P.state !== 'ok' || FA.on || SH.on) return false;
   const sides = [['z+', P.x, P.z - (HH - R), 0, 1], ['z-', P.x, -P.z - (HH - R), 0, -1], ['x+', P.z, P.x - (HW - R), 1, 0], ['x-', P.z, -P.x - (HW - R), -1, 0]];
   for (const [side, a, d, ox, oz] of sides) {
     const vo = P.vx * ox + P.vz * oz;
@@ -2150,6 +2356,7 @@ function updateCamera(dt, t) {
   camera.position.set(X, Y, Z); camera.lookAt(LX, LY, LZ);
   if (Math.abs(camera.fov - fovT) > 0.15) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   if (P.state === 'fall') camera.rotation.z += Math.sin(t * 5) * 0.06;
+  if (SH.on) camera.rotation.z += Math.sin(t * 0.9) * 0.045;
 }
 
 // ================= Свайпи =================
@@ -2776,7 +2983,7 @@ function catAnim(cat, t, moving) { const U = cat.userData; U.tail.rotation.x = -
 function sheerTights() { const m = wrStd(0xc8a094, { roughness: 0.36 });
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  float frT = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.3);\n  gl_FragColor.rgb = mix(gl_FragColor.rgb * vec3(0.66, 0.6, 0.62), vec3(0.04, 0.035, 0.04), clamp(frT * 1.1, 0.0, 1.0));'); };
   return m; }
-function wrBuildFigure() {
+function wrBuildFigure(dressIdx = curDress(), LOOK = curLook()) {
   const g = new THREE.Group(), di = dressIdx, award = di === GOLD || di === FIRE, SW = di === SWAGA, TS = di === TEST, CAS = SW || TS;
   const col = DRESSES[di][1], br = CAS ? { accent: 0xe8e2d8, blade: 0xc8d0da } : (BRANDS[LOOK.brand] || BRANDS[0]), boot = CAS ? 0xf6f2ea : (BOOTC[LOOK.boot] || BOOTC[1])[1];
   const skin = wrStd(0xf6d0b0, { roughness: 0.7 }), tights = SW ? sheerTights() : TS ? wrStd(0x222b46, { roughness: 0.85 }) : wrStd(0xf0d2bf, { roughness: 0.45 }), hairM = wrStd(TS ? 0x2e1c13 : SW ? 0x3a2418 : hairCol(LOOK)[2], { roughness: 0.5 });
@@ -2894,6 +3101,7 @@ function wrBuildFigure() {
   }
   g.position.y = 0.36; g.userData = U; return g;
 }
+const curDress = () => dressIdx, curLook = () => LOOK;
 function wrInit() {
   if (WR.el) return;
   const el = document.createElement('div'); el.id = 'wardrobe'; el.innerHTML = `<div id="wrView"><canvas id="wrCv"></canvas><button id="wrAw">🏅 Нагороди</button><div id="wrHint">↔ крути фігуристку пальцем</div></div><div id="wrPanel"></div>`;
@@ -3337,7 +3545,24 @@ const PD = { g: new THREE.Group(), f: [], t: 0, on: false, n: 2, H: [1.5, 0.95, 
 const CF_N = 140, cfM = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.13, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CF_N), cf = [], cfO = new THREE.Object3D();
 { const c = new THREE.Color(); for (let i = 0; i < CF_N; i++) { cf.push({ x: rnd(-5, 5), y: rnd(0, 9), z: rnd(-4, 2.5), v: rnd(0.9, 1.9), a: rnd(0, 6), w: rnd(2, 5) }); cfM.setColorAt(i, c.set(pick(['#e8bd4d', '#ffffff', '#3fa9ff', '#ff5fa8']))); } cfM.frustumCulled = false; cfM.visible = false; scene.add(cfM); }
 const medalM = [0xf2c230, 0xc8d0dc, 0xc07a42].map(c => new THREE.MeshBasicMaterial({ color: c })), ribbonM = new THREE.MeshLambertMaterial({ color: 0x2b5fd0 });
-function addMedal(m, i) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 20).rotateX(Math.PI / 2), medalM[i]); d.position.set(0, 1.1, 0.2); for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.32, 0.015), ribbonM); r.position.set(s * 0.065, 1.27, 0.175); r.rotation.z = -s * 0.4; m.inner.add(r); } m.inner.add(d); }
+
+// докладна фігуристка з роздягальні; однакові деталі зливаємо в одну, щоб телефон малював утричі менше
+function meltFig(root) {
+  root.updateMatrixWorld(true); const hosts = []; root.traverse(o => { if (o.isGroup) hosts.push(o); });
+  for (const h of hosts) {
+    const by = new Map(); for (const m of [...h.children]) { if (!m.isMesh || m.children.length || m.geometry === wingGeo) continue; const t = m.material; if (t.map || t.transparent || !t.isMeshStandardMaterial) continue; const k = [t.color.getHex(), t.emissive.getHex(), t.emissiveIntensity, t.roughness, t.metalness, t.side].join(); if (!by.has(k)) by.set(k, []); by.get(k).push(m); }
+    for (const a of by.values()) { if (a.length < 2) continue; const P0 = [], N0 = [], I0 = []; let base = 0;
+      for (const m of a) { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix), p = g.attributes.position, n = g.attributes.normal, ix = g.index, flip = m.matrix.determinant() < 0; for (let i = 0; i < p.count; i++) { P0.push(p.getX(i), p.getY(i), p.getZ(i)); N0.push(n.getX(i), n.getY(i), n.getZ(i)); } const c = ix ? ix.count : p.count; for (let i = 0; i < c; i += 3) { const q = [0, 1, 2].map(k => base + (ix ? ix.getX(i + k) : i + k)); if (flip) q.reverse(); I0.push(...q); } base += p.count; h.remove(m); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N0, 3)); g.setIndex(I0); h.add(new THREE.Mesh(g, a[0].material)); }
+  }
+  return root;
+}
+function podFig(l, pl) {
+  const group = new THREE.Group(), f = wrBuildFigure(l.d, lookArg(l)), U = f.userData; meltFig(f); f.position.y = 0.05; group.scale.setScalar(0.85); group.add(f);
+  if (pl < 4) { const z = 0.25, d = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24).rotateX(Math.PI / 2), medalM[pl - 1]); d.position.set(0, 1.6, z + 0.01); f.add(d); for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.42, 0.012), ribbonM); r.position.set(s * 0.065, 1.86, z - 0.01); r.rotation.set(-0.08, 0, -s * 0.32); f.add(r); } }
+  const wings = f.children.filter(o => o.geometry === wingGeo); let pet = null; if (l.d === SWAGA || l.d === TEST) { pet = l.d === TEST ? mkDog(true) : mkCat(true); pet.scale.setScalar(1.05); }
+  return { group, arm: U.arm, wings, pet };
+}
 
 // ---------- екран ----------
 const cpCss = document.createElement('style'); cpCss.textContent = `
@@ -3386,8 +3611,13 @@ const RM = { code: '', me: '', id: '', d: null, es: null, seen: {}, closed: fals
 { try { RM.id = sessionStorage.getItem('cosmo_cup_id') || ''; } catch (e) { } if (!RM.id) { RM.id = 'u' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { sessionStorage.setItem('cosmo_cup_id', RM.id); } catch (e) { } } }
 const rmUrl = p => FB_URL + '/rooms/' + RM.code + (p ? '/' + p : '') + '.json';
 const SEATS = ['A', 'B', 'C', 'D'];
-const myLook = () => ({ d: dressIdx, b: LOOK.brand | 0, o: LOOK.boot | 0, h: LOOK.hair | 0, c: LOOK.hairC ?? 2, t: LOOK.top ?? 3 });
+const myLook = () => ({ d: CP.myDress ? CP.myDress - 1 : dressIdx, b: LOOK.brand | 0, o: LOOK.boot | 0, h: LOOK.hair | 0, c: LOOK.hairC ?? 2, t: LOOK.top ?? 3 });
 const cleanLook = l => { l = l || {}; const f = (v, n, d) => Number.isInteger(v) && v >= 0 && v < n ? v : d; return { d: f(l.d, DRESSES.length, 4), b: f(l.b, BRANDS.length, 0), o: f(l.o, BOOTC.length, 1), h: f(l.h, HAIRS.length, 0), c: f(l.c, HAIRC.length, 2), t: f(l.t, DRESSES.length, 3) }; };
+// нагородне плаття: спершу за збереженим рекордом, потім перевірка в таблиці
+let award = null; function awardCheck() {
+  try { const b = JSON.parse(localStorage.getItem('cosmo_awards') || '{}')[normNick(game.nick)] || 0; if (wantGold && b >= GOLD_NEED) { goldOK = true; applyDress(GOLD); } if (wantFire && b >= FIRE_NEED) { goldOK = fireOK = true; applyDress(FIRE); } } catch (e) { }
+  return wantGold || wantFire ? checkGold().catch(() => { }) : null;
+}
 const lookArg = l => ({ brand: l.b, boot: l.o, hair: l.h, hairC: l.c, top: l.t });
 function rmSet(path, v) { RM.q.push([path, v]); rmPump(); }        // важливі записи йдуть по черзі й повторюються, доки не дійдуть
 async function rmPump() {
@@ -3472,11 +3702,11 @@ const CP = {
       <button class="cpChk${RM.closed ? ' on' : ''}" id="cpCl" role="checkbox" aria-checked="${RM.closed}"><i>${RM.closed ? '✓' : ''}</i><span>Закрита кімната<small>її не видно у списку, вхід за кодом або посиланням</small></span></button>
       <h2 class="cpH">Відкриті кімнати</h2><div id="cpList"></div><div class="cpSep"></div>
       <button class="mini" id="cpSolo">Потренуватися без суперників</button> <button class="mini" id="cpHome">⬅ До меню гри</button><p class="note" id="cpMsg" style="color:#ffb0a0;min-height:18px">${msg}</p></div>`;
-    lobOpen(); lobDraw(); LB.off = false; const nk = $('cpNick'), save = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } }; nk.addEventListener('input', save);
+    if (!award) award = awardCheck() || Promise.resolve(); lobOpen(); lobDraw(); LB.off = false; const nk = $('cpNick'), save = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } }; nk.addEventListener('input', save);
     $('cpCl').addEventListener('click', () => { RM.closed = !RM.closed; const b = $('cpCl'); b.classList.toggle('on', RM.closed); b.setAttribute('aria-checked', RM.closed); b.firstChild.textContent = RM.closed ? '✓' : ''; });
     $('cpHome').addEventListener('click', () => { save(); lobClose(); location.href = 'cosmo2.html'; });
     $('cpWard').addEventListener('click', () => { save(); openWardrobe(); }); $('cpSolo').addEventListener('click', () => { save(); ac(); this.startSolo(); });
-    const go = async f => { if (LB.off) return; LB.off = true; save(); ac(); for (const b of overlayEl.querySelectorAll('button')) b.disabled = true; $('cpMsg').textContent = 'З’єднуюсь…'; const e = await f(); if (e) { LB.off = false; RM.code = ''; for (const b of overlayEl.querySelectorAll('button')) b.disabled = false; $('cpMsg').textContent = e; } else this.enter(); };
+    const go = async f => { if (LB.off) return; LB.off = true; save(); ac(); for (const b of overlayEl.querySelectorAll('button')) b.disabled = true; $('cpMsg').textContent = 'З’єднуюсь…'; if (dressIdx !== GOLD && dressIdx !== FIRE) await Promise.race([award, new Promise(q => setTimeout(q, 3000))]); const e = await f(); if (e) { LB.off = false; RM.code = ''; for (const b of overlayEl.querySelectorAll('button')) b.disabled = false; $('cpMsg').textContent = e; } else this.enter(); };
     $('cpList').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) go(() => rmJoin(b.dataset.c)); });
     $('cpNew').addEventListener('click', () => go(rmCreate)); if (inv) $('cpJoinInv').addEventListener('click', () => go(() => rmJoin(inv)));
     else $('cpJoin').addEventListener('click', () => { const c = normCode($('cpCodeIn').value); if (c.length < 4) { $('cpMsg').textContent = 'Введи код кімнати'; return; } go(() => rmJoin(c)); });
@@ -3695,15 +3925,18 @@ const CP = {
     setTxt($('cpReN'), all.length < 2 ? 'Усі вийшли' : !k ? '' : all.length > 2 ? `Готові: ${k}/${all.length}` : me ? 'Чекаємо суперника…' : 'Суперник хоче ще один матч');
   },
   podium(a) {
-    for (const f of PD.f) scene.remove(f.m.group); PD.f = []; PD.on = !!a; PD.g.visible = cfM.visible = !!a; player.group.visible = !a; if (!a) return; PD.t = 0; PD.n = a.length; const w = a.length > 2 ? 1.55 : 2.2, X = a.length > 2 ? [0, -1.6, 1.6, 2.95] : [-1.15, 1.15];
+    for (const f of PD.f) { scene.remove(f.m.group); if (f.m.pet) scene.remove(f.m.pet); f.m.group.traverse(o => { if (o.isMesh && o.geometry !== wingGeo) o.geometry.dispose(); }); } PD.f = []; PD.on = !!a; PD.g.visible = cfM.visible = !!a; player.group.visible = !a; if (!a) return; PD.t = 0; PD.n = a.length; const w = a.length > 2 ? 1.55 : 2.2, X = a.length > 2 ? [0, -1.6, 1.6, 2.95] : [-1.15, 1.15];
     PD.b.forEach((b, i) => { b.visible = i < a.length; if (!b.visible) return; const h = PD.H[a[i].pl - 1]; b.scale.set(w, h, 1); b.position.set(X[i], h / 2, 0); b.material = PD.st[w][a[i].pl - 1]; });   // рівні бали — однакова сходинка
-    a.forEach((q, i) => { const l = this.look(q.s), m = mkPlayer(l.d, lookArg(l)); if (q.pl < 4) addMedal(m, q.pl - 1); const y = i < 3 ? PD.H[q.pl - 1] : 0.05; m.group.position.set(X[i], y, i < 3 ? 0 : 0.5); scene.add(m.group); PD.f.push({ m, y, win: q.pl === 1 }); });
+    a.forEach((q, i) => { const m = podFig(this.look(q.s), q.pl); const y = i < 3 ? PD.H[q.pl - 1] : 0.05; m.group.position.set(X[i], y, i < 3 ? 0 : 0.5); scene.add(m.group); if (m.pet) { m.pet.position.set(X[i] + (i === 1 && a.length > 2 ? -0.46 : 0.46), y, i < 3 ? 0.62 : 1.1); scene.add(m.pet); } PD.f.push({ m, y, win: q.pl === 1 }); });
   },
   podiumAnim(dt) {
     PD.t += dt; const t = PD.t;
-    PD.f.forEach((f, i) => { const m = f.m, win = f.win, h = win ? Math.max(0, Math.sin(t * 5)) * 0.22 : 0; m.group.position.y = f.y + h; m.group.rotation.y = Math.sin(t * 0.9 + i * 2) * 0.22;
-      if (win) { m.armL.rotation.z = -2.6 + Math.sin(t * 10) * 0.18; m.armR.rotation.z = 2.6 - Math.sin(t * 10) * 0.18; } else { const o = 0.5 + 0.5 * Math.sin(t * 18); m.armL.rotation.x = m.armR.rotation.x = -1.5; m.armL.rotation.z = -0.3 + 0.75 * o; m.armR.rotation.z = 0.3 - 0.75 * o; }
-      if (m.wings) { const fl = 0.25 + 0.2 * Math.sin(t * 4); m.wings[0].rotation.y = fl; m.wings[1].rotation.y = -fl; } });
+    if (_cat) _cat.visible = false;
+    PD.f.forEach((f, i) => { const m = f.m, h = f.win ? Math.max(0, Math.sin(t * 5)) * 0.2 : 0, q = clamp(((t - 2.5 - i * 1.8) % 11 + 11) % 11 / 1.5, 0, 1), turn = t > 2.5 + i * 1.8 ? q * q * (3 - 2 * q) * TWO_PI : 0;   // по черзі показують костюм з усіх боків
+      m.group.position.y = f.y + h; m.group.rotation.y = Math.sin(t * 0.9 + i * 2) * 0.22 + turn;
+      for (const s of [-1, 1]) { const a = m.arm[s]; if (f.win) a.rotation.set(0, 0, s * (1.25 + Math.sin(t * 10) * 0.15)); else a.rotation.set(0, -s * (1.42 + 0.22 * Math.sin(t * 16)), s * 0.25); }
+      m.wings.forEach(w => { w.rotation.y = Math.sign(w.scale.x) * (-0.4 + 0.25 * Math.sin(t * 4)); });
+      if (m.pet) { m.pet.rotation.y = 0.25 * Math.sin(t * 0.7); catAnim(m.pet, t, false); } });
     cf.forEach((c, i) => { c.y -= c.v * dt; if (c.y < 0) { c.y = 9; c.x = rnd(-5, 5); } cfO.position.set(c.x + Math.sin(t + c.a) * 0.4, c.y, c.z); cfO.rotation.set(t * c.w, c.a, t * c.w * 0.6); cfO.updateMatrix(); cfM.setMatrixAt(i, cfO.matrix); }); cfM.instanceMatrix.needsUpdate = true;
   },
   cam() {                                                         // своя камера на п'єдесталі
@@ -3730,7 +3963,7 @@ CP.menu();
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
 const EN = [
   ['Закритий режим', 'Locked mode'], ['Введи пароль', 'Enter the password'], ['Невірний пароль', 'Wrong password'], ['Відкрити', 'Open'], ['Назад', 'Back'],
-  ['у центрі катка — тренери', 'coaches in the middle of the rink'], ['дорога пригод і сортування поки на ремонті', 'adventure road and skate sorting are closed for repairs'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
+  ['біля верхнього бортика — тренери', 'coaches by the top boards'], ['А що ти ще вмієш?', 'What else can you do?'], ['А чого б тобі хотілося?', 'What would you like?'], ['Такого я не вмію. Спробуй щось інше.', 'I can’t do that. Try something else.'], ['Сказати', 'Say it'], ['дорога пригод і сортування поки на ремонті', 'adventure road and skate sorting are closed for repairs'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
   ['ЗАВДАННЯ', 'TASKS'], ['Зроби лібелу', 'Do a camel spin'], ['закрутись, стрибни й відпусти джойстик', 'spin, jump and let go of the joystick'], ['Засип снігом хлопців у синіх шапках', 'Spray snow on the guys in blue hats'], ['розженись із ⚡ і різко назад', 'speed up with ⚡, then pull back hard'],
   ['Перестрибни бортик', 'Jump over the boards'], ['розженись до бортика і стрибни', 'race to the boards and jump'], ['Усі завдання виконано!', 'All tasks done!'], ['Завдання виконано!', 'Task done!'],
   ['Збивай хокеїстів і фігуристів на арені', 'Knock down hockey players and skaters in the arena'], ['Стрибни через бортик — і біжи по колу, збирай ⭐', 'Jump over the boards — race around the ring, collect ⭐'],
