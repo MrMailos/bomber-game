@@ -1906,10 +1906,10 @@ const SH = {
 };
 const _so = new THREE.Object3D(), CRAWL_C = 0.95;                   // від ступнів до середини тіла, коли повзе
 // ================= Нічний режим: провина =================
-// 15 убитих — фрази; 50 або 30 секунд від першої фрази — темрява, табло з усіма вбитими й хто вони були. Тексти: «українською|англійською», {жін/чол}.
+// 15 убитих — фрази; 40 або 30 секунд від першої фрази — темрява, табло з усіма вбитими й хто вони були. Тексти: «українською|англійською», {жін/чол}.
 const GUILT = {
-  AT: 15, END: 50, SEC: 30, list: [], mad: false, t: 0, next: 0, bag: [], fin: null, black: false, vol: 1,
-  SAY: ['Вбивця|Murderer', 'Що ти накоїв?|What have you done?', 'У них були сім’ї|They had families', 'Вони просто каталися|They were only skating', 'Зупинись|Stop', 'Ти чуєш їх?|Can you hear them?', 'Їх чекали вдома|Someone was waiting at home', 'Подивись на свої руки|Look at your hands', 'Навіщо?|Why?', 'Це не гра|This is not a game', 'Ти погана людина|You are a bad person', 'Вона кликала маму|She was calling for her mum'],
+  AT: 15, END: 40, SEC: 30, list: [], mad: false, t: 0, k: 0, next: 0, bag: [], was: [], fin: null, black: false, vol: 1,
+  SAY: ['Вбивця|Murderer', 'Що ти накоїв?|What have you done?', 'У них були сім’ї|They had families', 'Вони просто каталися|They were only skating', 'Зупинись|Stop', 'Ти чуєш їх?|Can you hear them?', 'Їх чекали вдома|Someone was waiting at home', 'Подивись на свої руки|Look at your hands', 'Навіщо?|Why?', 'Це не гра|This is not a game', 'Ти погана людина|You are a bad person', 'Вона кликала маму|She was calling for her mum', 'Скільки ще?|How many more?', 'Кров не відмиється|The blood won’t wash off', 'Він просив не стріляти|He begged you not to shoot', 'Вони дивляться на тебе|They are looking at you', 'Озирнись|Look behind you'],
   F: 'Олена|Olena,Марта|Marta,Ірина|Iryna,Софія|Sofiia,Наталя|Natalia,Юлія|Yuliia,Дарина|Daryna,Оксана|Oksana,Віра|Vira,Соломія|Solomiia,Тетяна|Tetiana,Галина|Halyna,Леся|Lesia,Ганна|Hanna,Катерина|Kateryna'.split(','),
   M: 'Андрій|Andrii,Тарас|Taras,Олег|Oleh,Богдан|Bohdan,Ігор|Ihor,Микола|Mykola,Роман|Roman,Павло|Pavlo,Юрій|Yurii,Дмитро|Dmytro,Василь|Vasyl,Остап|Ostap,Сергій|Serhii,Назар|Nazar,Петро|Petro'.split(','),
   FAM: [[2, 'Двоє дітей.|Two children.'], [3, 'Троє дітей.|Three children.'], [1, 'Донька, шість років.|A daughter, six years old.'], [1, 'Син щойно пішов до школи.|A son who has just started school.'], [1, 'Немовля, чотири місяці.|A baby, four months old.'], [2, 'Близнюки.|Twins.'], [0, 'Місяць тому одружи{лася/вся}.|Married a month ago.'], [0, 'Догляда{ла/в} хвору маму.|Cared for a sick mother.'], [0, 'Чекали на первістка.|Expecting a first child.'], [0, 'Вдома чекає старий пес.|An old dog is waiting at home.'], [0, 'Єдина опора для батьків.|The only support for ageing parents.']],
@@ -1920,7 +1920,7 @@ const GUILT = {
   num(n, a, b, c) { const d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d > 1 && d < 5 && (h < 12 || h > 14) ? b : c); },
   killed(s) {
     if (this.fin) return; const w = s.m.girl, f = pick(this.FAM); s.rec = { s, w, cv: null, name: pick(w ? this.F : this.M), age: rndi(23, 46), kids: f[0], fam: f[1], dream: pick(this.DREAM), plan: pick(this.PLAN) }; this.list.push(s.rec);
-    if (!this.mad && this.list.length >= this.AT) { this.mad = true; this.t = 0; this.next = 0.3; }
+    if (!this.mad && this.list.length >= this.AT) { this.mad = true; this.t = this.k = 0; this.next = 0.1; }
   },
   replace(s) {                                                     // на лід виходить нова людина, а не та сама
     if (s.rec) this.photo(s.rec); else SH.heal(s); s.rec = null; if (s.cap) return;
@@ -1937,15 +1937,18 @@ const GUILT = {
     return q.cv = cv;
   },
   say() {
-    if (!this.bag.length) this.bag = [...this.SAY].sort(() => Math.random() - 0.5); const e = document.createElement('div'), d = rnd(1.1, 2.2); e.textContent = this.tr(this.bag.pop());
-    e.style.cssText = `left:${rnd(30, 70)}%;top:${rnd(17, 72)}%;font-size:${rnd(24, 46).toFixed(0)}px;--d:${d.toFixed(2)}s;--r:rotate(${rnd(-14, 14).toFixed(1)}deg)`; this.box().append(e); setTimeout(() => e.remove(), d * 1000);
+    const was = this.was; if (!this.bag.length) this.bag = [...was.map(q => q.t), ...this.SAY.filter(t => !was.some(q => q.t === t)).sort(() => Math.random() - 0.5)];   // щойно показані — в кінець черги
+    let at = null; for (let i = 0; i < 8; i++) { const x = rnd(30, 70), y = rnd(17, 72), f = Math.min(99, ...was.slice(-4).map(q => Math.hypot((q.x - x) * 0.35, q.y - y))); if (!at || f > at.f) at = { x, y, f }; }   // подалі від сусідніх фраз
+    const e = document.createElement('div'), d = rnd(1.1, 2.2); at.t = this.bag.pop(); was.push(at); if (was.length > 7) was.shift(); e.textContent = this.tr(at.t);
+    e.style.cssText = `left:${at.x}%;top:${at.y}%;font-size:${rnd(24, 46).toFixed(0)}px;--d:${d.toFixed(2)}s;--r:rotate(${rnd(-14, 14).toFixed(1)}deg)`; this.box().append(e); setTimeout(() => e.remove(), d * 1000);
     SH.noise(0.4, 0.07, 1500); tone(rnd(52, 70), 0.7, 'sawtooth', 0.045, -14);
   },
   box() { if (!this.el) { this.el = document.createElement('div'); this.el.id = 'mad'; document.body.append(this.el); } return this.el; },
   step(dt) {
     if (this.fin) { this.finale(dt); return; } if (!this.mad) return;
     this.t += dt; const k = clamp(Math.max(this.t / this.SEC, (this.list.length - this.AT) / (this.END - this.AT)), 0, 1); this.vol = 1 - 0.8 * k;
-    if ((this.next -= dt) <= 0) { this.say(); this.next = rnd(0.7, 1.1) * (1.7 - 1.3 * k); }
+    this.k += (k - this.k) * Math.min(1, dt * 1.5);
+    if ((this.next -= dt / (3 * Math.pow(0.12, Math.min(1, this.k / 0.85)))) <= 0) { this.say(); this.next = rnd(0.8, 1.2); }   // пауза плавно тане з 3 с до 0,36 с
     if (k >= 1) {
       SH.release(); SH.mouse = null; const el = document.createElement('div'); el.id = 'fin'; el.innerHTML = '<div id="finG"></div><div id="finT"></div>'; document.body.append(el); void el.offsetWidth; el.style.transition = 'opacity 1.7s'; el.style.opacity = 1;
       this.fin = { el, t: 0, i: 0, wait: 2.4, q: null }; tone(48, 1.8, 'sine', 0.1, -16);
