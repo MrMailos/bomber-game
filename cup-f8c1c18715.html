@@ -5168,7 +5168,7 @@ Object.assign(CAR, {
   STEP: 236, TOP: 150,
   open() {
     this.on = true; this.tok++; this.tgt = null; this.load(); CP.leaveScene(); Object.assign(CP, { view: 'menu', solo: false, car: null, key: '' }); CP.prepare(); cpX.style.display = 'none'; document.body.classList.add('crM'); if (!award) award = awardCheck() || Promise.resolve();
-    const nx = this.next(), again = () => this.open(); this.arena(this.ST[nx]);
+    const nx = this.next(), again = () => this.open(); AR.set('home');
     if (this.once('start', again) || (nx >= 6 && this.once('hurt', again)) || (this.S.sp === 'casino' && this.once('cz0', again))) return; GUILT.black = true;   // під картою лід не видно, тож і не малюємо
     const at = !this.sel && this.S.at; if (!this.S.wn) { this.warn(); return; }
     if (!this.sel || this.sel.nx !== nx) this.sel = at && at.i <= nx && (at.k !== 'd' || at.i === nx) ? { k: at.k, i: at.i, nx, back: true } : { k: 't', i: nx, nx }; this.draw(true); this.told();
@@ -5401,7 +5401,99 @@ let xT = 0; cpX.addEventListener('click', () => { if (xT) { clearTimeout(xT); xT
 lnEl.forEach((e, i) => e.addEventListener('pointerdown', ev => { ev.preventDefault(); CP.lane(i); })); hwEl.addEventListener('touchstart', ev => ev.preventDefault(), { passive: false });
 const muWake = () => { MU.paused = false; for (const k of SEATS) RM.seen[k] = performance.now(); if (audioCtx) audioCtx.resume().catch(() => { }); lastT = performance.now(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { MU.paused = true; if (audioCtx) audioCtx.suspend().catch(() => { }); } else muWake(); });
-Object.assign(window.__dbg, { CAR, HL, camera, renderer, scene, CP, RM, MU, PD, SP, TZ, EL, makeProgram, ZN, PRG, PED, TUN, muSet, muStart, muStep, prParse, prBad, prMax, prCode, PE, RQ, rqMiss, rqFit, prLoad, prLen, prSave, len: () => CP_LEN, znM, beat: () => BEAT });
+// ---------- арени кар'єри: домашній каток → невеликі зали → великі арени ----------
+// Лід, борти й колони стоять там само, де й були: міняється лише те, що довкола, світло й написи.
+const ARN = {   // k — вид зали, rows — ряди трибун, full — скільки місць зайнято, fl — прапори, em — підсвітка льоду, hemi — [небо, низ, сила], sun — сила світла згори
+  home: { k: 'home', rows: 1, full: 0.16, bg: 0x1d1f22, wall: ['#5e6a62', '#7d8a7e'], col: [0x9a5a3c, 0x7d8a7e, 0xbfc7b8], floor: 0x2b2c2b, stand: 0x6e5237, board: 0xd9d8cc, em: 0x686a62, hemi: [0xfff0d2, 0x4a4438, 1.0], sun: 0.45, t: ['ЛЬОДОВА ШКОЛА «КРИЖИНКА»', 'SNOWFLAKE ICE SCHOOL'], fl: '' },
+  sq: { k: 'sq', rows: 1, full: 0.75, bg: 0x0a1230, wall: ['#0a1230', '#23305e'], col: [0x2f7a4c, 0xb3264a, 0xffd86b], floor: 0xb9c6de, stand: 0x4a3a30, board: 0xf2f4f8, em: 0x62688c, hemi: [0xbfd0ff, 0x504030, 1.0], sun: 0.3, t: ['ЛЬВІВ · КАТОК НА ПЛОЩІ', 'LVIV · RINK ON THE SQUARE'], fl: '' },
+  kyiv: { rows: 2, full: 0.4, wall: ['#28465e', '#3d6a8c'], stand: 0x40566b, t: ['КУБОК МІСТА · КИЇВ', 'CITY CUP · KYIV'], fl: 'U' },
+  jnat: { rows: 2, full: 0.55, wall: ['#23407a', '#c9a61c'], stand: 0x34508a, t: ['ПЕРШІСТЬ УКРАЇНИ · ЛЬВІВ', 'UKRAINIAN JUNIORS · LVIV'], fl: 'U' },
+  jgp: { rows: 2, full: 0.6, wall: ['#4a1a2c', '#8a3a52'], stand: 0x5a3040, t: ['ЮНІОРСЬКИЙ ГРАН-ПРІ · РИГА', 'JUNIOR GRAND PRIX · RIGA'], fl: 'LUEI' },
+  jfin: { rows: 3, full: 0.65, wall: ['#123f31', '#2f8a6a'], stand: 0x2a5a4a, t: ['ФІНАЛ ЮНІОРІВ · ТУРИН', 'JUNIOR FINAL · TURIN'], fl: 'IULFJ' },
+  jwor: { rows: 3, full: 0.75, wall: ['#173a66', '#4f86c4'], stand: 0x2c4f7c, t: ['ЧЕМПІОНАТ СВІТУ СЕРЕД ЮНІОРІВ · ТАРТУ', 'JUNIOR WORLDS · TARTU'], fl: 'EULIFSJ' },
+  nat: { big: 1, full: 0.85, wall: ['#0c1e48', '#ffd23f'], stand: 0x1d3a78, bg: 0x0c1734, t: ['ЧЕМПІОНАТ УКРАЇНИ · КИЇВ', 'UKRAINIAN NATIONALS · KYIV'], fl: 'U', ph: 20 },
+  gp: { big: 1, full: 0.88, wall: ['#1e1540', '#ff9be0'], stand: 0x35296a, bg: 0x150f2c, hemi: [0xe6d8ff, 0x3a2a5a, 1.0], t: ['ГРАН-ПРІ · ПАРИЖ', 'GRAND PRIX · PARIS'], fl: 'FUILSJE', ph: 30 },
+  gfin: { big: 1, full: 0.92, wall: ['#32101c', '#ff9db4'], stand: 0x5a2436, bg: 0x1c0d14, hemi: [0xffe4ea, 0x4a2a34, 1.0], t: ['ФІНАЛ ГРАН-ПРІ · НАГОЯ', 'GRAND PRIX FINAL · NAGOYA'], fl: 'JUFIS', ph: 40 },
+  euro: { big: 1, full: 0.95, wall: ['#062a34', '#7ff0ff'], stand: 0x15505c, bg: 0x08202a, hemi: [0xd6f6ff, 0x20444e, 1.0], t: ['ЧЕМПІОНАТ ЄВРОПИ · СТОКГОЛЬМ', 'EUROPEANS · STOCKHOLM'], fl: 'SUFILE', ph: 50 },
+  world: { big: 1, full: 1, wall: ['#170f38', '#ffcf5a'], stand: 0x3a2a6c, bg: 0x0d0a22, col: [0x6a3ad0, 0xff4f9a, 0xffd86b], hemi: [0xf0e4ff, 0x3a2050, 0.95], t: ['ЧЕМПІОНАТ СВІТУ · ОСАКА', 'WORLD CHAMPIONSHIPS · OSAKA'], fl: 'JUFSILE', ph: 170, top: 1, lit: ['#ff5fb0', '#58d6ff', '#ffd84f', '#b58cff'] }
+};
+const ARE = ['home', 'sq', 'home', 'jfin', 'home', 'nat', 'gp', 'gfin', 'euro', 'home'];   // де відбуваються події карти
+const AR = {
+  id: '', m: null,
+  FL: { U: g => [['#1f5fc4', 0, 0, 1, 0.5], ['#ffd500', 0, 0.5, 1, 0.5]], L: g => [['#9e3039', 0, 0, 1, 1], ['#fff', 0, 0.4, 1, 0.2]], I: g => [['#149447', 0, 0, 0.334, 1], ['#fff', 0.333, 0, 0.334, 1], ['#ce2b37', 0.666, 0, 0.334, 1]], E: g => [['#2f7fce', 0, 0, 1, 0.334], ['#111', 0, 0.333, 1, 0.334], ['#fff', 0, 0.666, 1, 0.334]], F: g => [['#1f3a93', 0, 0, 0.334, 1], ['#fff', 0.333, 0, 0.334, 1], ['#e1000f', 0.666, 0, 0.334, 1]], J: g => [['#fff', 0, 0, 1, 1]], S: g => [['#0a5ca8', 0, 0, 1, 1], ['#fecc00', 0.3, 0, 0.14, 1], ['#fecc00', 0, 0.4, 1, 0.2]] },
+  en: (() => { try { return localStorage.getItem('cosmo_lang') === 'en'; } catch (e) { return false; } })(),   // LANG на цю мить ще не оголошено
+  build() {                                                       // старі трибуни ховаємо, замість шістнадцяти сіток — одна
+    scene.traverse(o => { if (o.isMesh && o.material === standMat) o.visible = false; }); crowd.visible = false;
+    const box = new THREE.BoxGeometry(1, 1, 1), cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t, g: c.getContext('2d') }; };
+    const add = (m, o) => { m.frustumCulled = false; if (o !== undefined) m.renderOrder = o; scene.add(m); return m; }, M = this.m = { wt: cv(1024, 256), at: cv(2048, 512), lt: cv(512, 512) }; M.wt.t.wrapS = THREE.RepeatWrapping;
+    M.st = add(new THREE.InstancedMesh(box, standMat, 16)); M.cr = add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.9, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff }), 1500));
+    M.wl = add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: M.wt.t }))); M.dc = add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: M.at.t })));
+    M.lg = add(new THREE.Mesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: M.lt.t, transparent: true, opacity: 0.3, depthWrite: false })), 0); M.lg.position.y = 0.02;
+    M.bm = add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })));
+    M.ph = add(new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.55, fog: false }))); let tk = 0; M.ph.onBeforeRender = () => { if (++tk % 5) return; const n = M.phN, a = M.phA; M.ph.geometry.setDrawRange(Math.floor(Math.random() * Math.max(1, a - n)), n); };   // спалахи телефонів у залі
+    this.hemi = scene.children.find(o => o.isHemisphereLight);
+  },
+  quads(L, m) {                                                   // L: [центр x, y, z, ширина, висота, куди дивиться ('z' або ±1 вздовж x), u0, v0, u1, v1]
+    const p = [], u = [], ix = []; for (const [x, y, z, w, h, d, u0, v0, u1, v1] of L) { const n = p.length / 3, a = d === 'z' ? [1, 0] : d === '-z' ? [-1, 0] : [0, -d]; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x + a[0] * i * w / 2, y + j * h / 2, z + a[1] * i * w / 2); u.push(i < 0 ? u0 : u1, j < 0 ? v0 : v1); } ix.push(n, n + 1, n + 2, n, n + 2, n + 3); }
+    m.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); m.geometry = g; m.visible = L.length > 0;
+  },
+  wallArt(A, kind) {
+    const { g, t } = this.m.wt, W = 1024, H = 256, [a, b] = A.wall, rn = (i, n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); }; g.fillStyle = a; g.fillRect(0, 0, W, H);
+    if (kind === 'home') {                                        // профнастил, вікна під стелею, труба опалення
+      for (let x = 0; x < W; x += 16) { g.fillStyle = x % 32 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,.05)'; g.fillRect(x, 0, 8, H); }
+      g.fillStyle = b; g.fillRect(0, 150, W, 106); g.fillStyle = '#4a4438'; g.fillRect(0, 144, W, 8);
+      for (let x = 40; x < W; x += 256) { g.fillStyle = '#3a3f3a'; g.fillRect(x - 6, 30, 172, 74); for (let k = 0; k < 4; k++) { g.fillStyle = k === 2 && x > 500 ? '#6f7f8c' : '#ffe2a0'; g.fillRect(x + k * 41, 36, 36, 62); } }
+      g.fillStyle = '#b5583a'; g.fillRect(0, 118, W, 9); g.fillStyle = '#fff6d8'; for (let x = 90; x < W; x += 256) g.fillRect(x, 8, 90, 8);
+    } else if (kind === 'sq') {                                   // вечірня площа: будинки, вікна, гірлянди
+      const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, a); s.addColorStop(1, b); g.fillStyle = s; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; for (let i = 0; i < 90; i++) g.fillRect(rn(i, 1) * W, rn(i, 2) * 110, 2, 2);
+      const C = ['#7a4a3a', '#8a6a3c', '#56507a', '#6a3f52', '#3f5f6a']; let x = 0, i = 0; while (x < W) { const w = Math.min(W - x, 84 + Math.round(rn(i, 3) * 50)), h = 110 + rn(i, 4) * 50; g.fillStyle = C[i % 5]; g.fillRect(x, H - h, w, h); g.beginPath(); g.moveTo(x, H - h); g.lineTo(x + w / 2, H - h - 34); g.lineTo(x + w, H - h); g.fill(); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { g.fillStyle = rn(i * 9 + r, c) > 0.3 ? '#ffd98a' : '#2a2a40'; g.fillRect(x + 12 + c * (w - 20) / 3, H - h + 16 + r * 36, 14, 22); } x += w; i++; }
+      for (let q = 0; q < W; q += 16) { g.fillStyle = ['#ff6f8a', '#ffe27a', '#7ae0a0', '#8ac8ff'][q / 16 % 4]; g.beginPath(); g.arc(q + 8, 92 + Math.sin((q % 256) / 256 * Math.PI) * 26, 5, 0, 7); g.fill(); }
+    } else if (kind === 'small') {                                // спортзал: панелі, лампи, вимпели
+      for (let x = 0; x < W; x += 128) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(x, 0, 122, H); g.fillStyle = '#f4f8ff'; g.fillRect(x + 24, 12, 74, 9); } g.fillStyle = b; g.fillRect(0, 176, W, 14); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 190, W, 66);
+      for (let x = 0; x < W; x += 32) { g.fillStyle = x % 64 ? b : '#f2f4f8'; const y = 58 + Math.sin((x % 256) / 256 * Math.PI) * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 26, y); g.lineTo(x + 13, y + 30); g.fill(); }
+    } else {                                                      // велика арена: верхній ярус глядачів, світлова стрічка, прожектори
+      for (let r = 0; r < 9; r++) for (let x = 0; x < W; x += 11) { if (rn(r * 131 + x, 5) > A.full) continue; g.fillStyle = A.lit && rn(x, r + 40) < 0.7 ? A.lit[Math.floor(rn(x, r) * 4)] : `hsl(${Math.round(rn(x, r) * 360)},45%,${30 + r * 2}%)`; g.fillRect(x + (r % 2) * 5, 62 + r * 12, 8, 9); }
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 172, W, 84); g.fillStyle = b; g.fillRect(0, 176, W, 20); g.fillStyle = 'rgba(255,255,255,.85)'; for (let x = 0; x < W; x += 64) g.fillRect(x + 8, 182, 30, 8); if (A.lit) for (let x = 0; x < W; x += 32) { g.fillStyle = A.lit[x / 32 % 4]; g.fillRect(x, 174, 30, 24); g.fillRect(x, 46, 30, 8); }
+      for (let x = 32; x < W; x += 64) { const l = g.createRadialGradient(x, 18, 1, x, 18, 20); l.addColorStop(0, '#fff'); l.addColorStop(0.3, b); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x - 20, 0, 40, 40); }
+    }
+    t.needsUpdate = true;
+  },
+  atlas(A, kind, txt, city) {                                     // один малюнок на всі написи й прапори: смуга на борти, прапори, табло
+    const { g, t } = this.m.at, hex = v => '#' + v.toString(16).padStart(6, '0'), acc = A.wall[1]; g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 512); g.textBaseline = 'middle'; g.textAlign = 'center';
+    g.fillStyle = kind === 'home' ? '#d9d8cc' : hex(A.col[0]); g.fillRect(0, 0, 2048, 64); g.fillStyle = kind === 'home' ? '#7a4a34' : '#fff'; const fit = (s, w, h) => { let z = h; do { g.font = `800 ${z}px "Segoe UI",Arial,sans-serif`; z -= 2; } while (g.measureText(s).width > w && z > 12); }; fit(txt, 960, 40); g.fillText(txt, 512, 34); g.fillText(txt, 1536, 34);
+    [...'ULIEFJS'].forEach((k, i) => { const X = i * 256, Y = 80, w = 240, h = 160; for (const [c, x, y, q, z] of this.FL[k]()) { g.fillStyle = c; g.fillRect(X + x * w, Y + y * h, q * w, z * h); } if (k === 'J') { g.fillStyle = '#bc002d'; g.beginPath(); g.arc(X + w / 2, Y + h / 2, 48, 0, 7); g.fill(); } });
+    g.fillStyle = kind === 'home' ? '#efe6cc' : '#0a0f22'; g.fillRect(0, 256, 1024, 256); g.strokeStyle = acc; g.lineWidth = 10; g.strokeRect(6, 262, 1012, 244); g.fillStyle = kind === 'home' ? '#7a3f2a' : kind === 'small' ? '#fff' : acc; fit(city, 940, kind === 'home' ? 70 : 120); g.fillText(city, 512, kind === 'home' ? 384 : 350); if (kind !== 'home') { g.fillStyle = kind === 'small' ? '#ffe08a' : '#fff'; fit(txt.split(' · ')[0], 940, 56); g.fillText(txt.split(' · ')[0], 512, 448); } t.needsUpdate = true;
+  },
+  logo(A, kind, city) {
+    const { g, t } = this.m.lt; g.clearRect(0, 0, 512, 512); this.m.lg.visible = kind === 'big' || kind === 'small'; if (!this.m.lg.visible) return; const c = '#' + A.col[0].toString(16).padStart(6, '0'); g.strokeStyle = c; g.lineWidth = 12; g.beginPath(); g.arc(256, 256, 240, 0, 7); g.stroke(); g.lineWidth = 4; g.beginPath(); g.arc(256, 256, 222, 0, 7); g.stroke();
+    g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 150px sans-serif'; g.fillText(kind === 'big' ? '★' : '❄\ufe0e', 256, 170); let z = 96; do { g.font = `900 ${z}px "Segoe UI",Arial,sans-serif`; z -= 4; } while (g.measureText(city).width > 380); g.fillText(city, 256, 320); t.needsUpdate = true;
+  },
+  set(id, st) {
+    if (this.id === id) return; if (!this.m) this.build(); this.id = id; const D = ARN[id], big = !!D.big, kind = D.k || (big ? 'big' : 'small'), M = this.m, en = this.en ? 1 : 0;
+    const A = { rows: 4, bg: 0x101a30, floor: 0x171b2a, board: 0xf2f4f8, em: 0x767a84, hemi: [0xc4c8ff, 0x3a3a5a, 1.1], sun: 0.7, ...D, col: D.col || st.col }, txt = A.t[en], city = kind === 'home' ? txt : txt.split(' · ').pop();
+    scene.background.set(A.bg); scene.fog.color.set(A.bg); floor.material.color.set(A.floor); boardMat.color.set(A.board); standMat.color.set(A.stand); ice.material.emissive.set(A.em); this.hemi.color.set(A.hemi[0]); this.hemi.groundColor.set(A.hemi[1]); this.hemi.intensity = A.hemi[2]; sun.intensity = A.sun;
+    padMat.color.set(A.col[0]); stripMat.color.set(A.col[1]); neonStripMat.color.set(A.col[2]); gateMat.color.set(kind === 'home' ? 0x9a8a62 : A.col[2]); JT.g.visible = big || kind === 'small'; followBeam.material.opacity = A.top ? 0.06 : big ? 0.045 : 0.02; followPool.material.opacity = A.top ? 0.045 : big ? 0.03 : 0;
+    // трибуни й глядачі
+    const m = new THREE.Matrix4(), c = new THREE.Color(), q = new THREE.Quaternion(), P0 = new THREE.Vector3(), S0 = new THREE.Vector3(), pp = []; let n = 0, k = 0;
+    for (const [ln, ax, s] of [[RINK_W + 30, 'x', 1], [RINK_W + 30, 'x', -1], [RINK_H + 30, 'z', 1], [RINK_H + 30, 'z', -1]]) { if (kind === 'home' && ax === 'z') continue; const len = kind === 'home' ? 56 : ln; for (let r = 0; r < A.rows; r++) { const o = 12.2 + r * 1.6, h = 0.8 + r * 1.1, X = ax === 'x' ? 0 : s * (HW + o), Z = ax === 'x' ? s * (HH + o) : 0;
+      M.st.setMatrixAt(n++, m.compose(P0.set(X, h / 2, Z), q, S0.set(ax === 'x' ? len : 1.6, h, ax === 'x' ? 1.6 : len))); const N = Math.floor(len / 1.1); for (let i = 0; i < N && k < 1500; i++) { if (Math.random() > A.full * 0.9) continue; const u = -len / 2 + (i + 0.5) * len / N, x = ax === 'x' ? u : X, z = ax === 'x' ? Z : u; M.cr.setMatrixAt(k, m.makeTranslation(x, h + 0.45, z)); if (A.lit && Math.random() < 0.75) c.set(pick(A.lit)); else if (big && Math.random() < 0.3) c.set(A.wall[1]); else c.setHSL(Math.random(), kind === 'home' ? 0.25 : 0.55, 0.5); M.cr.setColorAt(k++, c); if (s < 0 || ax === 'z') pp.push(x, h + 1, z); } } }
+    M.st.count = n; M.cr.count = k; M.st.instanceMatrix.needsUpdate = M.cr.instanceMatrix.needsUpdate = true; if (M.cr.instanceColor) M.cr.instanceColor.needsUpdate = true;
+    // стіни стоять обличчям до льоду, тож камера за ними бачить наскрізь
+    const o = 12.2 + A.rows * 1.6 + 1.5, H = big ? 19 : kind === 'sq' ? 15 : kind === 'home' ? 9 : 12, wx = HW + o, wz = HH + o, y = H / 2 - 0.05, u = L => L / (H * 4); this.wallArt(A, kind); this.quads([[0, y, -wz, wx * 2, H, 'z', 0, 0, u(wx * 2), 1], [0, y, wz, wx * 2, H, '-z', 0, 0, u(wx * 2), 1], [-wx, y, 0, wz * 2, H, 1, 0, 0, u(wz * 2), 1], [wx, y, 0, wz * 2, H, -1, 0, 0, u(wz * 2), 1]], M.wl);
+    // написи на бортах, табло й прапори
+    this.atlas(A, kind, txt, city); const L = [], v = [1 - 64 / 512, 1], bd = (x, z, w, d, i) => L.push([x, 0.72, z, w, 0.76, d, i / 2, v[0], i / 2 + 0.5, v[1]]); bd(-35.9, -HH + 0.03, 21.6, 'z', 0); bd(-9.7, -HH + 0.03, 18.6, 'z', 1); bd(9.7, -HH + 0.03, 18.6, 'z', 0); bd(35.9, -HH + 0.03, 21.6, 'z', 1); for (const s of [-1, 1]) for (const e of [-1, 1]) bd(s * (HW - 0.03), e * 13.6, 20.6, -s, 0);
+    const top = 0.9 + A.rows * 1.1, by = kind === 'home' ? 5 : Math.max(top + 2.6, big ? 9.4 : 7), bw = big ? 12.5 : kind === 'home' ? 13 : 11, sc = kind !== 'sq' ? [0, 0, 0.5, 0.5] : null; if (sc) { L.push([0, by, -wz + 0.6, bw, bw / 4, 'z', ...sc]); if (big) for (const s of [-1, 1]) L.push([s * (wx - 0.6), by, 0, 12.5, 3.125, -s, ...sc]); }
+    const F = [...A.fl], fw = big ? 4.2 : 3.6, fq = (i, x, yy, z, d) => { const j = 'ULIEFJS'.indexOf(F[i % F.length]); L.push([x, yy, z, fw, fw * 2 / 3, d, j * 256 / 2048, 1 - 240 / 512, (j * 256 + 240) / 2048, 1 - 80 / 512]); };
+    if (F.length) { let i = 0; const g = fw * 1.55; for (let x = bw / 2 + fw * 0.8; x < 46; x += g) { fq(i, -x, by, -wz + 0.6, 'z'); fq(i + 1, x, by, -wz + 0.6, 'z'); i += 2; } for (const s of [-1, 1]) for (const z of big ? [-18, -11, 11, 18] : [-14, -7, 0, 7, 14]) fq(i++, s * (wx - 0.6), by, z, -s); } this.quads(L, M.dc);
+    this.logo(A, kind, city);
+    // промені над трибунами й спалахи — лише на великих аренах
+    M.bm.visible = big; if (big) { const p = [], R = 7; for (let i = 0; i < (A.top ? 10 : 6); i++) { const N = A.top ? 10 : 6, x = -46 + i * 92 / (N - 1), z = -wz + 5, dx = (i % 2 ? 1 : -1) * 9; for (let j = 0; j < R; j++) { const a = j / R * TWO_PI, b = (j + 1) / R * TWO_PI; p.push(x, 20, z, x + dx + Math.cos(a) * 3, 3, z + 3 + Math.sin(a) * 3, x + dx + Math.cos(b) * 3, 3, z + 3 + Math.sin(b) * 3); } } M.bm.geometry.dispose(); M.bm.geometry = new THREE.BufferGeometry(); M.bm.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); M.bm.material.color.set(A.wall[1]); M.bm.material.opacity = A.top ? 0.13 : 0.08; }
+    M.phN = A.ph || 0; M.phA = pp.length / 3; M.ph.visible = M.phN > 0; if (M.ph.visible) { for (let i = M.phA - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); for (let e = 0; e < 3; e++) [pp[i * 3 + e], pp[j * 3 + e]] = [pp[j * 3 + e], pp[i * 3 + e]]; } M.ph.geometry.dispose(); M.ph.geometry = new THREE.BufferGeometry(); M.ph.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); }
+  }
+};
+CAR.arena = st => AR.set(st.id, st);
+{ const d = CAR.drill; CAR.drill = function (s, x, ev = -1) { const id = ev < 0 ? 'home' : ARE[ev]; AR.set(id, CAR.ST.find(q => q.id === id)); return d.call(this, s, x, ev); }; }
+Object.assign(window.__dbg, { AR, CAR, HL, camera, renderer, scene, CP, RM, MU, PD, SP, TZ, EL, makeProgram, ZN, PRG, PED, TUN, muSet, muStart, muStep, prParse, prBad, prMax, prCode, PE, RQ, rqMiss, rqFit, prLoad, prLen, prSave, len: () => CP_LEN, znM, beat: () => BEAT });
 if (new URLSearchParams(location.search).has('career')) CAR.open(); else CP.menu();
 
 // ================= Мова інтерфейсу: українська / English =================
