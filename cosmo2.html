@@ -76,7 +76,6 @@ button.big{background:#ff6fcf;color:#2a0a24;border:0;border-radius:8px;padding:1
 body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:6;border:0 solid #000;border-width:0;transition:border-width .5s}
 .cine::before{border-width:11vh 0}.cine #touchui,.cine #hud,.cine #btnHome,.cine #btnRestart,.cine #mad,.cine #floats{opacity:0;pointer-events:none!important}.cine #touchui *{pointer-events:none!important}#touchui,#hud{transition:opacity .4s}
 #aimZone{position:absolute;right:0;top:0;width:42%;height:100%;pointer-events:auto;display:none}#aimBase{position:absolute;right:16px;bottom:36px;width:150px;height:150px;border-radius:50%;box-sizing:border-box;background:rgba(255,0,40,.12);border:2px solid rgba(47,255,240,.6)}#aimKnob{position:absolute;left:48px;top:48px;width:50px;height:50px;border-radius:50%;background:rgba(47,255,240,.75)}
-.night.hurt::after{box-shadow:inset 0 0 80px rgba(190,0,20,.75)}.night.dead::after{background:rgba(50,0,8,.6)}
 .night #aimZone{display:block}.night #btnJump,.night #btnBoost{display:none}.night #joyBase{border-color:rgba(255,40,70,.7)}.night #joyKnob{background:rgba(255,40,70,.75)}
 .night::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 4px),radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.7) 100%)}
 @media (max-height:500px) and (orientation:landscape){#coach{left:auto;right:10px;bottom:8px;transform:none;width:min(48vw,430px);max-height:calc(100vh - 16px);padding:9px 11px}#coach li{font-size:13.5px;padding:3px 8px;margin:1px 0}.coI{margin:0 0 5px}.coR button{min-height:44px;font-size:14px;padding:6px 9px}}
@@ -1174,7 +1173,6 @@ function addShake(a) { camShake = Math.min(1, camShake + a); }
 function updatePlayer(dt) {
   if (RD.tr) { stepRoadTr(dt); return; }
   if (SH.cine) { SH.ride(); return; }
-  if (SH.fly) { SH.toss(dt); return; }
   // вхід: клавіатура (цифровий) + джойстик (аналоговий)
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
@@ -2049,7 +2047,7 @@ function updateSwagFog(dt, t) {
 // ================= Нічний режим =================
 // Лід із кров'ю — окрема текстура, у яку відеокарта домальовує лише нові плями, тож скільки їх, на швидкість не впливає.
 const SH = {
-  on: false, seq: [], taps: 0, tapT: 0, ax: 0, az: 1, aim: false, stick: false, mouse: null, cd: 0, flashT: 0, scare: 0, saved: [], limbs: [], goons: [], age: 0, hurt: false, dead: 0, fly: null, blink: 0, me: { x: 0, z: 0, wet: 0 }, dist: 30,
+  on: false, seq: [], taps: 0, tapT: 0, ax: 0, az: 1, aim: false, stick: false, mouse: null, cd: 0, flashT: 0, scare: 0, saved: [], limbs: [], me: { x: 0, z: 0, wet: 0 }, dist: 30,
   // --- комбінація: джойстик вгору-вниз двічі, тричі ⚡, потім ⤴ ---
   joy(x, up) {
     if (this.on || !game.free) return; const m = Math.hypot(x, up); if (m < 0.5) return;
@@ -2086,21 +2084,12 @@ const SH = {
     this.dot = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.42, 20).rotateX(-Math.PI / 2), this.line.material); this.dot.renderOrder = 6; scene.add(this.dot);
     this.fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: 0xffd060, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); scene.add(this.fl);
     this.gun = new THREE.Mesh(bake([B(0.12, 0.62, 0.15, 0, -0.92, 0.1, 0xe8e8f0), B(0.08, 0.12, 0.08, 0, -1.26, 0.1, 0x30303a), B(0.11, 0.17, 0.32, 0, -0.7, -0.06, 0x30303a)]), new THREE.MeshBasicMaterial({ vertexColors: true })); this.gun.frustumCulled = false;
-    // хокеїсти-вороги: троє, більші за всіх, тліють червоним
-    const aura = tex(64, 64, g => { const q = g.createRadialGradient(32, 32, 4, 32, 32, 31); q.addColorStop(0, 'rgba(255,20,40,1)'); q.addColorStop(0.5, 'rgba(255,0,30,.45)'); q.addColorStop(1, 'rgba(255,0,30,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }), eye = new THREE.MeshBasicMaterial({ color: 0xff2020 }), eyeG = new THREE.BoxGeometry(0.08, 0.05, 0.05);
-    for (let i = 0; i < 3; i++) {
-      const m = mkSkater({ kind: 'hockey', skin: SKIN[i], hair: 0x111111, shirt: [0x24242c, 0x3a1418, 0x1a2030][i], pants: 0x15151a, helmet: 0xc01828, scale: 2.2 }), mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xff0a20, emissiveIntensity: 0.06 });
-      for (const k of ['body', 'legL', 'legR', 'armL', 'armR']) m[k].material = mat; m.eyes = [-0.09, 0.09].map(x => { const e = new THREE.Mesh(eyeG, eye); e.position.set(x, 1.66, 0.17); m.inner.add(e); return e; });
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: aura, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.y = 1.1; glow.scale.setScalar(2.9); m.inner.add(glow);
-      const pad = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: aura, transparent: true, opacity: 0.5, depthWrite: false })); pad.visible = m.group.visible = false; pad.position.y = 0.035; scene.add(m.group, pad);
-      this.goons.push({ goon: true, m, mat, glow, pad, x: 9999, z: 9999, hd: 0, v: 0, hp: 6, i, ph: i * 2, dash: 0, next: 3, stun: 0, zap: 0 });
-    }
     this.cut = new THREE.BoxGeometry(0.17, 0.07, 0.17); this.cutM = new THREE.MeshBasicMaterial({ color: 0xb00018 });
   },
   tint(c, hex) { const o = c.getHex(); this.saved.push(() => c.setHex(o)); c.setHex(hex); },
   num(o, k, v) { const w = o[k]; this.saved.push(() => { o[k] = w; }); o[k] = v; },
   start() {
-    this.build(); coReset(); TZ.reset(); P.scratchT = P.camelT = 0; P.jumpT = -1; P.y = 0; P.fat = 0; touchBoost = false; this.on = true; this.age = this.dead = this.blink = 0; this.hurt = false; this.fly = null; this.cine = null; this.cineDone = false; this.cd = 0.3; this.t0 = time; this.aim = this.stick = false; this.scare = 0; Object.assign(this.me, { x: P.x, z: P.z, wet: 0 });
+    this.build(); coReset(); TZ.reset(); P.scratchT = P.camelT = 0; P.jumpT = -1; P.y = 0; P.fat = 0; touchBoost = false; this.on = true; this.cine = null; this.cineDone = false; this.cd = 0.3; this.t0 = time; this.aim = this.stick = false; this.scare = 0; Object.assign(this.me, { x: P.x, z: P.z, wet: 0 });
     this.hemi = scene.children.find(o => o.isHemisphereLight);
     for (const [c, h] of [[scene.background, 0], [scene.fog.color, 0], [this.hemi.color, 0xffffff], [this.hemi.groundColor, 0x500010], [sun.color, 0xffd8d8], [ice.material.emissive, 0xffffff], [floor.material.color, 0x140408], [neonStripMat.color, 0xff0030], [gateMat.color, 0xff0030], [padMat.color, 0x901020], [padMat.emissive, 0x300008], [padLight.color, 0xff2040], [padLight.emissive, 0x600010], [followSpot.color, 0xffffff]]) this.tint(c, h);
     scene.traverse(o => { const q = o.material; if (!q || !q.color) return; if (q.emissive && q.color.getHex() === 0xeef2ff) { this.tint(q.color, 0x2a0810); this.tint(q.emissive, 0x300008); } else if (q.color.getHex() === 0x6a8fff) this.tint(q.color, 0xff1838); });   // доріжка за бортом
@@ -2112,8 +2101,7 @@ const SH = {
   },
   off() {
     if (!this.on) return; GUILT.reset(); this.cine = null; this.drops.material.size = 0.34; document.body.classList.remove('cine'); this.on = false; this.scare = 0; for (const f of this.saved) f(); this.saved.length = 0; this.gun.removeFromParent(); this.release(); this.mouse = null;
-    for (const s of skaters) this.heal(s); for (const s of this.goons) { this.heal(s); s.m.group.visible = s.pad.visible = false; s.x = s.z = 9999; } this.limbs.length = 0; this.wipe();
-    if (this.fly || this.dead) { P.state = 'ok'; P.t = P.y = 0; } this.fly = null; this.dead = this.blink = 0; this.hurt = false; player.group.visible = true; player.group.rotation.x = 0; document.body.classList.remove('hurt', 'dead');
+    for (const s of skaters) this.heal(s); this.limbs.length = 0; this.wipe();
     this.ice.visible = this.drops.visible = this.bm.visible = this.line.visible = this.dot.visible = this.fl.visible = false; document.body.classList.remove('night');
   },
   wipe() {
@@ -2151,7 +2139,7 @@ const SH = {
     return Math.max(0, m);
   },
   target(x, z, dx, dz, len, r) {                                   // найближчий живий на відрізку
-    let best = null, bt = len; for (const s of [...skaters, ...this.goons]) { if (s.dead || !s.m.group.visible) continue; const ox = s.x - x, oz = s.z - z, t = clamp(ox * dx + oz * dz, 0, len); if (t <= bt && Math.hypot(ox - dx * t, oz - dz * t) < (s.goon ? 1.25 : r)) { bt = t; best = s; } }
+    let best = null, bt = len; for (const s of skaters) { if (s.dead || !s.m.group.visible) continue; const ox = s.x - x, oz = s.z - z, t = clamp(ox * dx + oz * dz, 0, len); if (t <= bt && Math.hypot(ox - dx * t, oz - dz * t) < r) { bt = t; best = s; } }
     this.hitT = bt; return best;
   },
   fire() {
@@ -2160,7 +2148,6 @@ const SH = {
     const q = GUILT.vol; this.noise(0.17, 0.3 * q, 400 + 3400 * q * q); tone(170, 0.12, 'square', 0.07 * q, -120);
   },
   hit(s, dx, dz) {
-    if (s.goon && s.hp > 1) { s.hp--; s.v *= 0.8; s.zap = 0.12; this.gush(s.x, 2.4, s.z, dx, dz, 12, 8); this.blot(s.x + dx * rnd(0.6, 2.6), s.z + dz * rnd(0.6, 2.6), rnd(0.6, 1.2)); this.noise(0.1, 0.3 * GUILT.vol, 1300); return; }
     const m = s.m; s.hp = (s.hp ?? 2) - 1; this.gush(s.x, 1.3, s.z, dx, dz, 26, 9); for (let i = 0; i < 5; i++) { const d = rnd(0.4, 3.6), q = rnd(-0.35, 0.35); this.blot(s.x + dx * d - dz * q * d, s.z + dz * d + dx * q * d, rnd(0.6, 1.3) * (1.2 - d * 0.2), rnd(1, 2), Math.atan2(dx, dz)); }
     this.noise(0.14, 0.32 * GUILT.vol, 900); tone(120, 0.14, 'triangle', 0.12 * GUILT.vol, -70);
     const left = ['armL', 'armR', 'legL', 'legR'].filter(k => m[k].visible);
@@ -2179,7 +2166,7 @@ const SH = {
   },
   head(m) {                                                        // голову відокремлюємо від склеєного корпуса один раз
     if (m.hd) return m.hd; const g = m.body.geometry, a = g.attributes, out = [0, 1].map(() => ({ position: [], normal: [], color: [] }));
-    for (let i = 0; i < a.position.count; i += 3) { const o = out[Math.min(a.position.getY(i), a.position.getY(i + 1), a.position.getY(i + 2)) > 1.44 && Math.abs(a.position.getX(i)) < 0.3 ? 1 : 0]; for (const k in o) for (let j = i * 3; j < i * 3 + 9; j++) o[k].push(a[k].array[j]); }
+    for (let i = 0; i < a.position.count; i += 3) { const o = out[Math.min(a.position.getY(i), a.position.getY(i + 1), a.position.getY(i + 2)) > 1.44 ? 1 : 0]; for (const k in o) for (let j = i * 3; j < i * 3 + 9; j++) o[k].push(a[k].array[j]); }
     const mk = (o, y) => { const q = new THREE.BufferGeometry(); for (const k in o) q.setAttribute(k, new THREE.Float32BufferAttribute(o[k], 3)); return q.translate(0, -y, 0); };
     return m.hd = { full: g, rest: mk(out[0], 0), head: mk(out[1], 1.62) };
   },
@@ -2212,7 +2199,7 @@ const SH = {
   // --- кінокадр, один на режим: 4 секунди, лезо проходить шию на другій ---
   shoot(s, ux, uz, V) {
     const n = 1.45 * s.m.sc - CRAWL_C, bx = Math.sin(s.ang), bz = Math.cos(s.ang), N = { x: s.x + bx * n, z: s.z + bz * n }; let vx = -bz, vz = bx; if (vx * ux + vz * uz < 0) { vx = -vx; vz = -vz; }
-    const free = (x, z) => Math.abs(x) < HW - 0.8 && Math.abs(z) < HH - 0.8 && !nearPillar(x, z, 0.8), side = [1, -1].find(q => [[5.4, -2.8], [3.4, -0.9], [5.4, 1.3]].every(([a, b]) => free(N.x + bx * a * q + vx * b, N.z + bz * a * q + vz * b))); if (!side || this.goons.some(g => !g.dead && Math.hypot(g.x - N.x, g.z - N.z) < 9) || !free(N.x + vx * 4, N.z + vz * 4) || !free(N.x - vx * 1.8, N.z - vz * 1.8)) return false;
+    const free = (x, z) => Math.abs(x) < HW - 0.8 && Math.abs(z) < HH - 0.8 && !nearPillar(x, z, 0.8), side = [1, -1].find(q => [[5.4, -2.8], [3.4, -0.9], [5.4, 1.3]].every(([a, b]) => free(N.x + bx * a * q + vx * b, N.z + bz * a * q + vz * b))); if (!side || !free(N.x + vx * 4, N.z + vz * 4) || !free(N.x - vx * 1.8, N.z - vz * 1.8)) return false;
     this.cineDone = true; this.cine = { t: 0, r: 0, s, N, vx, vz, bx: bx * side, bz: bz * side, x0: P.x, z0: P.z, V: clamp(V, 5, 9), cut: false, k: 1 }; this.release(); this.mouse = null; document.body.classList.add('cine'); tone(95, 1.9, 'sine', 0.12, -60); this.noise(0.5, 0.12, 700); return true;
   },
   clock(dt0) {                                                     // справжній час → час сцени
@@ -2236,63 +2223,12 @@ const SH = {
     camera.lookAt(cam.tx + (lx - cam.tx) * w, (0.5 + 0.6 * lk) * w, cam.tz + (lz - cam.tz) * w); camera.rotateZ((i ? -0.05 : 0.09 * (1 - u)) * w + Math.sin(time * 0.9) * 0.045 * (1 - w)); this.drops.material.size = 0.34 - 0.24 * w; camera.fov = f0 + (m(3) - f0) * w; camera.updateProjectionMatrix(); c.f0 = f0;
     const k = Math.min(1, c.r * 4.5); cam.tx += (P.x - cam.tx) * k; cam.tz += (P.z - cam.tz) * k;
   },
-  // --- хокеїсти: через 5 секунд виїжджають і женуться; перший удар — у борт, другий — смерть ---
-  summon(s) {                                                      // з'являється біля борту, далеко за екраном
-    this.heal(s); let b = null; for (let i = 0; i < 14; i++) { const e = Math.random() < 0.5, x = e ? pick([-1, 1]) * (HW - 2) : rnd(-HW + 3, HW - 3), z = e ? rnd(-HH + 3, HH - 3) : pick([-1, 1]) * (HH - 2), d = Math.min(45, Math.hypot(x - P.x, z - P.z)) + Math.min(12, ...this.goons.filter(g => g !== s && g.x < 900).map(g => Math.hypot(g.x - x, g.z - z))); if (!b || d > b.d) b = { x, z, d }; }
-    Object.assign(s, { x: b.x, z: b.z, hd: Math.atan2(P.x - b.x, P.z - b.z), v: 5, hp: 6, dash: 0, next: rnd(1.5, 4), stun: 0, zap: 0, state: 'ok' }); s.glow.material.opacity = 0.22; s.m.group.scale.setScalar(s.m.sc); s.m.group.visible = s.pad.visible = true;
-  },
-  goon(s, dt, t) {
-    if (s.dead) { this.corpse(s, dt); s.pad.visible = false; for (const e of s.m.eyes) e.visible = false; return; }
-    const m = s.m, dx = P.x - s.x, dz = P.z - s.z, d = Math.hypot(dx, dz) || 1, busy = this.cine || GUILT.fin, hunt = P.state === 'ok' && !busy && s.stun <= 0; s.stun -= dt; s.zap -= dt; s.dash -= dt; for (const e of m.eyes) e.visible = true;
-    let want = busy ? 0 : 6, aim = Math.atan2(dx, dz);
-    if (hunt) { want = 10; aim = Math.atan2(dx + P.vx * 0.3, dz + P.vz * 0.3); if ((s.next -= dt) <= 0 && d < 15) { s.dash = 0.9; s.next = rnd(2.6, 5); } if (s.dash > 0) want = 15.5; }
-    else if (d < 17) aim += Math.PI * 0.75 * (s.i % 2 ? 1 : -1);   // дає їй підвестися
-    s.hd += wrapA(aim - s.hd) * Math.min(1, dt * (s.dash > 0 ? 1.5 : 3)); s.v += (want - s.v) * Math.min(1, dt * 3);
-    let vx = Math.sin(s.hd) * s.v, vz = Math.cos(s.hd) * s.v;
-    for (const [px, pz] of PILLARS) { const ox = s.x - px, oz = s.z - pz, q = Math.hypot(ox, oz) || 1, a = 2.6 + PILLAR / 2; if (q < a) { vx += ox / q * (a - q) * 7; vz += oz / q * (a - q) * 7; } }
-    for (const g of this.goons) if (g !== s && !g.dead) { const ox = s.x - g.x, oz = s.z - g.z, q = Math.hypot(ox, oz) || 1; if (q < 5) { vx += ox / q * (5 - q) * 3; vz += oz / q * (5 - q) * 3; } }
-    s.x = clamp(s.x + vx * dt, -HW + 1.6, HW - 1.6); s.z = clamp(s.z + vz * dt, -HH + 1.6, HH - 1.6);
-    if (hunt && d < 2 && P.inv <= 0 && !this.fly) { s.stun = 1.6; s.dash = 0; this.smash(dx / d * 0.6 + Math.sin(s.hd) * 0.4, dz / d * 0.6 + Math.cos(s.hd) * 0.4); s.v = 3; }
-    const sw = Math.sin(t * (s.dash > 0 ? 17 : 11) + s.ph) * Math.min(1, s.v / 6), up = s.stun > 0.9 ? 1 : 0; m.group.position.set(s.x, 0, s.z); m.group.rotation.y = s.hd; m.inner.rotation.set(s.dash > 0 ? 0.5 : 0.22, 0, 0); m.body.rotation.x = 0; m.legL.rotation.set(sw * 0.8, 0, 0); m.legR.rotation.set(-sw * 0.8, 0, 0); m.armL.rotation.set(-0.7 - sw * 0.3 - up * 1.4, 0, -0.1); m.armR.rotation.set(-0.7 + sw * 0.3 - up * 1.4, 0, 0.1);
-    s.mat.emissiveIntensity = s.zap > 0 ? 0.8 : 0.06 + 0.03 * Math.sin(t * 5 + s.ph); s.pad.position.x = s.x; s.pad.position.z = s.z;
-  },
-  smash(dx, dz) {                                                  // удар ключкою
-    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; this.release(); this.mouse = null; P.jumpT = -1; P.scratchT = P.camelT = 0; addShake(0.8); this.noise(0.25, 0.6, 700); tone(85, 0.35, 'square', 0.14, -45); this.gush(P.x, 1.3, P.z, dx, dz, 45, 9);
-    for (let i = 0; i < 4; i++) { const d = rnd(0.3, 3); this.blot(P.x + dx * d + rnd(-0.4, 0.4), P.z + dz * d + rnd(-0.4, 0.4), rnd(0.6, 1.3)); }
-    if (this.hurt) {                                               // другий удар
-      this.dead = 3; P.state = 'dead'; P.t = P.y = 0; P.vx = dx * 11; P.vz = dz * 11; P.hd = Math.atan2(dx, dz); P.spin = P.hd + (Math.abs(P.x + dx * 4.5) > HW || Math.abs(P.z + dz * 4.5) > HH ? Math.PI : 0); game.combo = 0; game.comboT = 0; setDizzy(false); document.body.classList.add('dead'); tone(62, 1.6, 'sawtooth', 0.12, -36); return;
-    }
-    this.hurt = true; document.body.classList.add('hurt'); const a0 = Math.atan2(dx, dz); let b = null;
-    for (let i = -6; i <= 6; i++) { const a = a0 + i * 0.2, x = Math.sin(a), z = Math.cos(a), D = Math.min((x > 0 ? HW - P.x : HW + P.x) / Math.max(1e-6, Math.abs(x)), (z > 0 ? HH - P.z : HH + P.z) / Math.max(1e-6, Math.abs(z))) - 0.8; let ok = true; for (let q = 0.5; q < D && ok; q += 0.7) ok = !nearPillar(P.x + x * q, P.z + z * q, 0.7); const c = (ok ? 0 : 500) + Math.abs(D - 9) + Math.abs(i) * 0.8; if (!b || c < b.c) b = { c, x, z, D: Math.max(0.3, D), ok }; }
-    if (!b.ok) b.D = Math.max(0.3, this.wall(P.x, P.z, b.x, b.z) - 1);
-    this.fly = { x0: P.x, z0: P.z, x: b.x, z: b.z, D: b.D, T: clamp(b.D / 34, 0.3, 0.95), u: 0 }; P.state = 'fall'; P.t = 0; P.hd = Math.atan2(-b.x, -b.z);
-  },
-  toss(dt) {                                                       // летить у борт
-    const f = this.fly; f.u = Math.min(1, f.u + dt / f.T); P.x = f.x0 + f.x * f.D * f.u; P.z = f.z0 + f.z * f.D * f.u; P.y = 5.5 * f.u * (1 - f.u) + 0.7 * f.u; P.vx = f.x * 12; P.vz = f.z * 12; P.spin += dt * 15; P.t = 0; if (Math.random() < 0.7) this.gush(P.x, P.y + 1, P.z, 0, 0, 2, 0);
-    if (f.u < 1) return; this.fly = null; fallPlayer(0); P.t = 0.9; P.vx = -f.x * 5; P.vz = -f.z * 5; P.spin = P.hd; addShake(1); spray(P.x, P.z, -f.x * 5, -f.z * 5, 26, 5); this.gush(P.x, 1, P.z, -f.x, -f.z, 34, 6); this.blot(P.x - f.x * 0.6, P.z - f.z * 0.6, 2.2); this.noise(0.4, 0.75, 420); tone(55, 0.6, 'sine', 0.25, -22);
-  },
-  rise() {                                                         // повертається на лід подалі від хокеїстів
-    let b = null; for (let i = 0; i < 24; i++) { const x = rnd(-HW + 6, HW - 6), z = rnd(-HH + 6, HH - 6); if (nearPillar(x, z, 2)) continue; const d = Math.min(30, ...this.goons.filter(g => !g.dead).map(g => Math.hypot(g.x - x, g.z - z))); if (!b || d > b.d) b = { x, z, d }; }
-    this.dead = 0; this.hurt = false; this.blink = 2.5; Object.assign(P, { x: b.x, z: b.z, y: 0, vx: 0, vz: 0, state: 'ok', t: 0, inv: 2.5, pose: 0 }); cam.tx = P.x; cam.tz = P.z; Object.assign(this.me, { x: P.x, z: P.z, wet: 0 }); document.body.classList.remove('hurt', 'dead'); flash(); tone(220, 0.5, 'triangle', 0.08, 220);
-  },
-  foes(dt, t) {
-    const a = this.age; if (!this.cine && !this.dead) this.age += dt; if (a < 5 && this.age >= 5 && !GUILT.fin) { for (const s of this.goons) this.summon(s); tone(46, 1.6, 'sawtooth', 0.14, 22); this.noise(0.9, 0.2, 300); }
-    if (this.age >= 5) for (const s of this.goons) if (s.x < 900) this.goon(s, dt, t);
-    if (this.dead) {
-      const m = player, e = Math.min(1, P.t * 5) ** 2; m.group.position.y = 0.17 * e; m.inner.rotation.set(e * Math.PI / 2, 0, 0); m.legL.rotation.set(0, 0, -0.3 * e); m.legR.rotation.set(0, 0, 0.45 * e); m.armL.rotation.set(0, 0, -1.9 * e); m.armR.rotation.set(0, 0, 1.4 * e); if (m.hips) m.hips.rotation.x = 0;
-      if (P.t > 0.4 && Math.random() < dt * 8) this.blot(P.x + Math.sin(P.spin) + rnd(-0.3, 0.3), P.z + Math.cos(P.spin) + rnd(-0.3, 0.3), 0.8 + P.t * 0.7);
-      if ((this.dead -= dt) <= 0) this.rise();
-    } else if (this.fly) player.inner.rotation.x = -1.2; else if (this.hurt && P.state === 'ok' && Math.random() < dt * 5) this.gush(P.x, 1.2, P.z, 0, 0, 1, 0);
-    if (this.blink > 0) { this.blink -= dt; player.group.visible = this.blink <= 0 || this.blink * 8 % 1 < 0.65; }
-  },
   corpse(s, dt) {
     const m = s.m, k = Math.exp(-1.7 * dt); s.dt += dt; s.vx *= k; s.vz *= k; s.sp *= k; s.x = clamp(s.x + s.vx * dt, -HW + 1, HW - 1); s.z = clamp(s.z + s.vz * dt, -HH + 1, HH - 1); if (nearPillar(s.x, s.z, 0.5)) { s.x -= s.vx * dt; s.z -= s.vz * dt; s.vx = s.vz = 0; } s.ang += s.sp * dt;
     const f = Math.min(1, s.dt * 4.5), e = f * f, sg = s.face ? 1 : -1; m.group.position.set(s.x, 0.17 * e * m.sc, s.z); m.group.rotation.y = s.ang + (s.face ? 0 : Math.PI); m.inner.rotation.set(sg * e * Math.PI / 2, 0, 0); m.body.rotation.x = 0;
     if (!s.lay) { m.legL.rotation.set(0, 0, -0.3 * e); m.legR.rotation.set(0, 0, 0.42 * e); m.armL.rotation.set(0, 0, -1.9 * e); m.armR.rotation.set(0, 0, 1.3 * e); }
-    const bl = s.goon ? 2.2 : 1.1, bx = s.x + Math.sin(s.ang) * bl * e, bz = s.z + Math.cos(s.ang) * bl * e; s.tr = s.tr || { x: bx, z: bz, wet: 1 }; s.tr.wet = 1; if (f > 0.6) this.drag(s.tr, bx, bz, 0.75, 9);
+    const bx = s.x + Math.sin(s.ang) * 1.1 * e, bz = s.z + Math.cos(s.ang) * 1.1 * e; s.tr = s.tr || { x: bx, z: bz, wet: 1 }; s.tr.wet = 1; if (f > 0.6) this.drag(s.tr, bx, bz, 0.75, 9);
     if (s.dt > 0.7 && s.dt < 3.2 && Math.random() < dt * 9) this.blot(bx + rnd(-0.3, 0.3), bz + rnd(-0.3, 0.3), 0.9 + s.dt * 0.6);
-    if (s.goon) { const k = Math.min(1, dt * 7); s.x += (clamp(s.x, -HW + 4.6, HW - 4.6) - s.x) * k; s.z += (clamp(s.z, -HH + 4.6, HH - 4.6) - s.z) * k; }   // велике тіло не лежить крізь борт
-    if (s.goon) { if (s.dt > 9 && Math.hypot(s.x - P.x, s.z - P.z) > 24) { if (s.rec) GUILT.photo(s.rec); s.rec = null; this.summon(s); } return; }
     if (s.dt > 11 && Math.hypot(s.x - P.x, s.z - P.z) > 24) {      // тіло далеко за екраном — на лід виїжджає новий фігурист
       for (let i = 0; i < 12; i++) { const S = s.s + rnd(0, 300); trackAt(S, s.R, _tp); if (Math.hypot(_tp.x - P.x, _tp.z - P.z) > 27) { GUILT.replace(s); s.s = S; if (s.free) { s.x = _tp.x; s.z = _tp.z; s.tgt.x = s.x; s.tgt.z = s.z; } break; } }
     }
@@ -2306,7 +2242,7 @@ const SH = {
     // приціл
     if (this.mouse) { _pv.set(this.mouse.x / innerWidth * 2 - 1, 1 - this.mouse.y / innerHeight * 2, 0.5).unproject(camera).sub(camera.position); const k = (1.5 - camera.position.y) / _pv.y, dx = camera.position.x + _pv.x * k - P.x, dz = camera.position.z + _pv.z * k - P.z, d = Math.hypot(dx, dz); if (d > 0.5) { this.ax = dx / d; this.az = dz / d; } }
     const live = this.aim = !GUILT.fin && !this.cine && (this.stick || !!this.mouse) && game.mode === 'play' && P.state === 'ok', gx = P.x + this.ax * 0.4, gz = P.z + this.az * 0.4;
-    this.foes(dt, t); if (!this.cine && !this.dead) GUILT.step(dt); this.cd -= dt; if (live && this.cd <= 0) this.fire(); this.scare = Math.max(0, this.scare - dt);
+    if (!this.cine) GUILT.step(dt); this.cd -= dt; if (live && this.cd <= 0) this.fire(); this.scare = Math.max(0, this.scare - dt);
     this.line.visible = this.dot.visible = live;
     if (live) { const w = Math.min(45, this.wall(gx, gz, this.ax, this.az)); this.target(gx, gz, this.ax, this.az, w, 0.8); const L = this.hitT; this.line.position.set(gx, 1.5, gz); this.line.rotation.y = Math.atan2(this.ax, this.az); this.line.scale.z = Math.max(0.1, L); this.dot.position.set(gx + this.ax * L, 1.5, gz + this.az * L); const k = Math.min(1, dt * 4.5) * 5; cam.tx += this.ax * k; cam.tz += this.az * k; }
     // поза з пістолетом
@@ -2359,7 +2295,7 @@ const GUILT = {
   photo(q) {                                                       // портрет цілої людини на прозорому тлі
     if (q.cv) return q.cv; const W = 88, H = 160, s = q.s, m = s.m; SH.heal(s);
     if (!this.ps) { const p = this.ps = new THREE.Scene(); p.overrideMaterial = new THREE.MeshLambertMaterial({ vertexColors: true }); p.add(new THREE.HemisphereLight(0xffffff, 0x8a8a9a, 2.4)); const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(2, 3, 4); p.add(l); this.pc = new THREE.OrthographicCamera(-0.68, 0.68, 2.42, -0.05, 0.1, 20); this.pc.position.set(0, 0, 8); this.prt = new THREE.WebGLRenderTarget(W, H); this.buf = new Uint8Array(W * H * 4); this.lut = Uint8Array.from({ length: 256 }, (_, i) => Math.round(255 * Math.pow(i / 255, 1 / 2.2))); }
-    if (s.glow) s.glow.visible = false; const vis = m.group.visible; m.group.visible = true; if (s.goon) m.group.scale.setScalar(1.05); m.group.position.set(0, 0, 0); m.group.rotation.set(0, rnd(-0.45, 0.45), 0); m.armL.rotation.z = -0.16; m.armR.rotation.z = 0.16; this.ps.add(m.group);
+    if (s.glow) s.glow.visible = false; const vis = m.group.visible; m.group.visible = true; m.group.position.set(0, 0, 0); m.group.rotation.set(0, rnd(-0.45, 0.45), 0); m.armL.rotation.z = -0.16; m.armR.rotation.z = 0.16; this.ps.add(m.group);
     const c = new THREE.Color(), a = renderer.getClearAlpha(); renderer.getClearColor(c); renderer.setRenderTarget(this.prt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(this.ps, this.pc); renderer.readRenderTargetPixels(this.prt, 0, 0, W, H, this.buf); renderer.setRenderTarget(null); renderer.setClearColor(c, a);
     scene.add(m.group); m.group.visible = vis; if (s.glow) s.glow.visible = true;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), d = g.createImageData(W, H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = ((H - 1 - y) * W + x) * 4, j = (y * W + x) * 4; for (let k = 0; k < 3; k++) d.data[j + k] = this.lut[this.buf[i + k]]; d.data[j + 3] = this.buf[i + 3]; } g.putImageData(d, 0, 0);
