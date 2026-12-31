@@ -47,13 +47,15 @@ function recv(p) {
 }
 
 // ---------- игра. Состояние ведёт хозяин комнаты; если он пропал, его место занимает следующий ----------
-const alive = id => id === me || Date.now() - (seen[id] || 0) < OFF;
-const pOf = id => S && S.players.find(p => p.id === id), nameOf = id => (pOf(id) || {}).n || L('Игрок', 'Гравець');
+const BID = 'bot', bot = () => S && S.giver === BID, need = () => S.bot ? 1 : 2;   // бот-ведущий: не игрок, ходы за него делает хозяин комнаты
+const hintOf = (c, h) => ((BOT[c] || [])[h] || ['', '…', '…'])[UK ? 2 : 1], clueOf = o => o.h >= 0 ? hintOf(o.c, o.h) : o.t, clueNow = () => clueOf({ c: S.card, h: S.h, t: S.clue });
+const alive = id => id === me || id === BID || Date.now() - (seen[id] || 0) < OFF;
+const pOf = id => S && S.players.find(p => p.id === id), nameOf = id => id === BID ? 'Бот' : (pOf(id) || {}).n || L('Игрок', 'Гравець');
 const isHost = () => S && S.host === me, isGiver = () => S && S.giver === me;
 const guessers = () => S.players.filter(p => p.id !== S.giver && alive(p.id));
 const sync = () => { S.rev++; send({ k: 'st', s: S }); };
 const say = (q, t) => send({ k: 'chat', sys: 1, q, t: String(t) });
-const SYS = { back: t => t + L(' снова с нами', ' знову з нами'), join: t => t + L(' заходит в комнату', ' заходить до кімнати'), clue: t => L('Подсказка: ', 'Підказка: ') + t, pts: t => +t ? L('Попали! Очков: ', 'Влучили! Очок: ') + t : L('Мимо, ноль очков', 'Повз, нуль очок') };
+const SYS = { back: t => t + L(' снова с нами', ' знову з нами'), join: t => t + L(' заходит в комнату', ' заходить до кімнати'), clue: t => L('Подсказка: ', 'Підказка: ') + t, bclue: t => { const [c, h] = t.split(':'); return L('Бот: ', 'Бот: ') + hintOf(+c, +h); }, boton: () => L('Ведущим будет бот', 'Ведучим буде бот'), botoff: () => L('Бот выключен', 'Бота вимкнено'), pts: t => +t ? L('Попали! Очков: ', 'Влучили! Очок: ') + t : L('Мимо, ноль очков', 'Повз, нуль очок') };
 const newer = s => !S || s.ep > S.ep || (s.ep === S.ep && (s.host === S.host ? s.rev >= S.rev : s.host < S.host));
 
 function handle(m) {
@@ -89,24 +91,42 @@ function host(m) {
     sync(); send({ k: 'hist', to: m.f, c: chat });
   }
   else if (!P) return;
-  else if (m.k === 'start' && (S.phase === 'lobby' || S.phase === 'end') && S.players.filter(p => alive(p.id)).length > 1) {
-    const n = S.players.filter(p => alive(p.id)).length; Object.assign(S, { round: 0, total: n < 4 ? 6 : n * 2, score: 0, log: [], giver: S.giver || S.players[S.players.length - 1].id }); nextTurn(true);
+  else if (m.k === 'start' && (S.phase === 'lobby' || S.phase === 'end') && S.players.filter(p => alive(p.id)).length >= need()) {
+    const n = S.players.filter(p => alive(p.id)).length; Object.assign(S, { round: 0, total: S.bot ? 8 : n < 4 ? 6 : n * 2, score: 0, log: [], giver: S.giver || S.players[S.players.length - 1].id }); nextTurn(true);
   }
-  else if (m.k === 'card' && g && a && (S.phase === 'spin' || (S.phase === 'clue' && !S.swap)) && CARDS[m.c]) { if (S.phase === 'clue') S.swap = 1; S.phase = 'clue'; S.card = m.c; S.used.push(m.c); if (S.used.length > CARDS.length - 10) S.used = S.used.slice(-20); sync(); }
+  else if (m.k === 'bot' && (S.phase === 'lobby' || S.phase === 'end') && !!m.on !== !!S.bot) { S.bot = m.on ? 1 : 0; say(S.bot ? 'boton' : 'botoff', ''); sync(); }
+  else if (m.k === 'card' && g && a && (S.phase === 'spin' || (S.phase === 'clue' && !S.swap)) && CARDS[m.c]) { if (S.phase === 'clue') S.swap = 1; S.phase = 'clue'; S.card = m.c; useCard(m.c); sync(); }
   else if (m.k === 'clue' && g && a && S.phase === 'clue' && clip(m.t, 60)) { S.clue = clip(m.t, 60); S.phase = 'guess'; S.needle = 50; S.ready = []; S.by = ''; say('clue', S.clue); sync(); }
   else if (m.k === 'ready' && !g && a && S.phase === 'guess') { if (Math.abs(num(m.v) - S.needle) > 1.5 && S.by !== m.f) return sync(); S.needle = num(m.v); if (!S.ready.includes(m.f)) S.ready.push(m.f); if (!checkReady()) sync(); }
-  else if (m.k === 'open' && g && a && S.phase === 'open') {
-    S.target = num(m.t); const d = Math.abs(S.target - S.needle); S.pts = d <= 2.5 ? 4 : d <= 7.5 ? 3 : d <= 12.5 ? 2 : 0; S.score += S.pts; S.phase = 'reveal';
-    S.log.push({ c: S.card, t: S.clue, g: nameOf(S.giver), p: S.pts }); say('pts', S.pts); sync();
-  }
+  else if (m.k === 'open' && g && a && S.phase === 'open') reveal(num(m.t));
   else if (m.k === 'next' && a && S.phase === 'reveal') { if (S.round >= S.total) { S.phase = 'end'; sync(); } else nextTurn(true); }
   else if (m.k === 'redo' && g && a) { S.phase = 'spin'; fresh(); sync(); }
   else if (m.k === 'pass' && a && !alive(S.giver)) nextTurn(false);
 }
-function fresh() { S.att++; S.card = -1; S.clue = ''; S.needle = 50; S.ready = []; S.target = null; S.pts = 0; S.swap = 0; S.by = ''; }
+function reveal(t) {
+  S.target = t; const d = Math.abs(t - S.needle); S.pts = d <= 2.5 ? 4 : d <= 7.5 ? 3 : d <= 12.5 ? 2 : 0; S.score += S.pts; S.phase = 'reveal';
+  S.log.push({ c: S.card, t: S.clue, h: S.h, g: S.giver === BID ? '' : nameOf(S.giver), p: S.pts }); say('pts', S.pts); sync();
+}
+// ход бота: сначала подсказка с известным местом, потом зона вокруг неё с небольшим разбросом
+let botAtt = -1, botT = 0, old = []; try { old = JSON.parse(store('localStorage', 'hints') || '[]'); } catch (e) { } if (!Array.isArray(old)) old = [];
+function botStep() {
+  const now = Date.now(), mineT = secret && secret.r === code + S.att;
+  if (S.phase === 'spin') {
+    if (botAtt !== S.att) { botAtt = S.att; botT = now; return; } if (now - botT < 2000) return;
+    const all = []; BOT.forEach((hs, c) => { if (!S.used.includes(c)) hs.forEach((x, h) => all.push([c, h])); });
+    const fr = all.filter(([c, h]) => !old.includes(c + ':' + h)), pool = fr.length ? fr : all, [c, h] = pool[Math.floor(Math.random() * pool.length)];
+    old.push(c + ':' + h); old = old.slice(-500); store('localStorage', 'hints', JSON.stringify(old));
+    secret = { r: code + S.att, t: Math.max(3, Math.min(97, BOT[c][h][0] + Math.random() * 8 - 4)) }; store('sessionStorage', 'secret', JSON.stringify(secret));
+    S.card = c; S.h = h; useCard(c); S.phase = 'guess'; say('bclue', c + ':' + h); sync();
+  } else if (['guess', 'open'].includes(S.phase)) { if (!mineT) { S.phase = 'spin'; fresh(); sync(); } else if (S.phase === 'open') reveal(secret.t); }   // зону знал прежний хозяин: загадываем заново
+}
+function useCard(c) { S.used.push(c); if (S.used.length > CARDS.length - 10) S.used = S.used.slice(-20); }
+function fresh() { S.att++; S.card = -1; S.h = -1; S.clue = ''; S.needle = 50; S.ready = []; S.target = null; S.pts = 0; S.swap = 0; S.by = ''; }
 function nextTurn(count) {
+  if (S.bot) S.giver = BID; else pickGiver(); if (count) S.round++; S.phase = 'spin'; fresh(); sync();
+}
+function pickGiver() {
   const L = S.players, i = L.findIndex(p => p.id === S.giver); for (let k = 1; k <= L.length; k++) { const p = L[(i + k + L.length) % L.length]; if (alive(p.id)) { S.giver = p.id; break; } }
-  if (count) S.round++; S.phase = 'spin'; fresh(); sync();
 }
 function checkReady() { const g = guessers(); if (S.phase !== 'guess' || !g.length || !g.every(p => S.ready.includes(p.id))) return false; S.phase = 'open'; sync(); return true; }
 function afterState() {
@@ -124,7 +144,7 @@ setInterval(() => {
   if (!isHost() && !alive(S.host)) { const h = S.players.find(p => alive(p.id)); if (h && h.id === me) { S.host = me; S.ep++; sync(); } }
   if (isHost()) {
     if (S.phase === 'lobby') { const n = S.players.length; S.players = S.players.filter(p => alive(p.id)); if (S.players.length !== n) sync(); }
-    checkReady(); if (S.phase === 'open') afterState();
+    checkReady(); if (bot()) botStep(); else if (S.phase === 'open') afterState();
   }
   const k = S.players.map(p => +alive(p.id)).join(''); if (k !== onKey) { onKey = k; render(); }
 }, 1000);
@@ -141,7 +161,7 @@ async function enter(create) {
   if (c.length !== 6) { $('err').textContent = L('В коде шесть знаков', 'У коді шість знаків'); return; }
   store('localStorage', 'nick', nick); busy(true); $('err').textContent = create ? '' : L('Ищу комнату…', 'Шукаю кімнату…'); code = c; S = null; chat = []; helloN = 0; helloT = 0;
   try { await connect(); } catch (e) { return leave(L('Браузер не смог подключиться', 'Браузер не зміг під’єднатися')); }
-  if (create) { S = { ep: 1, rev: 0, att: 0, host: me, phase: 'lobby', players: [{ id: me, n: nick, c: 0 }], round: 0, total: 6, score: 0, giver: '', used: [], log: [] }; fresh(); joined = true; show(); sync(); } else hello();
+  if (create) { S = { ep: 1, rev: 0, att: 0, host: me, phase: 'lobby', players: [{ id: me, n: nick, c: 0 }], round: 0, total: 6, score: 0, giver: '', bot: 0, used: [], log: [] }; fresh(); joined = true; show(); sync(); } else hello();
 }
 function leave(t) { for (const c of links) c.end(true); links = []; key = null; code = ''; S = null; joined = false; busy(false); $('game').hidden = true; $('home').hidden = false; $('net').hidden = true; $('err').textContent = t; }
 function show() { $('home').hidden = true; $('game').hidden = false; busy(false); history.replaceState(null, '', location.pathname + location.search + '#' + code); render(); }
@@ -195,6 +215,7 @@ function render() {
   if (!S || $('game').hidden) return; head(); const ph = S.phase, mine = isGiver() && secret && secret.r === code + S.att;
   $('rd').textContent = ph === 'lobby' ? '' : L(`Раунд ${S.round} из ${S.total}`, `Раунд ${S.round} з ${S.total}`); $('sc').textContent = ph === 'lobby' ? '' : `Очки: ${S.score}`;
   $('pl').replaceChildren(...S.players.map(p => { const s = el('span', null, (alive(p.id) ? '' : 'off ') + (p.id === S.giver && ph !== 'lobby' && ph !== 'end' ? 'g' : '')), i = el('i'); i.style.background = COL[p.c] || COL[0]; s.append(i, p.n + (p.id === me ? L(' (ты)', ' (ти)') : '') + (S.ready.includes(p.id) && ph === 'guess' ? ' ✓' : '')); return s; }));
+  if (S.bot) { const s = el('span', '🤖 Бот', bot() && ph !== 'lobby' && ph !== 'end' ? 'g' : ''); $('pl').append(s); }
   const t = ph === 'reveal' ? S.target : mine ? secret.t : null, open = t !== null && ph !== 'spin' && ph !== 'end' && ph !== 'lobby';
   if (t !== null && !spinning) { $('wed').setAttribute('class', ''); $('wed').style.transform = `rotate(${deg(t)}deg)`; }
   $('wed').style.visibility = open || spinning ? 'visible' : 'hidden'; $('lid').setAttribute('class', open || spinning ? 'open' : ph === 'spin' ? 'sh' : '');
@@ -207,15 +228,16 @@ function render() {
 let actKey = '', ideas = [];
 function actions() {
   const ph = S.phase, g = isGiver(), lost = !alive(S.giver), n = S.players.filter(p => alive(p.id)).length, G = nameOf(S.giver);
-  const k = [ph, S.att, g, lost, n, S.swap, S.card, S.ready.join(), S.by, S.players.length, spinning].join('|'); if (k === actKey) return; actKey = k;
+  const k = [ph, S.att, g, lost, n, S.swap, S.card, S.ready.join(), S.by, S.players.length, spinning, S.bot].join('|'); if (k === actKey) return; actKey = k;
   const M = $('msg'), A = $('act'), kids = []; const msg = (b, t) => { M.replaceChildren(); if (b) M.append(el('span', b, 'big')); if (t) M.append(t); };
   const btn = (t, f, c, d) => { const b = el('button', t, c); b.type = 'button'; b.onclick = f; b.disabled = !!d; kids.push(b); return b; };
   const act = (k, x) => () => send({ k, a: S.att, ...x });
   const draft = $('clue') ? $('clue').value : '';
-  if (ph === 'lobby') { msg(L('Комната ', 'Кімната ') + code, n < 2 ? L('Отправь друзьям ссылку. Нужно от двух до пяти игроков.', 'Надішли друзям посилання. Потрібно від двох до п’яти гравців.') : L(`Вас уже ${n}. Можно начинать.`, `Вас уже ${n}. Можна починати.`)); btn(L('Начать игру', 'Почати гру'), act('start'), 'red', n < 2); btn(L('Позвать друзей', 'Покликати друзів'), () => $('code').click(), 'alt'); }
+  const botBtn = () => { const b = btn(S.bot ? L('🤖 Бот-ведущий: включён', '🤖 Бот-ведучий: увімкнено') : L('🤖 Бот-ведущий: выключен', '🤖 Бот-ведучий: вимкнено'), () => send({ k: 'bot', on: !S.bot }), S.bot ? '' : 'alt'); b.setAttribute('aria-pressed', !!S.bot); };
+  if (ph === 'lobby') { msg(L('Комната ', 'Кімната ') + code, S.bot ? L('Бот крутит колесо и даёт подсказки, а вы угадываете. Можно играть даже одному.', 'Бот крутить колесо й дає підказки, а ви вгадуєте. Можна грати навіть самому.') : n < 2 ? L('Отправь друзьям ссылку. Нужно от двух до пяти игроков. Или включи бота.', 'Надішли друзям посилання. Потрібно від двох до п’яти гравців. Або увімкни бота.') : L(`Вас уже ${n}. Можно начинать.`, `Вас уже ${n}. Можна починати.`)); btn(L('Начать игру', 'Почати гру'), act('start'), 'red', n < need()); botBtn(); btn(L('Позвать друзей', 'Покликати друзів'), () => $('code').click(), 'alt'); }
   else if (ph === 'end') {
     const top = S.total * 4, q = S.score / top; msg(L(`${S.score} из ${top}`, `${S.score} з ${top}`), q >= .75 ? L('Вы читаете мысли друг друга.', 'Ви читаєте думки одне одного.') : q >= .5 ? L('Почти на одной волне. Ещё разок?', 'Майже на одній хвилі. Ще разок?') : q >= .25 ? L('Волна есть, но с помехами.', 'Хвиля є, але з перешкодами.') : L('Вы точно знакомы?', 'Ви точно знайомі?'));
-    const u = el('ul'); u.id = 'hist'; for (const r of S.log) { const li = el('li'), d = el('div', r.t); d.append(el('small', L(`${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведущий ${r.g}`, `${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведучий ${r.g}`))); li.append(d, el('b', '+' + r.p)); u.append(li); } kids.push(u); btn(L('Играть ещё', 'Грати ще'), act('start'), 'red', n < 2);
+    const u = el('ul'); u.id = 'hist'; for (const r of S.log) { const li = el('li'), d = el('div', clueOf(r)); d.append(el('small', L(`${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведущий ${r.g || 'бот'}`, `${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведучий ${r.g || 'бот'}`))); li.append(d, el('b', '+' + r.p)); u.append(li); } kids.push(u); btn(L('Играть ещё', 'Грати ще'), act('start'), 'red', n < need()); botBtn();
   }
   else if (lost && ph !== 'reveal') { msg('', L(`${G} без связи. Можно подождать или передать ход.`, `${G} без зв’язку. Можна зачекати або передати хід.`)); btn(L('Передать ход', 'Передати хід'), act('pass')); }
   else if (ph === 'spin') { if (g) { msg(L('Ты ведущий', 'Ти ведучий'), L('Крути колесо. Зону увидишь только ты.', 'Крути колесо. Зону побачиш тільки ти.')); btn(L('Крутить', 'Крутити'), spin, 'red', spinning || n < 2); } else msg('', L(`${G} крутит колесо…`, `${G} крутить колесо…`)); }
@@ -231,11 +253,11 @@ function actions() {
   }
   else if (ph === 'guess') {
     const w = guessers().filter(p => !S.ready.includes(p.id)).map(p => p.n);
-    if (g) msg(S.clue, S.by ? L(`Стрелку двигает ${nameOf(S.by)}`, `Стрілку рухає ${nameOf(S.by)}`) : L('Молчи и смотри, куда поставят стрелку.', 'Мовчи й дивись, куди поставлять стрілку.'));
-    else { msg(S.clue, S.ready.length && w.length ? L('Ждём: ', 'Чекаємо: ') + w.join(', ') : L('Двигай стрелку по шкале. Когда все согласны, открываем.', 'Рухай стрілку по шкалі. Коли всі згодні, відкриваємо.')); btn(S.ready.includes(me) ? L('Ждём остальных', 'Чекаємо на інших') : L('Согласен, открываем', 'Згода, відкриваємо'), () => { clearTimeout(lateT); send({ k: 'ready', a: S.att, v: +S.needle.toFixed(1) }); }, 'red', S.ready.includes(me)); }
+    if (g) msg(clueNow(), S.by ? L(`Стрелку двигает ${nameOf(S.by)}`, `Стрілку рухає ${nameOf(S.by)}`) : L('Молчи и смотри, куда поставят стрелку.', 'Мовчи й дивись, куди поставлять стрілку.'));
+    else { msg(clueNow(), S.ready.length && w.length ? L('Ждём: ', 'Чекаємо: ') + w.join(', ') : L('Двигай стрелку по шкале. Когда все согласны, открываем.', 'Рухай стрілку по шкалі. Коли всі згодні, відкриваємо.')); btn(S.ready.includes(me) ? L('Ждём остальных', 'Чекаємо на інших') : L('Согласен, открываем', 'Згода, відкриваємо'), () => { clearTimeout(lateT); send({ k: 'ready', a: S.att, v: +S.needle.toFixed(1) }); }, 'red', S.ready.includes(me)); }
   }
-  else if (ph === 'open') msg(S.clue, L('Открываем…', 'Відкриваємо…'));
-  else if (ph === 'reveal') { msg(S.pts ? `+${S.pts}` + (S.pts === 4 ? L(', в самый центр!', ', у самий центр!') : '') : L('Мимо', 'Повз'), L(`Подсказка: ${S.clue}`, `Підказка: ${S.clue}`)); btn(S.round >= S.total ? L('Итоги', 'Підсумки') : L('Дальше', 'Далі'), act('next'), 'red'); }
+  else if (ph === 'open') msg(clueNow(), L('Открываем…', 'Відкриваємо…'));
+  else if (ph === 'reveal') { msg(S.pts ? `+${S.pts}` + (S.pts === 4 ? L(', в самый центр!', ', у самий центр!') : '') : L('Мимо', 'Повз'), L(`Подсказка: ${clueNow()}`, `Підказка: ${clueNow()}`)); btn(S.round >= S.total ? L('Итоги', 'Підсумки') : L('Дальше', 'Далі'), act('next'), 'red'); }
   A.replaceChildren(...kids);
 }
 function drawChat() {
