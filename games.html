@@ -15,6 +15,7 @@ h1{letter-spacing:2px}
 </style></head><body><div id="lang"><button data-l="uk">UA</button><button data-l="en">EN</button></div><h1>F1gurist</h1><div class="top"><button id="upd">🔄 Оновити</button><div class="tip">👆 Оновіть перед тим, як заходити в гру</div></div><div id="st"></div>
 <div class="grid">
 <a href="cosmo2.html"><div class="e">⛸️</div><div><div class="t">Фігуристка: арена</div><div class="d">Забіг, мисливець, рекорди, гра разом</div></div></a>
+<a href="volna/uk/index.html"><div class="e">📻</div><div><div class="t">На одній хвилі</div><div class="d">Вгадуй думки друзів · 2–5 гравців, чат</div></div></a>
 <a href="kyiv.html" data-lock="kyiv"><div class="e">⚡</div><div><div class="t">Енергофронт: Київ</div><div class="d">Тримай світло, воду й тепло 3 дні · телефон</div></div></a>
 <a href="knight_m.html" data-lock="knm"><div class="e">🗡️</div><div><div class="t">Лицар Вова: Підземелля 📱</div><div class="d">Рогалік — версія для телефона</div></div></a>
 <a href="knight.html" data-lock="knp"><div class="e">🗡️</div><div><div class="t">Лицар Вова: Підземелля 💻</div><div class="d">Рогалік — версія для комп’ютера</div></div></a>
@@ -30,12 +31,12 @@ h1{letter-spacing:2px}
 <a href="chaika.html" data-lock="chaika" style="border-color:#ffb020"><div class="e">🕊</div><div><div class="t">Чайка на роликах</div><div class="d">Роллердром і окружна · тестова версія</div></div></a>
 </div>
 <script>
-const MENU_V=2;
+const MENU_V=3;
 const links=[...document.querySelectorAll('.grid a')], base=links.map(a=>a.getAttribute('href'));
 const st=document.getElementById('st');
 let LANG='uk';try{LANG=localStorage.getItem('cosmo_lang')||'uk'}catch(e){}
 const L=(u,e)=>LANG==='en'?e:u;let stFn=null;const setSt=f=>{stFn=f;st.textContent=f();};
-const TR={'Фігуристка: арена':'Figure Skater: Arena','Забіг, мисливець, рекорди, гра разом':'Run, leaderboard, play together','Енергофронт: Київ':'Energy Front: Kyiv','Тримай світло, воду й тепло 3 дні · телефон':'Keep power, water and heat for 3 days · phone',
+const TR={'На одній хвилі':'On the Same Wave','Вгадуй думки друзів · 2–5 гравців, чат':'Guess what friends think · 2–5 players, chat (in Ukrainian)','Фігуристка: арена':'Figure Skater: Arena','Забіг, мисливець, рекорди, гра разом':'Run, leaderboard, play together','Енергофронт: Київ':'Energy Front: Kyiv','Тримай світло, воду й тепло 3 дні · телефон':'Keep power, water and heat for 3 days · phone',
 'Лицар Вова: Підземелля 📱':'Knight Vova: Dungeon 📱','Лицар Вова: Підземелля 💻':'Knight Vova: Dungeon 💻','Рогалік — версія для телефона':'Roguelite — phone version','Рогалік — версія для комп’ютера':'Roguelite — computer version',
 'Заточка ковзанів':'Skate Sharpening','3 замовлення, іскри, заусенці, рекорди':'3 orders, sparks, burrs, records','Сортування ковзанів':'Skate Sorting','5 доріжок, кошики міняються':'5 lanes, baskets keep changing','Ковзани олією':'Skates in Oil','Сортування в стилі живопису':'Sorting in painting style',
 'Мячик':'Ball','Катайся й збирай зірочки':'Roll and collect stars','Вова і колба':'Vova and the Flask','Тапай, вибухай, збивай фігуриста':'Tap, explode, knock the skater','Хорор на катку':'Rink Horror','Тікай і не озирайся':'Run and don’t look back',

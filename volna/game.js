@@ -1,4 +1,5 @@
 'use strict';
+const UK = document.documentElement.lang === 'uk', L = (ru, uk) => UK ? uk : ru;
 const $ = id => document.getElementById(id), MAX = 5, OFF = 10000;
 const COL = ['#e8402f', '#13a89a', '#7a4fd0', '#e07a00', '#1f7fd6'];
 const store = (s, k, v) => { try { if (v === undefined) return window[s].getItem('volna_' + k); window[s].setItem('volna_' + k, v); } catch (e) { return null; } };
@@ -47,11 +48,12 @@ function recv(p) {
 
 // ---------- игра. Состояние ведёт хозяин комнаты; если он пропал, его место занимает следующий ----------
 const alive = id => id === me || Date.now() - (seen[id] || 0) < OFF;
-const pOf = id => S && S.players.find(p => p.id === id), nameOf = id => (pOf(id) || {}).n || 'Игрок';
+const pOf = id => S && S.players.find(p => p.id === id), nameOf = id => (pOf(id) || {}).n || L('Игрок', 'Гравець');
 const isHost = () => S && S.host === me, isGiver = () => S && S.giver === me;
 const guessers = () => S.players.filter(p => p.id !== S.giver && alive(p.id));
 const sync = () => { S.rev++; send({ k: 'st', s: S }); };
-const say = t => send({ k: 'chat', sys: 1, t });
+const say = (q, t) => send({ k: 'chat', sys: 1, q, t: String(t) });
+const SYS = { back: t => t + L(' снова с нами', ' знову з нами'), join: t => t + L(' заходит в комнату', ' заходить до кімнати'), clue: t => L('Подсказка: ', 'Підказка: ') + t, pts: t => +t ? L('Попали! Очков: ', 'Влучили! Очок: ') + t : L('Мимо, ноль очков', 'Повз, нуль очок') };
 const newer = s => !S || s.ep > S.ep || (s.ep === S.ep && (s.host === S.host ? s.rev >= S.rev : s.host < S.host));
 
 function handle(m) {
@@ -63,9 +65,10 @@ function handle(m) {
     if (!joined) { joined = true; helloN = 0; show(); } afterState(); render();
   } else if (m.k === 'chat') {
     if (!m.sys && S && !pOf(m.f)) return; if (m.sys && S && m.f !== S.host) return;
-    chat.push({ f: m.sys ? '' : m.f, n: m.sys ? '' : nameOf(m.f), t: clip(m.t, 200) }); if (chat.length > 60) chat.shift(); drawChat();
-  } else if (m.k === 'hist') { if (m.to === me && !chat.length && Array.isArray(m.c)) { chat = m.c.slice(-60).map(c => ({ f: String(c.f), n: clip(c.n, 16), t: clip(c.t, 200) })); drawChat(); } }
-  else if (m.k === 'full') { if (m.to === me && !joined) leave('В комнате уже пять игроков'); }
+    if (m.sys && !Object.hasOwn(SYS, m.q)) return;
+    chat.push({ f: m.sys ? '' : m.f, q: m.sys ? m.q : '', n: m.sys ? '' : nameOf(m.f), t: clip(m.t, 200) }); if (chat.length > 60) chat.shift(); drawChat();
+  } else if (m.k === 'hist') { if (m.to === me && !chat.length && Array.isArray(m.c)) { chat = m.c.slice(-60).map(c => ({ f: String(c.f), q: Object.hasOwn(SYS, c.q) ? c.q : '', n: clip(c.n, 16), t: clip(c.t, 200) })); drawChat(); } }
+  else if (m.k === 'full') { if (m.to === me && !joined) leave(L('В комнате уже пять игроков', 'У кімнаті вже п’ять гравців')); }
   else if (m.k === 'nd') { if (S && m.f !== me && S.phase === 'guess' && m.a === S.att && m.f !== S.giver && pOf(m.f)) { S.needle = num(m.v); S.ready = []; S.by = m.f; if (!dragging) moveNeedle(true); actions(); } }
   else if (m.k === 'bye') { seen[m.f] = 0; if (S) render(); }
   if (isHost()) host(m);
@@ -74,14 +77,14 @@ function host(m) {
   const g = m.f === S.giver, P = pOf(m.f), a = m.a === S.att;
   if (m.k === 'hello') {
     if (!P) {
-      const n = clip(m.n, 16) || 'Игрок', old = S.players.find(p => p.n === n && !alive(p.id));
+      const n = clip(m.n, 16) || L('Игрок', 'Гравець'), old = S.players.find(p => p.n === n && !alive(p.id));
       if (old) { if (S.giver === old.id) S.giver = m.f; old.id = m.f; }
       else {
         if (S.players.length >= MAX) { const i = S.players.findIndex(p => !alive(p.id) && p.id !== S.giver); if (i < 0) return send({ k: 'full', to: m.f }); S.players.splice(i, 1); }
         const c = COL.findIndex((_, i) => !S.players.some(p => p.c === i)); S.players.push({ id: m.f, n, c });
       }
       if (S.phase === 'guess') S.ready = [];
-      say((n) + (old ? ' снова с нами' : ' заходит в комнату'));
+      say(old ? 'back' : 'join', n);
     }
     sync(); send({ k: 'hist', to: m.f, c: chat });
   }
@@ -90,11 +93,11 @@ function host(m) {
     const n = S.players.filter(p => alive(p.id)).length; Object.assign(S, { round: 0, total: n < 4 ? 6 : n * 2, score: 0, log: [], giver: S.giver || S.players[S.players.length - 1].id }); nextTurn(true);
   }
   else if (m.k === 'card' && g && a && (S.phase === 'spin' || (S.phase === 'clue' && !S.swap)) && CARDS[m.c]) { if (S.phase === 'clue') S.swap = 1; S.phase = 'clue'; S.card = m.c; S.used.push(m.c); if (S.used.length > CARDS.length - 10) S.used = S.used.slice(-20); sync(); }
-  else if (m.k === 'clue' && g && a && S.phase === 'clue' && clip(m.t, 60)) { S.clue = clip(m.t, 60); S.phase = 'guess'; S.needle = 50; S.ready = []; S.by = ''; say('Подсказка: ' + S.clue); sync(); }
+  else if (m.k === 'clue' && g && a && S.phase === 'clue' && clip(m.t, 60)) { S.clue = clip(m.t, 60); S.phase = 'guess'; S.needle = 50; S.ready = []; S.by = ''; say('clue', S.clue); sync(); }
   else if (m.k === 'ready' && !g && a && S.phase === 'guess') { if (Math.abs(num(m.v) - S.needle) > 1.5 && S.by !== m.f) return sync(); S.needle = num(m.v); if (!S.ready.includes(m.f)) S.ready.push(m.f); if (!checkReady()) sync(); }
   else if (m.k === 'open' && g && a && S.phase === 'open') {
     S.target = num(m.t); const d = Math.abs(S.target - S.needle); S.pts = d <= 2.5 ? 4 : d <= 7.5 ? 3 : d <= 12.5 ? 2 : 0; S.score += S.pts; S.phase = 'reveal';
-    S.log.push({ c: S.card, t: S.clue, g: nameOf(S.giver), p: S.pts }); say(S.pts ? 'Попали! Очков: ' + S.pts : 'Мимо, ноль очков'); sync();
+    S.log.push({ c: S.card, t: S.clue, g: nameOf(S.giver), p: S.pts }); say('pts', S.pts); sync();
   }
   else if (m.k === 'next' && a && S.phase === 'reveal') { if (S.round >= S.total) { S.phase = 'end'; sync(); } else nextTurn(true); }
   else if (m.k === 'redo' && g && a) { S.phase = 'spin'; fresh(); sync(); }
@@ -127,29 +130,30 @@ setInterval(() => {
 }, 1000);
 addEventListener('pagehide', () => { if (joined) send({ k: 'bye' }); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && joined) { for (const k in seen) if (seen[k]) seen[k] = last = Date.now(); send({ k: 'hello', n: nick }); } });
-function hello() { helloT = Date.now(); if (++helloN > 5) return leave(links.some(c => c.up) ? 'Такой комнаты нет или в ней никого не осталось' : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз'); send({ k: 'hello', n: nick }); }
+function hello() { helloT = Date.now(); if (++helloN > 5) return leave(links.some(c => c.up) ? L('Такой комнаты нет или в ней никого не осталось', 'Такої кімнати немає або в ній нікого не лишилося') : L('Нет связи с сервером. Проверь интернет и попробуй ещё раз', 'Немає зв’язку із сервером. Перевір інтернет і спробуй ще раз')); send({ k: 'hello', n: nick }); }
 
 // ---------- вход ----------
+{ const a = $('lang'), go = () => { a.hash = location.hash; }; go(); a.onclick = go; }
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function busy(b) { $('mk').disabled = $('jn').disabled = b; }
 async function enter(create) {
-  nick = clip($('nick').value, 16); if (!nick) { $('err').textContent = 'Сначала напиши имя'; $('nick').focus(); return; }
+  nick = clip($('nick').value, 16); if (!nick) { $('err').textContent = L('Сначала напиши имя', 'Спершу напиши ім’я'); $('nick').focus(); return; }
   const c = create ? [...crypto.getRandomValues(new Uint8Array(6))].map(b => ABC[b % ABC.length]).join('') : clip($('jc').value, 6).toUpperCase();
-  if (c.length !== 6) { $('err').textContent = 'В коде шесть знаков'; return; }
-  store('localStorage', 'nick', nick); busy(true); $('err').textContent = create ? '' : 'Ищу комнату…'; code = c; S = null; chat = []; helloN = 0; helloT = 0;
-  try { await connect(); } catch (e) { return leave('Браузер не смог подключиться'); }
+  if (c.length !== 6) { $('err').textContent = L('В коде шесть знаков', 'У коді шість знаків'); return; }
+  store('localStorage', 'nick', nick); busy(true); $('err').textContent = create ? '' : L('Ищу комнату…', 'Шукаю кімнату…'); code = c; S = null; chat = []; helloN = 0; helloT = 0;
+  try { await connect(); } catch (e) { return leave(L('Браузер не смог подключиться', 'Браузер не зміг під’єднатися')); }
   if (create) { S = { ep: 1, rev: 0, att: 0, host: me, phase: 'lobby', players: [{ id: me, n: nick, c: 0 }], round: 0, total: 6, score: 0, giver: '', used: [], log: [] }; fresh(); joined = true; show(); sync(); } else hello();
 }
 function leave(t) { for (const c of links) c.end(true); links = []; key = null; code = ''; S = null; joined = false; busy(false); $('game').hidden = true; $('home').hidden = false; $('net').hidden = true; $('err').textContent = t; }
 function show() { $('home').hidden = true; $('game').hidden = false; busy(false); history.replaceState(null, '', location.pathname + location.search + '#' + code); render(); }
 $('hf').onsubmit = e => { e.preventDefault(); enter($('jc').value.trim().length === 6 && document.activeElement === $('jc') ? false : !$('mk').dataset.join); }; $('jn').onclick = () => enter(false);
 $('nick').value = store('localStorage', 'nick') || '';
-{ const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z0-9]{6}$/.test(h)) { $('jc').value = h; $('mk').textContent = 'Войти в комнату ' + h; $('mk').dataset.join = 1; $('jn').parentElement.hidden = true; } }
+{ const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z0-9]{6}$/.test(h)) { $('jc').value = h; $('mk').textContent = L('Войти в комнату ', 'Увійти до кімнати ') + h; $('mk').dataset.join = 1; $('jn').parentElement.hidden = true; } }
 $('code').onclick = async () => {
   const u = location.href; let ok = false;
-  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'На одной волне', text: 'Заходи играть, комната ' + code, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: L('На одной волне', 'На одній хвилі'), text: L('Заходи играть, комната ', 'Заходь грати, кімната ') + code, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(u); ok = true; } catch (e) { }
-  $('code').textContent = ok ? 'Ссылка скопирована' : 'Код ' + code; setTimeout(head, 1600);
+  $('code').textContent = ok ? L('Ссылка скопирована', 'Посилання скопійовано') : 'Код ' + code; setTimeout(head, 1600);
 };
 
 // ---------- шкала ----------
@@ -181,7 +185,7 @@ $('svg').onpointerup = $('svg').onpointercancel = e => { if (!dragging) return; 
 $('svg').onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d && canMove()) { e.preventDefault(); setNeedle(S.needle + d, true); } };
 
 // ---------- экран ----------
-function head() { if (S) $('code').textContent = 'Позвать: ' + code; }
+function head() { if (S) $('code').textContent = L('Позвать: ', 'Покликати: ') + code; }
 let spinning = false;
 function spin() {
   const free = CARDS.map((_, i) => i).filter(i => !S.used.includes(i)), t = 3 + Math.random() * 94; secret = { r: code + S.att, t }; store('sessionStorage', 'secret', JSON.stringify(secret));
@@ -190,15 +194,15 @@ function spin() {
 }
 function render() {
   if (!S || $('game').hidden) return; head(); const ph = S.phase, mine = isGiver() && secret && secret.r === code + S.att;
-  $('rd').textContent = ph === 'lobby' ? '' : `Раунд ${S.round} из ${S.total}`; $('sc').textContent = ph === 'lobby' ? '' : `Очки: ${S.score}`;
-  $('pl').replaceChildren(...S.players.map(p => { const s = el('span', null, (alive(p.id) ? '' : 'off ') + (p.id === S.giver && ph !== 'lobby' && ph !== 'end' ? 'g' : '')), i = el('i'); i.style.background = COL[p.c] || COL[0]; s.append(i, p.n + (p.id === me ? ' (ты)' : '') + (S.ready.includes(p.id) && ph === 'guess' ? ' ✓' : '')); return s; }));
+  $('rd').textContent = ph === 'lobby' ? '' : L(`Раунд ${S.round} из ${S.total}`, `Раунд ${S.round} з ${S.total}`); $('sc').textContent = ph === 'lobby' ? '' : `Очки: ${S.score}`;
+  $('pl').replaceChildren(...S.players.map(p => { const s = el('span', null, (alive(p.id) ? '' : 'off ') + (p.id === S.giver && ph !== 'lobby' && ph !== 'end' ? 'g' : '')), i = el('i'); i.style.background = COL[p.c] || COL[0]; s.append(i, p.n + (p.id === me ? L(' (ты)', ' (ти)') : '') + (S.ready.includes(p.id) && ph === 'guess' ? ' ✓' : '')); return s; }));
   const t = ph === 'reveal' ? S.target : mine ? secret.t : null, open = t !== null && ph !== 'spin' && ph !== 'end' && ph !== 'lobby';
   if (t !== null && !spinning) { $('wed').setAttribute('class', ''); $('wed').style.transform = `rotate(${deg(t)}deg)`; }
   $('wed').style.visibility = open || spinning ? 'visible' : 'hidden'; $('lid').setAttribute('class', open || spinning ? 'open' : ph === 'spin' ? 'sh' : '');
   $('ndl').style.visibility = ph === 'guess' || ph === 'open' || ph === 'reveal' || ph === 'lobby' ? 'visible' : 'hidden'; if (!dragging) moveNeedle(true);
   $('dial').className = canMove() ? 'can' : ''; $('dial').hidden = ph === 'end';
   const c = CARDS[S.card]; $('cat').textContent = c ? CATS[c[0]].n : ''; const [a, b] = $('poles').children; a.textContent = c ? '← ' + c[1] : ''; b.textContent = c ? c[2] + ' →' : '';
-  $('ci').disabled = isGiver() && ph === 'guess'; $('ci').placeholder = $('ci').disabled ? 'Ведущий молчит, пока все угадывают' : 'Написать в чат';
+  $('ci').disabled = isGiver() && ph === 'guess'; $('ci').placeholder = $('ci').disabled ? L('Ведущий молчит, пока все угадывают', 'Ведучий мовчить, поки всі вгадують') : L('Написать в чат', 'Написати в чат');
   actions();
 }
 let actKey = '', ideas = [];
@@ -209,34 +213,34 @@ function actions() {
   const btn = (t, f, c, d) => { const b = el('button', t, c); b.type = 'button'; b.onclick = f; b.disabled = !!d; kids.push(b); return b; };
   const act = (k, x) => () => send({ k, a: S.att, ...x });
   const draft = $('clue') ? $('clue').value : '';
-  if (ph === 'lobby') { msg('Комната ' + code, n < 2 ? 'Отправь друзьям ссылку. Нужно от двух до пяти игроков.' : `Вас уже ${n}. Можно начинать.`); btn('Начать игру', act('start'), 'red', n < 2); btn('Позвать друзей', () => $('code').click(), 'alt'); }
+  if (ph === 'lobby') { msg(L('Комната ', 'Кімната ') + code, n < 2 ? L('Отправь друзьям ссылку. Нужно от двух до пяти игроков.', 'Надішли друзям посилання. Потрібно від двох до п’яти гравців.') : L(`Вас уже ${n}. Можно начинать.`, `Вас уже ${n}. Можна починати.`)); btn(L('Начать игру', 'Почати гру'), act('start'), 'red', n < 2); btn(L('Позвать друзей', 'Покликати друзів'), () => $('code').click(), 'alt'); }
   else if (ph === 'end') {
-    const top = S.total * 4, q = S.score / top; msg(`${S.score} из ${top}`, q >= .75 ? 'Вы читаете мысли друг друга.' : q >= .5 ? 'Почти на одной волне. Ещё разок?' : q >= .25 ? 'Волна есть, но с помехами.' : 'Вы точно знакомы?');
-    const u = el('ul'); u.id = 'hist'; for (const r of S.log) { const li = el('li'), d = el('div', r.t); d.append(el('small', `${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведущий ${r.g}`)); li.append(d, el('b', '+' + r.p)); u.append(li); } kids.push(u); btn('Играть ещё', act('start'), 'red', n < 2);
+    const top = S.total * 4, q = S.score / top; msg(L(`${S.score} из ${top}`, `${S.score} з ${top}`), q >= .75 ? L('Вы читаете мысли друг друга.', 'Ви читаєте думки одне одного.') : q >= .5 ? L('Почти на одной волне. Ещё разок?', 'Майже на одній хвилі. Ще разок?') : q >= .25 ? L('Волна есть, но с помехами.', 'Хвиля є, але з перешкодами.') : L('Вы точно знакомы?', 'Ви точно знайомі?'));
+    const u = el('ul'); u.id = 'hist'; for (const r of S.log) { const li = el('li'), d = el('div', r.t); d.append(el('small', L(`${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведущий ${r.g}`, `${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведучий ${r.g}`))); li.append(d, el('b', '+' + r.p)); u.append(li); } kids.push(u); btn(L('Играть ещё', 'Грати ще'), act('start'), 'red', n < 2);
   }
-  else if (lost && ph !== 'reveal') { msg('', `${G} без связи. Можно подождать или передать ход.`); btn('Передать ход', act('pass')); }
-  else if (ph === 'spin') { if (g) { msg('Ты ведущий', 'Крути колесо. Зону увидишь только ты.'); btn('Крутить', spin, 'red', spinning || n < 2); } else msg('', `${G} крутит колесо…`); }
+  else if (lost && ph !== 'reveal') { msg('', L(`${G} без связи. Можно подождать или передать ход.`, `${G} без зв’язку. Можна зачекати або передати хід.`)); btn(L('Передать ход', 'Передати хід'), act('pass')); }
+  else if (ph === 'spin') { if (g) { msg(L('Ты ведущий', 'Ти ведучий'), L('Крути колесо. Зону увидишь только ты.', 'Крути колесо. Зону побачиш тільки ти.')); btn(L('Крутить', 'Крутити'), spin, 'red', spinning || n < 2); } else msg('', L(`${G} крутит колесо…`, `${G} крутить колесо…`)); }
   else if (ph === 'clue') {
-    if (!g) msg('', `${G} видит зону и придумывает подсказку.`);
+    if (!g) msg('', L(`${G} видит зону и придумывает подсказку.`, `${G} бачить зону й вигадує підказку.`));
     else {
-      msg('', 'Придумай, что стоит на шкале ровно там, где зона.');
-      const f = el('form'), i = el('input'); i.id = 'clue'; i.maxLength = 60; i.placeholder = 'Твоя подсказка'; i.setAttribute('aria-label', 'Подсказка'); i.autocomplete = 'off'; i.value = draft; f.append(i, el('button', 'Отправить', 'red')); f.onsubmit = e => { e.preventDefault(); if (clip(i.value, 60)) act('clue', { t: i.value })(); }; kids.push(f);
+      msg('', L('Придумай, что стоит на шкале ровно там, где зона.', 'Вигадай, що стоїть на шкалі саме там, де зона.'));
+      const f = el('form'), i = el('input'); i.id = 'clue'; i.maxLength = 60; i.placeholder = L('Твоя подсказка', 'Твоя підказка'); i.setAttribute('aria-label', L('Подсказка', 'Підказка')); i.autocomplete = 'off'; i.value = draft; f.append(i, el('button', L('Отправить', 'Надіслати'), 'red')); f.onsubmit = e => { e.preventDefault(); if (clip(i.value, 60)) act('clue', { t: i.value })(); }; kids.push(f);
       const box = el('div'); box.id = 'ideas'; kids.push(box); const pool = CATS[CARDS[S.card][0]].ideas;
       const deal = () => { ideas = pool.slice().sort(() => Math.random() - .5).slice(0, 4); box.replaceChildren(...ideas.map(t => { const b = el('button', t, 'alt'); b.type = 'button'; b.onclick = () => { i.value = t; i.focus(); }; return b; })); };
-      btn('Подкинуть идеи', deal); if (!S.swap) btn('Другая шкала', () => { const fr = CARDS.map((_, j) => j).filter(j => !S.used.includes(j)); act('card', { c: fr[Math.floor(Math.random() * fr.length)] })(); }, 'alt');
+      btn(L('Подкинуть идеи', 'Підкинути ідеї'), deal); if (!S.swap) btn(L('Другая шкала', 'Інша шкала'), () => { const fr = CARDS.map((_, j) => j).filter(j => !S.used.includes(j)); act('card', { c: fr[Math.floor(Math.random() * fr.length)] })(); }, 'alt');
     }
   }
   else if (ph === 'guess') {
     const w = guessers().filter(p => !S.ready.includes(p.id)).map(p => p.n);
-    if (g) msg(S.clue, S.by ? `Стрелку двигает ${nameOf(S.by)}` : 'Молчи и смотри, куда поставят стрелку.');
-    else { msg(S.clue, S.ready.length && w.length ? 'Ждём: ' + w.join(', ') : 'Двигай стрелку по шкале. Когда все согласны, открываем.'); btn(S.ready.includes(me) ? 'Ждём остальных' : 'Согласен, открываем', () => { clearTimeout(lateT); send({ k: 'ready', a: S.att, v: +S.needle.toFixed(1) }); }, 'red', S.ready.includes(me)); }
+    if (g) msg(S.clue, S.by ? L(`Стрелку двигает ${nameOf(S.by)}`, `Стрілку рухає ${nameOf(S.by)}`) : L('Молчи и смотри, куда поставят стрелку.', 'Мовчи й дивись, куди поставлять стрілку.'));
+    else { msg(S.clue, S.ready.length && w.length ? L('Ждём: ', 'Чекаємо: ') + w.join(', ') : L('Двигай стрелку по шкале. Когда все согласны, открываем.', 'Рухай стрілку по шкалі. Коли всі згодні, відкриваємо.')); btn(S.ready.includes(me) ? L('Ждём остальных', 'Чекаємо на інших') : L('Согласен, открываем', 'Згода, відкриваємо'), () => { clearTimeout(lateT); send({ k: 'ready', a: S.att, v: +S.needle.toFixed(1) }); }, 'red', S.ready.includes(me)); }
   }
-  else if (ph === 'open') msg(S.clue, 'Открываем…');
-  else if (ph === 'reveal') { msg(S.pts ? `+${S.pts}` + (S.pts === 4 ? ', в самый центр!' : '') : 'Мимо', `Подсказка: ${S.clue}`); btn(S.round >= S.total ? 'Итоги' : 'Дальше', act('next'), 'red'); }
+  else if (ph === 'open') msg(S.clue, L('Открываем…', 'Відкриваємо…'));
+  else if (ph === 'reveal') { msg(S.pts ? `+${S.pts}` + (S.pts === 4 ? L(', в самый центр!', ', у самий центр!') : '') : L('Мимо', 'Повз'), L(`Подсказка: ${S.clue}`, `Підказка: ${S.clue}`)); btn(S.round >= S.total ? L('Итоги', 'Підсумки') : L('Дальше', 'Далі'), act('next'), 'red'); }
   A.replaceChildren(...kids);
 }
 function drawChat() {
   const L = $('log'), low = L.scrollHeight - L.scrollTop - L.clientHeight < 60;
-  L.replaceChildren(...chat.map(c => { if (!c.f) return el('p', c.t, 's'); const p = el('p'), b = el('b', c.n + ': '), q = pOf(c.f); b.style.color = q ? COL[q.c] : ''; p.append(b, c.t); return p; })); if (low) L.scrollTop = L.scrollHeight;
+  L.replaceChildren(...chat.map(c => { if (!c.f) return el('p', c.q ? SYS[c.q](c.t) : c.t, 's'); const p = el('p'), b = el('b', c.n + ': '), q = pOf(c.f); b.style.color = q ? COL[q.c] : ''; p.append(b, c.t); return p; })); if (low) L.scrollTop = L.scrollHeight;
 }
 $('cf').onsubmit = e => { e.preventDefault(); const t = clip($('ci').value, 200); if (!t || !S || $('ci').disabled) return; send({ k: 'chat', t }); $('ci').value = ''; $('log').scrollTop = 1e9; };
