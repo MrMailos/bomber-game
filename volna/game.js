@@ -133,7 +133,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && jo
 function hello() { helloT = Date.now(); if (++helloN > 5) return leave(links.some(c => c.up) ? L('Такой комнаты нет или в ней никого не осталось', 'Такої кімнати немає або в ній нікого не лишилося') : L('Нет связи с сервером. Проверь интернет и попробуй ещё раз', 'Немає зв’язку із сервером. Перевір інтернет і спробуй ще раз')); send({ k: 'hello', n: nick }); }
 
 // ---------- вход ----------
-{ const a = $('lang'), go = () => { a.hash = location.hash; }; go(); a.onclick = go; }
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 function busy(b) { $('mk').disabled = $('jn').disabled = b; }
 async function enter(create) {
