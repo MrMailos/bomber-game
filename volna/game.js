@@ -1,0 +1,242 @@
+'use strict';
+const $ = id => document.getElementById(id), MAX = 5, OFF = 10000;
+const COL = ['#e8402f', '#13a89a', '#7a4fd0', '#e07a00', '#1f7fd6'];
+const store = (s, k, v) => { try { if (v === undefined) return window[s].getItem('volna_' + k); window[s].setItem('volna_' + k, v); } catch (e) { return null; } };
+const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
+const clip = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+const num = v => typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(100, v)) : 50;
+const rid = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+let me = store('sessionStorage', 'id'); if (!me) store('sessionStorage', 'id', me = rid());
+let nick = '', code = '', S = null, seen = {}, chat = [], joined = false, helloN = 0, helloT = 0;
+let secret = null;                       // цель знает только ведущий: {r: номер попытки, t: 0..100}
+try { secret = JSON.parse(store('sessionStorage', 'secret') || 'null'); } catch (e) { }
+
+// ---------- связь: зашифрованные сообщения через открытые MQTT-серверы, сразу несколько на случай сбоя ----------
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('ws');
+const BROKERS = local ? local.split(',') : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+let links = [], key = null, topic = '', got = new Set(), out = 0;
+const boot = rid();
+async function connect() {
+  const te = new TextEncoder(), base = await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('volna-v1'), iterations: 100000 }, base, 384));
+  key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  topic = 'volna1/' + [...bits.slice(32)].map(b => b.toString(16).padStart(2, '0')).join('');
+  links = BROKERS.map(u => {
+    const c = mqtt.connect(u, { clientId: 'v' + rid(), clean: true, keepalive: 20, reconnectPeriod: 2500, connectTimeout: 8000, queueQoSZero: true });
+    c.on('connect', () => { c.subscribe(topic); c.up = true; netUI(); }); c.on('close', () => { c.up = false; netUI(); }); c.on('error', () => { });
+    c.on('message', (t, p) => recv(p)); return c;
+  });
+}
+let netT = 0;
+function netUI() { clearTimeout(netT); if (links.some(c => c.up)) $('net').hidden = true; else netT = setTimeout(() => { $('net').hidden = !code; }, 4000); }
+let outQ = Promise.resolve(), inQ = Promise.resolve();
+function send(m) {
+  m = { ...m, f: me, i: boot + (++out) }; handle(m);
+  outQ = outQ.then(async () => {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), b = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(m))));
+    const p = new Uint8Array(12 + b.length); p.set(iv); p.set(b, 12); for (const c of links) if (c.up || m.k !== 'hb') c.publish(topic, p);
+  }).catch(() => { });
+}
+function recv(p) {
+  inQ = inQ.then(async () => {
+    p = new Uint8Array(p); const m = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: p.slice(0, 12) }, key, p.slice(12))));
+    if (!m || typeof m.f !== 'string' || m.f === me || got.has(m.i)) return; got.add(m.i); if (got.size > 3000) got = new Set([...got].slice(-1000)); handle(m);
+  }).catch(() => { });
+}
+
+// ---------- игра. Состояние ведёт хозяин комнаты; если он пропал, его место занимает следующий ----------
+const alive = id => id === me || Date.now() - (seen[id] || 0) < OFF;
+const pOf = id => S && S.players.find(p => p.id === id), nameOf = id => (pOf(id) || {}).n || 'Игрок';
+const isHost = () => S && S.host === me, isGiver = () => S && S.giver === me;
+const guessers = () => S.players.filter(p => p.id !== S.giver && alive(p.id));
+const sync = () => { S.rev++; send({ k: 'st', s: S }); };
+const say = t => send({ k: 'chat', sys: 1, t });
+const newer = s => !S || s.ep > S.ep || (s.ep === S.ep && (s.host === S.host ? s.rev >= S.rev : s.host < S.host));
+
+function handle(m) {
+  if (m.k !== 'bye') seen[m.f] = Date.now();
+  if (m.k === 'st') {
+    const s = m.s; if (m.f === me) return render(); if (!s || !Array.isArray(s.players) || s.host !== m.f || !newer(s)) return;
+    if (!s.players.some(p => p.id === me)) { if (joined) { S = s; joined = false; hello(); } return; }
+    const drag = dragging && S && S.att === s.att ? S.needle : null; S = s; if (drag !== null) S.needle = drag;
+    if (!joined) { joined = true; helloN = 0; show(); } afterState(); render();
+  } else if (m.k === 'chat') {
+    if (!m.sys && S && !pOf(m.f)) return; if (m.sys && S && m.f !== S.host) return;
+    chat.push({ f: m.sys ? '' : m.f, n: m.sys ? '' : nameOf(m.f), t: clip(m.t, 200) }); if (chat.length > 60) chat.shift(); drawChat();
+  } else if (m.k === 'hist') { if (m.to === me && !chat.length && Array.isArray(m.c)) { chat = m.c.slice(-60).map(c => ({ f: String(c.f), n: clip(c.n, 16), t: clip(c.t, 200) })); drawChat(); } }
+  else if (m.k === 'full') { if (m.to === me && !joined) leave('В комнате уже пять игроков'); }
+  else if (m.k === 'nd') { if (S && m.f !== me && S.phase === 'guess' && m.a === S.att && m.f !== S.giver && pOf(m.f)) { S.needle = num(m.v); S.ready = []; S.by = m.f; if (!dragging) moveNeedle(true); actions(); } }
+  else if (m.k === 'bye') { seen[m.f] = 0; if (S) render(); }
+  if (isHost()) host(m);
+}
+function host(m) {
+  const g = m.f === S.giver, P = pOf(m.f), a = m.a === S.att;
+  if (m.k === 'hello') {
+    if (!P) {
+      const n = clip(m.n, 16) || 'Игрок', old = S.players.find(p => p.n === n && !alive(p.id));
+      if (old) { if (S.giver === old.id) S.giver = m.f; old.id = m.f; }
+      else {
+        if (S.players.length >= MAX) { const i = S.players.findIndex(p => !alive(p.id) && p.id !== S.giver); if (i < 0) return send({ k: 'full', to: m.f }); S.players.splice(i, 1); }
+        const c = COL.findIndex((_, i) => !S.players.some(p => p.c === i)); S.players.push({ id: m.f, n, c });
+      }
+      if (S.phase === 'guess') S.ready = [];
+      say((n) + (old ? ' снова с нами' : ' заходит в комнату'));
+    }
+    sync(); send({ k: 'hist', to: m.f, c: chat });
+  }
+  else if (!P) return;
+  else if (m.k === 'start' && (S.phase === 'lobby' || S.phase === 'end') && S.players.filter(p => alive(p.id)).length > 1) {
+    const n = S.players.filter(p => alive(p.id)).length; Object.assign(S, { round: 0, total: n < 4 ? 6 : n * 2, score: 0, log: [], giver: S.giver || S.players[S.players.length - 1].id }); nextTurn(true);
+  }
+  else if (m.k === 'card' && g && a && (S.phase === 'spin' || (S.phase === 'clue' && !S.swap)) && CARDS[m.c]) { if (S.phase === 'clue') S.swap = 1; S.phase = 'clue'; S.card = m.c; S.used.push(m.c); if (S.used.length > CARDS.length - 10) S.used = S.used.slice(-20); sync(); }
+  else if (m.k === 'clue' && g && a && S.phase === 'clue' && clip(m.t, 60)) { S.clue = clip(m.t, 60); S.phase = 'guess'; S.needle = 50; S.ready = []; S.by = ''; say('Подсказка: ' + S.clue); sync(); }
+  else if (m.k === 'ready' && !g && a && S.phase === 'guess') { if (Math.abs(num(m.v) - S.needle) > 1.5 && S.by !== m.f) return sync(); S.needle = num(m.v); if (!S.ready.includes(m.f)) S.ready.push(m.f); if (!checkReady()) sync(); }
+  else if (m.k === 'open' && g && a && S.phase === 'open') {
+    S.target = num(m.t); const d = Math.abs(S.target - S.needle); S.pts = d <= 2.5 ? 4 : d <= 7.5 ? 3 : d <= 12.5 ? 2 : 0; S.score += S.pts; S.phase = 'reveal';
+    S.log.push({ c: S.card, t: S.clue, g: nameOf(S.giver), p: S.pts }); say(S.pts ? 'Попали! Очков: ' + S.pts : 'Мимо, ноль очков'); sync();
+  }
+  else if (m.k === 'next' && a && S.phase === 'reveal') { if (S.round >= S.total) { S.phase = 'end'; sync(); } else nextTurn(true); }
+  else if (m.k === 'redo' && g && a) { S.phase = 'spin'; fresh(); sync(); }
+  else if (m.k === 'pass' && a && !alive(S.giver)) nextTurn(false);
+}
+function fresh() { S.att++; S.card = -1; S.clue = ''; S.needle = 50; S.ready = []; S.target = null; S.pts = 0; S.swap = 0; S.by = ''; }
+function nextTurn(count) {
+  const L = S.players, i = L.findIndex(p => p.id === S.giver); for (let k = 1; k <= L.length; k++) { const p = L[(i + k + L.length) % L.length]; if (alive(p.id)) { S.giver = p.id; break; } }
+  if (count) S.round++; S.phase = 'spin'; fresh(); sync();
+}
+function checkReady() { const g = guessers(); if (S.phase !== 'guess' || !g.length || !g.every(p => S.ready.includes(p.id))) return false; S.phase = 'open'; sync(); return true; }
+function afterState() {
+  if (!isGiver() || !['clue', 'guess', 'open'].includes(S.phase)) return;
+  if (!secret || secret.r !== code + S.att) return send({ k: 'redo', a: S.att });       // ведущий потерял цель: крутим заново
+  if (S.phase === 'open') send({ k: 'open', a: S.att, t: secret.t });
+}
+let last = Date.now(), beat = 0, onKey = '';
+setInterval(() => {
+  const now = Date.now(); if (!code || !key) return;
+  if (now - last > 5000) for (const k in seen) if (seen[k]) seen[k] = now;               // вкладка спала: даём остальным время отозваться
+  last = now;
+  if (!joined) { if (now - helloT > 2000) hello(); return; }
+  if (++beat % 3 === 0) { if (isHost()) send({ k: 'st', s: S }); else send({ k: 'hb' }); }
+  if (!isHost() && !alive(S.host)) { const h = S.players.find(p => alive(p.id)); if (h && h.id === me) { S.host = me; S.ep++; sync(); } }
+  if (isHost()) {
+    if (S.phase === 'lobby') { const n = S.players.length; S.players = S.players.filter(p => alive(p.id)); if (S.players.length !== n) sync(); }
+    checkReady(); if (S.phase === 'open') afterState();
+  }
+  const k = S.players.map(p => +alive(p.id)).join(''); if (k !== onKey) { onKey = k; render(); }
+}, 1000);
+addEventListener('pagehide', () => { if (joined) send({ k: 'bye' }); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && joined) { for (const k in seen) if (seen[k]) seen[k] = last = Date.now(); send({ k: 'hello', n: nick }); } });
+function hello() { helloT = Date.now(); if (++helloN > 5) return leave(links.some(c => c.up) ? 'Такой комнаты нет или в ней никого не осталось' : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз'); send({ k: 'hello', n: nick }); }
+
+// ---------- вход ----------
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function busy(b) { $('mk').disabled = $('jn').disabled = b; }
+async function enter(create) {
+  nick = clip($('nick').value, 16); if (!nick) { $('err').textContent = 'Сначала напиши имя'; $('nick').focus(); return; }
+  const c = create ? [...crypto.getRandomValues(new Uint8Array(6))].map(b => ABC[b % ABC.length]).join('') : clip($('jc').value, 6).toUpperCase();
+  if (c.length !== 6) { $('err').textContent = 'В коде шесть знаков'; return; }
+  store('localStorage', 'nick', nick); busy(true); $('err').textContent = create ? '' : 'Ищу комнату…'; code = c; S = null; chat = []; helloN = 0; helloT = 0;
+  try { await connect(); } catch (e) { return leave('Браузер не смог подключиться'); }
+  if (create) { S = { ep: 1, rev: 0, att: 0, host: me, phase: 'lobby', players: [{ id: me, n: nick, c: 0 }], round: 0, total: 6, score: 0, giver: '', used: [], log: [] }; fresh(); joined = true; show(); sync(); } else hello();
+}
+function leave(t) { for (const c of links) c.end(true); links = []; key = null; code = ''; S = null; joined = false; busy(false); $('game').hidden = true; $('home').hidden = false; $('net').hidden = true; $('err').textContent = t; }
+function show() { $('home').hidden = true; $('game').hidden = false; busy(false); history.replaceState(null, '', location.pathname + location.search + '#' + code); render(); }
+$('hf').onsubmit = e => { e.preventDefault(); enter($('jc').value.trim().length === 6 && document.activeElement === $('jc') ? false : !$('mk').dataset.join); }; $('jn').onclick = () => enter(false);
+$('nick').value = store('localStorage', 'nick') || '';
+{ const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z0-9]{6}$/.test(h)) { $('jc').value = h; $('mk').textContent = 'Войти в комнату ' + h; $('mk').dataset.join = 1; $('jn').parentElement.hidden = true; } }
+$('code').onclick = async () => {
+  const u = location.href; let ok = false;
+  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'На одной волне', text: 'Заходи играть, комната ' + code, url: u }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(u); ok = true; } catch (e) { }
+  $('code').textContent = ok ? 'Ссылка скопирована' : 'Код ' + code; setTimeout(head, 1600);
+};
+
+// ---------- шкала ----------
+const pt = (v, r) => { const a = Math.PI * (1 - v / 100); return (200 + r * Math.cos(a)).toFixed(2) + ' ' + (200 - r * Math.sin(a)).toFixed(2); };
+const sector = (a, b, r, f) => `<path d="M200 200L${pt(a, r)}A${r} ${r} 0 0 1 ${pt(b, r)}Z" fill="${f}"/>`;
+const PTS = [2, 3, 4, 3, 2], WC = ['#ffc62f', '#ff8a2b', '#e8402f', '#ff8a2b', '#ffc62f'];
+function dialSVG(id) {
+  let t = ''; for (let i = 0; i <= 20; i++) t += `<path d="M${pt(i * 5, 184)}L${pt(i * 5, i % 5 ? 178 : 172)}" stroke="#3a2150" stroke-width="${i % 5 ? 1.5 : 3}"/>`;
+  // сектор нарисован у середины шкалы, на место его ставит поворот
+  const w = PTS.map((p, i) => sector(37.5 + i * 5, 42.5 + i * 5, 186, WC[i]) + `<text x="200" y="38" transform="rotate(${(i - 2) * 9} 200 200)" text-anchor="middle" font-family="Unbounded,Arial" font-weight="800" font-size="17" fill="#251634">${p}</text>`).join('');
+  let r = ''; for (let i = 0; i < 9; i++) r += `<path d="M${pt(6 + i * 11, 40)}L${pt(6 + i * 11, 176)}" stroke="#0d8a7f" stroke-width="7" stroke-linecap="round"/>`;
+  return `<defs><clipPath id="c${id}"><path d="M14 200A186 186 0 0 1 386 200Z"/></clipPath></defs><path d="M6 202A194 194 0 0 1 394 202Z" fill="#251634"/><g clip-path="url(#c${id})"><path d="M14 200A186 186 0 0 1 386 200Z" fill="#fffaf0"/><g id="wed${id}">${w}</g>${t}<g id="lid${id}"><path d="M14 200A186 186 0 0 1 386 200Z" fill="#13a89a"/>${r}</g></g>
+  <g id="ndl${id}"><path d="M196 200L199 30H201L204 200Z" fill="#fff" stroke="#251634" stroke-width="2.5" stroke-linejoin="round"/><circle cx="200" cy="34" r="9" fill="#fff" stroke="#251634" stroke-width="3"/></g><path d="M164 204A36 36 0 0 1 236 204Z" fill="#fff" stroke="#251634" stroke-width="3"/>`;
+}
+$('svg').innerHTML = dialSVG(''); $('pic').innerHTML = `<svg viewBox="0 0 400 204" style="display:block;width:100%" aria-hidden="true">${dialSVG('H')}</svg>`;
+$('wedH').setAttribute('transform', 'rotate(32 200 200)'); $('lidH').setAttribute('transform', 'rotate(-118 200 200)'); $('ndlH').setAttribute('transform', 'rotate(22 200 200)');
+const deg = v => (v - 50) * 1.8;
+function moveNeedle(far) { $('ndl').setAttribute('class', far ? 'far' : ''); $('ndl').style.transform = `rotate(${deg(S.needle)}deg)`; $('svg').setAttribute('aria-valuenow', Math.round(S.needle)); }
+let dragging = false, sentT = 0, lateT = 0;
+const canMove = () => S && S.phase === 'guess' && !isGiver();
+function setNeedle(v, fin) {
+  S.needle = Math.max(0, Math.min(100, v)); S.ready = []; S.by = me; moveNeedle(false); actions(); clearTimeout(lateT);
+  const go = () => { sentT = Date.now(); send({ k: 'nd', a: S.att, v: +S.needle.toFixed(1) }); }; if (fin || Date.now() - sentT > 110) go(); else lateT = setTimeout(go, 120);
+}
+const evV = e => { const r = $('svg').getBoundingClientRect(), k = 400 / r.width, x = (e.clientX - r.left) * k - 200, y = Math.max(0, 200 - (e.clientY - r.top) * k); return Math.hypot(x, y) < 14 ? S.needle : 100 - Math.atan2(y, x) / Math.PI * 100; };
+$('svg').onpointerdown = e => { if (!canMove()) return; dragging = true; try { $('svg').setPointerCapture(e.pointerId); } catch (_) { } setNeedle(evV(e)); };
+$('svg').onpointermove = e => { if (dragging && canMove()) setNeedle(evV(e)); };
+$('svg').onpointerup = $('svg').onpointercancel = e => { if (!dragging) return; dragging = false; if (canMove()) setNeedle(S.needle, true); };
+$('svg').onkeydown = e => { const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (d && canMove()) { e.preventDefault(); setNeedle(S.needle + d, true); } };
+
+// ---------- экран ----------
+function head() { if (S) $('code').textContent = 'Позвать: ' + code; }
+let spinning = false;
+function spin() {
+  const free = CARDS.map((_, i) => i).filter(i => !S.used.includes(i)), t = 3 + Math.random() * 94; secret = { r: code + S.att, t }; store('sessionStorage', 'secret', JSON.stringify(secret));
+  const w = $('wed'); spinning = true; w.setAttribute('class', ''); w.style.transform = 'rotate(0deg)'; w.getBoundingClientRect(); w.setAttribute('class', 'spin'); w.style.transform = `rotate(${1080 + deg(t)}deg)`;
+  send({ k: 'card', a: S.att, c: free[Math.floor(Math.random() * free.length)] }); setTimeout(() => { spinning = false; if (S) render(); }, 1900);
+}
+function render() {
+  if (!S || $('game').hidden) return; head(); const ph = S.phase, mine = isGiver() && secret && secret.r === code + S.att;
+  $('rd').textContent = ph === 'lobby' ? '' : `Раунд ${S.round} из ${S.total}`; $('sc').textContent = ph === 'lobby' ? '' : `Очки: ${S.score}`;
+  $('pl').replaceChildren(...S.players.map(p => { const s = el('span', null, (alive(p.id) ? '' : 'off ') + (p.id === S.giver && ph !== 'lobby' && ph !== 'end' ? 'g' : '')), i = el('i'); i.style.background = COL[p.c] || COL[0]; s.append(i, p.n + (p.id === me ? ' (ты)' : '') + (S.ready.includes(p.id) && ph === 'guess' ? ' ✓' : '')); return s; }));
+  const t = ph === 'reveal' ? S.target : mine ? secret.t : null, open = t !== null && ph !== 'spin' && ph !== 'end' && ph !== 'lobby';
+  if (t !== null && !spinning) { $('wed').setAttribute('class', ''); $('wed').style.transform = `rotate(${deg(t)}deg)`; }
+  $('wed').style.visibility = open || spinning ? 'visible' : 'hidden'; $('lid').setAttribute('class', open || spinning ? 'open' : ph === 'spin' ? 'sh' : '');
+  $('ndl').style.visibility = ph === 'guess' || ph === 'open' || ph === 'reveal' || ph === 'lobby' ? 'visible' : 'hidden'; if (!dragging) moveNeedle(true);
+  $('dial').className = canMove() ? 'can' : ''; $('dial').hidden = ph === 'end';
+  const c = CARDS[S.card]; $('cat').textContent = c ? CATS[c[0]].n : ''; const [a, b] = $('poles').children; a.textContent = c ? '← ' + c[1] : ''; b.textContent = c ? c[2] + ' →' : '';
+  $('ci').disabled = isGiver() && ph === 'guess'; $('ci').placeholder = $('ci').disabled ? 'Ведущий молчит, пока все угадывают' : 'Написать в чат';
+  actions();
+}
+let actKey = '', ideas = [];
+function actions() {
+  const ph = S.phase, g = isGiver(), lost = !alive(S.giver), n = S.players.filter(p => alive(p.id)).length, G = nameOf(S.giver);
+  const k = [ph, S.att, g, lost, n, S.swap, S.card, S.ready.join(), S.by, S.players.length, spinning].join('|'); if (k === actKey) return; actKey = k;
+  const M = $('msg'), A = $('act'), kids = []; const msg = (b, t) => { M.replaceChildren(); if (b) M.append(el('span', b, 'big')); if (t) M.append(t); };
+  const btn = (t, f, c, d) => { const b = el('button', t, c); b.type = 'button'; b.onclick = f; b.disabled = !!d; kids.push(b); return b; };
+  const act = (k, x) => () => send({ k, a: S.att, ...x });
+  const draft = $('clue') ? $('clue').value : '';
+  if (ph === 'lobby') { msg('Комната ' + code, n < 2 ? 'Отправь друзьям ссылку. Нужно от двух до пяти игроков.' : `Вас уже ${n}. Можно начинать.`); btn('Начать игру', act('start'), 'red', n < 2); btn('Позвать друзей', () => $('code').click(), 'alt'); }
+  else if (ph === 'end') {
+    const top = S.total * 4, q = S.score / top; msg(`${S.score} из ${top}`, q >= .75 ? 'Вы читаете мысли друг друга.' : q >= .5 ? 'Почти на одной волне. Ещё разок?' : q >= .25 ? 'Волна есть, но с помехами.' : 'Вы точно знакомы?');
+    const u = el('ul'); u.id = 'hist'; for (const r of S.log) { const li = el('li'), d = el('div', r.t); d.append(el('small', `${CARDS[r.c][1]} ↔ ${CARDS[r.c][2]}, ведущий ${r.g}`)); li.append(d, el('b', '+' + r.p)); u.append(li); } kids.push(u); btn('Играть ещё', act('start'), 'red', n < 2);
+  }
+  else if (lost && ph !== 'reveal') { msg('', `${G} без связи. Можно подождать или передать ход.`); btn('Передать ход', act('pass')); }
+  else if (ph === 'spin') { if (g) { msg('Ты ведущий', 'Крути колесо. Зону увидишь только ты.'); btn('Крутить', spin, 'red', spinning || n < 2); } else msg('', `${G} крутит колесо…`); }
+  else if (ph === 'clue') {
+    if (!g) msg('', `${G} видит зону и придумывает подсказку.`);
+    else {
+      msg('', 'Придумай, что стоит на шкале ровно там, где зона.');
+      const f = el('form'), i = el('input'); i.id = 'clue'; i.maxLength = 60; i.placeholder = 'Твоя подсказка'; i.setAttribute('aria-label', 'Подсказка'); i.autocomplete = 'off'; i.value = draft; f.append(i, el('button', 'Отправить', 'red')); f.onsubmit = e => { e.preventDefault(); if (clip(i.value, 60)) act('clue', { t: i.value })(); }; kids.push(f);
+      const box = el('div'); box.id = 'ideas'; kids.push(box); const pool = CATS[CARDS[S.card][0]].ideas;
+      const deal = () => { ideas = pool.slice().sort(() => Math.random() - .5).slice(0, 4); box.replaceChildren(...ideas.map(t => { const b = el('button', t, 'alt'); b.type = 'button'; b.onclick = () => { i.value = t; i.focus(); }; return b; })); };
+      btn('Подкинуть идеи', deal); if (!S.swap) btn('Другая шкала', () => { const fr = CARDS.map((_, j) => j).filter(j => !S.used.includes(j)); act('card', { c: fr[Math.floor(Math.random() * fr.length)] })(); }, 'alt');
+    }
+  }
+  else if (ph === 'guess') {
+    const w = guessers().filter(p => !S.ready.includes(p.id)).map(p => p.n);
+    if (g) msg(S.clue, S.by ? `Стрелку двигает ${nameOf(S.by)}` : 'Молчи и смотри, куда поставят стрелку.');
+    else { msg(S.clue, S.ready.length && w.length ? 'Ждём: ' + w.join(', ') : 'Двигай стрелку по шкале. Когда все согласны, открываем.'); btn(S.ready.includes(me) ? 'Ждём остальных' : 'Согласен, открываем', () => { clearTimeout(lateT); send({ k: 'ready', a: S.att, v: +S.needle.toFixed(1) }); }, 'red', S.ready.includes(me)); }
+  }
+  else if (ph === 'open') msg(S.clue, 'Открываем…');
+  else if (ph === 'reveal') { msg(S.pts ? `+${S.pts}` + (S.pts === 4 ? ', в самый центр!' : '') : 'Мимо', `Подсказка: ${S.clue}`); btn(S.round >= S.total ? 'Итоги' : 'Дальше', act('next'), 'red'); }
+  A.replaceChildren(...kids);
+}
+function drawChat() {
+  const L = $('log'), low = L.scrollHeight - L.scrollTop - L.clientHeight < 60;
+  L.replaceChildren(...chat.map(c => { if (!c.f) return el('p', c.t, 's'); const p = el('p'), b = el('b', c.n + ': '), q = pOf(c.f); b.style.color = q ? COL[q.c] : ''; p.append(b, c.t); return p; })); if (low) L.scrollTop = L.scrollHeight;
+}
+$('cf').onsubmit = e => { e.preventDefault(); const t = clip($('ci').value, 200); if (!t || !S || $('ci').disabled) return; send({ k: 'chat', t }); $('ci').value = ''; $('log').scrollTop = 1e9; };

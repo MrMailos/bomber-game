@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>На одной волне</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="description" content="Угадайте, где на шкале спряталась зона. Комната на 2–5 игроков, чат и случайные темы.">
+<meta name="theme-color" content="#ffc62f">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=Unbounded:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--y:#ffc62f;--ink:#251634;--plum:#3a2150;--lid:#13a89a;--red:#e8402f;--w:#fffaf0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--y);color:var(--ink);font:16px/1.4 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Unbounded,Rubik,Arial,sans-serif;font-weight:800;line-height:1.1;margin:0}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:0;border-radius:12px;background:var(--ink);color:var(--w);font-weight:700;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}button:disabled{opacity:.45;cursor:default}
+button.alt{background:var(--w);color:var(--ink)}button.red{background:var(--red);color:#fff}
+input{min-height:46px;width:100%;padding:8px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--w);font-size:16px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pad{padding:calc(env(safe-area-inset-top) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 12px) max(16px,env(safe-area-inset-left))}
+#home{min-height:100%;max-width:560px;margin:auto;display:flex;flex-direction:column;justify-content:center;gap:16px}
+#home h1{font-size:clamp(34px,9vw,52px)}#home p{margin:0;max-width:46ch}
+#home form{display:grid;gap:10px}.two{display:grid;grid-template-columns:1fr auto;gap:10px}
+#err{color:#a3150a;font-weight:700;min-height:22px}
+#game{height:100dvh;display:grid;grid-template-rows:auto auto minmax(110px,1fr);gap:10px;max-width:1180px;margin:auto}
+#bar{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
+#bar b{font-variant-numeric:tabular-nums}#code{min-height:36px;padding:4px 12px;letter-spacing:1px}
+#pl{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+#pl span{display:flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;background:var(--w);font-size:14px;font-weight:500}
+#pl span.off{opacity:.45}#pl span.g{background:var(--ink);color:var(--w)}#pl i{width:10px;height:10px;border-radius:50%}
+#play{display:flex;flex-direction:column;gap:8px;align-items:center}
+#dial{width:100%;max-width:min(560px,68dvh);background:var(--plum);border-radius:20px;padding:12px 12px 10px;color:var(--w)}
+#dial svg{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#dial.can svg{cursor:grab}
+#poles{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-weight:700;font-size:clamp(14px,4vw,18px);line-height:1.2;min-height:2.4em;padding-top:8px}
+#poles div:last-child{text-align:right}
+#cat{text-align:center;font-size:14px;opacity:.85}
+#lid{transform-origin:200px 200px;transition:transform .9s cubic-bezier(.6,0,.2,1)}#lid.open{transform:rotate(-180deg)}
+#wed{transform-origin:200px 200px}#wed.spin{transition:transform 1.8s cubic-bezier(.15,.7,.15,1)}
+#ndl{transform-origin:200px 200px}#ndl.far{transition:transform .14s linear}
+#lid.sh{animation:sh .25s linear infinite alternate}@keyframes sh{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+#msg{text-align:center;font-weight:500;max-width:560px;width:100%}#msg .big{font-size:clamp(19px,5.4vw,28px);display:block;overflow-wrap:anywhere}
+#act{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%;max-width:560px}
+#act form{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%}
+#ideas{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}#ideas button{font-size:14px;padding:6px 12px;font-weight:500}
+#hist{width:100%;max-width:560px;overflow:auto;max-height:34dvh;margin:0;padding:0;list-style:none}#hist li{display:grid;grid-template-columns:1fr auto;gap:10px;padding:6px 0;border-top:2px solid #25163422}#hist small{display:block;opacity:.75}
+#chat{display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--w);border-radius:16px;overflow:hidden}
+#log{overflow-y:auto;padding:10px 14px;overscroll-behavior:contain}#log p{margin:0 0 5px;overflow-wrap:anywhere}#log .s{font-size:14px;opacity:.7}
+#cf{display:grid;grid-template-columns:1fr auto;gap:6px;padding:6px}#cf input{border-width:1px}
+#net{position:fixed;left:0;right:0;bottom:0;background:var(--red);color:#fff;text-align:center;padding:8px 16px calc(env(safe-area-inset-bottom) + 8px);font-weight:700;z-index:5}
+@media(max-width:480px){#bar{font-size:14px;gap:6px 8px}}
+@media(min-width:860px){#game{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 340px;gap:16px 24px}#bar{grid-column:1/3}#play{overflow:auto;gap:14px;padding-bottom:6px}}
+@media(max-height:620px) and (max-width:859px){#game{height:auto;min-height:100%}#chat{height:260px}}
+@media(prefers-reduced-motion:reduce){#lid,#wed,#wed.spin,#ndl.far{transition:none}#lid.sh{animation:none}}
+</style></head><body>
+<main id="home" class="pad">
+  <h1>На одной волне</h1>
+  <div id="pic"></div>
+  <p>Ведущий видит, где спряталась зона, и даёт одну подсказку. Остальные спорят в чате и ставят стрелку. Чем ближе к центру, тем больше очков.</p>
+  <form id="hf"><label for="nick">Как тебя зовут?</label><input id="nick" maxlength="16" autocomplete="nickname" required>
+    <button class="red" id="mk" type="submit">Создать комнату</button>
+    <div class="two"><input id="jc" maxlength="6" placeholder="Код комнаты" aria-label="Код комнаты" autocapitalize="characters" autocomplete="off"><button id="jn" type="button">Войти</button></div></form>
+  <div id="err" role="alert"></div>
+</main>
+<main id="game" class="pad" hidden>
+  <header id="bar"><button id="code" class="alt" title="Скопировать ссылку"></button><b id="rd"></b><b id="sc"></b><div id="pl"></div></header>
+  <section id="play">
+    <div id="dial"><svg id="svg" viewBox="0 0 400 204" role="slider" aria-label="Стрелка" aria-valuemin="0" aria-valuemax="100" tabindex="0"></svg><div id="cat"></div><div id="poles"><div></div><div></div></div></div>
+    <div id="msg" aria-live="polite"></div><div id="act"></div>
+  </section>
+  <section id="chat"><div id="log"></div><form id="cf"><input id="ci" maxlength="200" aria-label="Сообщение" autocomplete="off"><button>➤<span hidden>Отправить</span></button></form></section>
+</main>
+<div id="net" hidden>Нет связи, переподключаюсь…</div>
+<script src="mqtt.min.js"></script><script src="cards.js"></script><script src="game.js"></script>
+</body></html>
