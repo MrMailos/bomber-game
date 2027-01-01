@@ -29,7 +29,7 @@ input#nickIn{width:130px;font-size:18px;text-align:center;border-radius:6px;bord
 .lbTabs{display:flex;gap:6px;justify-content:center;margin:4px 0 6px}.lbTab{cursor:pointer;font-size:13px;font-weight:700;padding:4px 10px;border-radius:10px;border:1px solid rgba(255,155,224,.6);background:rgba(60,20,80,.5)}.lbTab.on{background:#ff6fcf;color:#2a0a24;border-color:#fff}
 .lbDel{cursor:pointer;font-size:14px;padding:0 4px;white-space:nowrap}
 #lockBtn{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:46px;height:46px;border-radius:50%;border:2px solid #444;background:#0a0a0c;font-size:20px;padding:0;cursor:pointer;box-shadow:0 2px 10px #000}
-#lockBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,4,14,.8)}#lockIn{width:150px;font-size:24px;text-align:center;letter-spacing:4px;border-radius:8px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:8px}
+#csBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,4,14,.8)}#csIn{width:230px;max-width:80vw;font-size:22px;text-align:center;letter-spacing:2px;text-transform:uppercase;border-radius:8px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:8px}#csIn::placeholder{color:#7d6a9c}#lockBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,4,14,.8)}#lockIn{width:150px;font-size:24px;text-align:center;letter-spacing:4px;border-radius:8px;border:1px solid #c34bff;background:#120b22;color:#fff;padding:8px}
 #updBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,4,14,.85)}#updBox .card{box-sizing:border-box;border-color:#ffd24a}#updBox h1{color:#ffd24a;font-size:25px}#updBox .quest{font-size:17px;margin:11px 0}#updBox .quest small{display:block;font-weight:600;font-size:14px;opacity:.8}
 #wardBtn{background:linear-gradient(#b0479a,#5e1f57);color:#fff;border:2px solid #ff9be0;box-shadow:0 0 14px rgba(255,111,207,.45)}
 
@@ -91,6 +91,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:6;bor
 .shG{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.shI{display:flex;flex-direction:column;gap:3px;text-align:left;border:2px solid rgba(195,75,255,.35);border-radius:13px;background:#2a1c49;padding:9px 10px;cursor:pointer;font-size:14.5px;font-weight:700;line-height:1.2}.shI em{font-style:normal;font-size:24px;line-height:1.1}.shI small{font-weight:500;font-size:12px;opacity:.78;flex:1}.shI.sel{border-color:#ffd24a}.shI .rwG{width:100%;margin-top:4px;padding:6px 4px;font-size:14px}.shI .rwG.own{background:#5b3f93;color:#fff}.shI .rwG.on{background:#5fe08a;color:#06280f}.shI .rwG.no{background:rgba(255,210,74,.22);color:#ffe08a}
 .shN{font-size:13px;line-height:1.35;border-radius:10px;background:rgba(122,208,255,.12);border:1px solid rgba(122,208,255,.4);padding:7px 10px;margin-top:8px;text-align:left}#shMsg{min-height:19px;font-size:14px;font-weight:700;color:#ffd24a;margin-top:6px}
 </style>
+<script src="cloud-save.js"></script><script>window.CloudSave && CloudSave.init();</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head><body>
 <div id="hud"></div><div id="tasks"></div><div id="fps"></div><div id="floats"></div><div id="dizzy"></div>
@@ -942,8 +943,8 @@ function showMenu() {
     <div class="stats small">Звичайний і вільне: тримай ⤴, щоб крутити 1–4 оберти · стій і крути джойстиком коло — обертання 🌀 · на ходу швидке коло — твізл</div>
     <div class="stats small">Вільне: без таймера, хокеїстів і машини · біля верхнього бортика — тренери 🎓 · дорога пригод і сортування поки на ремонті 🚧</div>
     <div class="stats small" id="mpNote" style="display:none">${FB_URL ? 'Спільна арена: бачиш інших гравців онлайн' : 'Онлайн-режим ще не підключено (потрібна база Firebase)'}</div>
-    <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div></div><button id="lockBtn" title="Закритий режим">🔒</button>`;
-  $('lockBtn').addEventListener('click', openLock);
+    <div class="stats small">Найкращий на коді ${game.code}: <b>${game.best}</b></div>${window.CloudSave && CloudSave.on ? '<button class="mini" id="csBtn" style="min-height:44px">☁️ Відновити прогрес</button>' : ''}</div><button id="lockBtn" title="Закритий режим">🔒</button>`;
+  $('lockBtn').addEventListener('click', openLock); { const cb = $('csBtn'); if (cb) cb.addEventListener('click', openRestore); }
   $('rwBtn').addEventListener('click', () => { saveNick(); RW.open(); }); $('shopBtn').addEventListener('click', () => { saveNick(); openWardrobe(true); });
   $('wardBtn').addEventListener('click', () => { saveNick(); openWardrobe(); });
   const nk = $('nickIn'), saveNick = () => { game.nick = cleanNick(nk.value); try { localStorage.setItem('cosmo_nick', game.nick); } catch (e) { } };
@@ -959,6 +960,19 @@ function showMenu() {
   $('lbBtn').addEventListener('click', () => { const b = $('menuLb'); const open = b.style.display === 'none'; b.style.display = open ? 'block' : 'none'; $('lbBtn').textContent = open ? '✖ Сховати рекорди' : '🏆 Таблиця рекордів'; if (open) { b.textContent = 'Завантажую таблицю…'; lbRender('menuLb', game.nick, -1); } });
   $('freeBtn').addEventListener('click', () => { saveNick(); UPD.gate(() => { ac(); game.mp = false; game.free = true; game.quake = false; startRound(); }); });
   $('mpBtn').addEventListener('click', () => { saveNick(); ac(); game.free = false; game.quake = false; if (!FB_URL) { $('mpNote').textContent = '⚠ Онлайн ще не підключено: потрібна база Firebase'; return; } game.mp = true; startRound(); });
+}
+// ☁️ відновлення прогресу за кодом: код видає власник гри. Спершу показуємо, чиє це збереження, і лише потім замінюємо
+function openRestore() {
+  if ($('csBox')) return; const C = window.CloudSave, d = document.createElement('div'); d.id = 'csBox'; let code = '', busy = false;
+  d.innerHTML = `<div class="card"><h1>☁️</h1><div class="stats">Введи код відновлення</div><input id="csIn" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="XXXXX-XXXXX"><div class="stats small" id="csMsg">Код дає автор гри</div><button class="big" id="csGo">Знайти</button> <button class="mini" id="csNo">Скасувати</button></div>`;
+  document.body.appendChild(d); const inp = $('csIn'), msg = t => { $('csMsg').textContent = t; }, ERR = { code: 'Такого коду немає. Перевір літери й цифри', net: 'Немає зв’язку. Спробуй ще раз', off: 'Хмару ще не ввімкнено' };
+  const go = async () => {
+    if (busy) return; busy = true; $('csGo').disabled = true; msg('Шукаю…');
+    if (!code) { const r = await C.preview(inp.value); if (r.ok) { code = inp.value; inp.style.display = 'none'; msg(''); const a = document.createElement('b'), b = document.createElement('div'); a.textContent = r.n + ' · ❄️ ' + r.f; b.textContent = 'Прогрес на цьому пристрої буде замінено'; $('csMsg').append(a, b); $('csGo').textContent = 'Замінити'; } else msg(ERR[r.err]); }
+    else { const r = await C.restore(code); if (r.ok) return; msg(ERR[r.err]); }
+    busy = false; $('csGo').disabled = false; };
+  $('csGo').addEventListener('click', go); inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') go(); });
+  $('csNo').addEventListener('click', () => { if (busy) return; C.cancel(); d.remove(); }); inp.focus();
 }
 // чорна кнопка з замком: закритий режим відкривається паролем (у коді лише відбиток, адреса сторінки виходить із самого пароля)
 function openLock() {
@@ -3978,6 +3992,7 @@ function updateSharks(dt, time) {
 // ================= Мова інтерфейсу: українська / English =================
 let LANG = 'uk'; try { LANG = localStorage.getItem('cosmo_lang') || 'uk'; } catch (e) { }
 const EN = [
+  ['Відновити прогрес', 'Restore progress'], ['Введи код відновлення', 'Enter the recovery code'], ['Код дає автор гри', 'The game author gives you the code'], ['Такого коду немає. Перевір літери й цифри', 'No such code. Check the letters and digits'], ['Немає зв’язку. Спробуй ще раз', 'No connection. Try again'], ['Хмару ще не ввімкнено', 'Cloud save is not on yet'], ['Прогрес на цьому пристрої буде замінено', 'Progress on this device will be replaced'], ['Шукаю…', 'Searching…'], ['Знайти', 'Find'], ['Замінити', 'Replace'], ['Скасувати', 'Cancel'],
   ['Закритий режим', 'Locked mode'], ['Введи пароль', 'Enter the password'], ['Невірний пароль', 'Wrong password'], ['Відкрити', 'Open'], ['Назад', 'Back'],
   ['біля верхнього бортика — тренери', 'coaches by the top boards'], ['А що ти ще вмієш?', 'What else can you do?'], ['А чого б тобі хотілося?', 'What would you like?'], ['Такого я не вмію. Спробуй щось інше.', 'I can’t do that. Try something else.'], ['Сказати', 'Say it'], ['дорога пригод і сортування поки на ремонті', 'adventure road and skate sorting are closed for repairs'], ['ДОРОГА ПРИГОД', 'ADVENTURE ROAD'], ['Дорога пригод!', 'Adventure road!'], ['АРЕНА', 'ARENA'], ['Фініш!', 'Finish!'], ['Проїдь дорогу пригод до верхніх воріт!', 'Ride the adventure road to the top gates!'], ['Їдь по крижаних мостиках!', 'Take the ice bridges!'], ['Котиться каміння — ухиляйся!', 'Rolling stones — dodge them!'], ['Вогняні монстри: засип снігом або перестрибни!', 'Fire monsters: spray them with snow or jump over!'], ['Крихкий лід — не зупиняйся!', 'Thin ice — do not stop!'], ['Обережно, вітер!', 'Watch out, wind!'], ['Розженись і перестрибни провалля!', 'Speed up and jump over the gap!'], ['Дорогу пройдено!', 'Road complete!'], ['Провалилась!', 'Fell in!'], ['Замерз!', 'Frozen!'], ['Розбився!', 'Shattered!'], ['Камінь!', 'Stone!'], ['Гаряче!', 'Hot!'],
   ['ЗАВДАННЯ', 'TASKS'], ['Зроби лібелу', 'Do a camel spin'], ['закрутись, стрибни й відпусти джойстик', 'spin, jump and let go of the joystick'], ['Засип снігом хлопців у синіх шапках', 'Spray snow on the guys in blue hats'], ['розженись із ⚡ і різко назад', 'speed up with ⚡, then pull back hard'],
